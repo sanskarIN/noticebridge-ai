@@ -145,10 +145,13 @@
   margin-top: 1rem;
   padding: .8rem 0 .4rem;
   display: grid;
+  /* Prevent the native file input's min-content size widening a 320px viewport. */
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   gap: .45rem;
 }
-.chat-restore label { font-weight: 650; font-size: .92rem; }
-.chat-restore input { max-width: 100%; font: inherit; }
+.chat-restore label { font-weight: 650; font-size: .92rem; min-width: 0; overflow-wrap: anywhere; }
+.chat-restore input { width: 100%; min-width: 0; max-width: 100%; font: inherit; }
 .chat-restore input:focus-visible { outline: 3px solid #2866ac; outline-offset: 3px; }
 .chat-restore p { opacity: .8; font-size: .85rem; margin: .25rem 0; line-height: 1.45; }
 

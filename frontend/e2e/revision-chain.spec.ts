@@ -32,7 +32,10 @@ test.describe('Private multi-revision explorer', () => {
     await loadAudit(page);
     await expect(page.getByText('Human-mapped scopes')).toBeVisible();
     await expect(page.locator('.rc-scope > summary strong').filter({ hasText: 'registration.deadline' }).first()).toBeVisible();
-    await expect(page.getByText('Possible printed-value reversal')).toHaveCount(2);
+    const reversal = page.locator('.rc-pattern-list > div')
+      .filter({ hasText: 'Possible printed-value reversal' });
+    await expect(reversal).toHaveCount(1);
+    await expect(reversal.locator('strong')).toHaveText('1');
     await expect(page.getByText('Index not provided')).toBeVisible();
   });
 

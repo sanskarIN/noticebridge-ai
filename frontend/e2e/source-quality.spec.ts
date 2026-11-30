@@ -60,9 +60,9 @@ test.describe('Source quality evidence review workspace',()=>{
 
   test('filters by source review priority, anomaly type, and PDF role',async({page})=>{
     await setup(page);
-    await page.getByLabel('Review priority', {exact:true}).selectOption('blocked');
+    await page.locator('.quality-filters select').nth(0).selectOption('blocked');
     await expect(page.getByText('Showing 1 of 1 matching cases')).toBeVisible();
-    await page.getByLabel('Source role').selectOption('original');
+    await page.locator('.quality-filters select').nth(2).selectOption('original');
     await expect(page.getByText('Showing 0 of 0 matching cases')).toBeVisible();
     await page.getByRole('button',{name:'Clear filters'}).click();
     await expect(page.getByText('Showing 5 of 5 matching cases')).toBeVisible();

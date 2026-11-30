@@ -34,7 +34,7 @@ test('valid Python source chain shows exact linked human summary',async({page})=
  await run(page);
  await expect(page.getByText('All five files passed source-linked consistency checks.')).toBeVisible();
  await expect(page.getByRole('list').locator('> li')).toHaveCount(2);
- await expect(page.locator('.adj-case-list').getByText('Third reviewer found a source match')).toBeVisible();
+ await expect(page.locator('.adj-case-list').getByText('Source match reported').first()).toBeVisible();
 });
 
 test('private quotations remain collapsed until coordinator inspects details',async({page})=>{

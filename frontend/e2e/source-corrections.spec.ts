@@ -74,9 +74,11 @@ test.describe('Private source correction workbench', () => {
   test('supports source-linked closure only after manual attestation', async ({ page }) => {
     await openPacket(page);
     await createIssue(page);
-    await page.getByLabel('Original notice PDF (hash and page count checked)')
-      .setInputFiles(ORIGINAL);
-    await expect(page.getByText(/original PDF verified/)).toBeVisible();
+    // The first synthetic case cites revised page 3, so source attestation
+    // must be enabled only by that exact role's verified PDF.
+    await page.getByLabel('Updated notice PDF (hash and page count checked)')
+      .setInputFiles(REVISED);
+    await expect(page.getByText(/revised PDF verified/)).toBeVisible();
     await page.getByRole('button', { name: 'Add manual follow-up' }).click();
     await page.getByLabel('Review note', { exact: true }).fill('I checked the matching source page');
     const close = page.getByRole('button', { name: 'Record manual closure' });
@@ -92,10 +94,11 @@ test.describe('Private source correction workbench', () => {
   test('can reopen a previously closed anomaly with an explanation', async ({ page }) => {
     await openPacket(page);
     await createIssue(page);
-    await page.getByLabel('Original notice PDF (hash and page count checked)').setInputFiles(ORIGINAL);
-    await expect(page.getByText(/original PDF verified/)).toBeVisible();
+    await page.getByLabel('Updated notice PDF (hash and page count checked)').setInputFiles(REVISED);
+    await expect(page.getByText(/revised PDF verified/)).toBeVisible();
     await page.getByRole('button', { name: 'Add manual follow-up' }).click();
     await page.getByLabel('Review note', { exact: true }).fill('Inspected the PDF page manually');
+    await expect(page.getByRole('checkbox', { name: /I personally inspected/ })).toBeEnabled();
     await page.getByRole('checkbox', { name: /I personally inspected/ }).check();
     await page.getByRole('button', { name: 'Record manual closure' }).click();
     await page.getByRole('button', { name: 'Add manual follow-up' }).click();

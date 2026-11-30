@@ -54,7 +54,7 @@ test.describe('Local release-readiness evidence', () => {
     const search = page.getByRole('searchbox', { name: 'Search checks' });
     await search.fill('minimum_reviewed_cases');
     await expect(page.getByText('1 of 21 gates shown')).toBeVisible();
-    await expect(page.getByRole('row', { name: /Minimum independently reviewed cases/i }))
+    await expect(page.getByRole('row', { name: /Resolved independent review cases/i }))
       .toBeVisible();
   });
 
