@@ -134,9 +134,13 @@ def _documents(report:Any)->tuple[Any,Any]:
             _field(doc,'id') for doc in docs]!=['original','revised']:
         raise TranscriptReplayError('Comparison source roles are unavailable')
     for doc in docs:
-        if type(_field(doc,'sha256')) is not str or not HASH.fullmatch(doc.sha256):
+        fingerprint = _field(doc,'sha256')
+        if type(fingerprint) is not str or not HASH.fullmatch(fingerprint):
             raise TranscriptReplayError('Comparison PDF fingerprint is invalid')
         _safe_string(_field(doc,'filename'),'report source filename',200)
+        pages = _field(doc,'page_count')
+        if type(pages) is not int or not 1 <= pages <= 80:
+            raise TranscriptReplayError('Comparison source page count is invalid')
     return docs[0],docs[1]
 
 
@@ -154,7 +158,7 @@ def _report_findings(report:Any)->dict[str,Any]:
 
 
 def _fingerprint(documents:tuple[Any,Any])->str:
-    return '|'.join(f"{doc.id}:{doc.sha256}" for doc in documents)
+    return '|'.join(f"{_field(doc,'id')}:{_field(doc,'sha256')}" for doc in documents)
 
 
 def _matching_citation(evidence:Any,citation:dict)->bool:
@@ -165,7 +169,8 @@ def _matching_citation(evidence:Any,citation:dict)->bool:
         _field(evidence,'page')==citation['page'] and
         _field(evidence,'text')==citation['text'] and
         _field(evidence,'extraction_method')==citation['extraction_method'] and
-        list(_field(evidence,'bbox',()))==citation['bbox'] and
+        isinstance(_field(evidence,'bbox'),(list,tuple)) and
+        list(_field(evidence,'bbox'))==citation['bbox'] and
         _field(evidence,'page_width')==citation['page_width'] and
         _field(evidence,'page_height')==citation['page_height'] and
         _field(evidence,'page_rotation')==citation['page_rotation']
@@ -182,10 +187,10 @@ def _normalize_citation(value:object,documents:tuple[Any,Any])->dict:
         raise TranscriptReplayError('Citation source role was altered')
     filename=_safe_string(row['filename'],'citation filename',200)
     expected=documents[0] if role=='original' else documents[1]
-    if filename!=expected.filename:
+    if filename!=_field(expected,'filename'):
         raise TranscriptReplayError('Citation filename differs from the source report')
     page=row['page']
-    if type(page) is not int or not 1<=page<=80 or page>_field(expected,'page_count',80):
+    if type(page) is not int or not 1<=page<=_field(expected,'page_count'):
         raise TranscriptReplayError('Citation page is outside source document')
     text=_safe_string(row['text'],'source quotation',8000)
     if len(text.encode('utf-8'))>MAX_TEXT_BYTES:
@@ -218,7 +223,8 @@ def _parse_root(value:object,report:Any)->tuple[dict,tuple[Any,Any]]:
         raise TranscriptReplayError('Chat export must identify exactly two source PDFs')
     for left,right,role in zip(remote_docs,documents,('original','revised'),strict=True):
         value=_exact(left,DOC,'chat document metadata')
-        if value['role']!=role or value['sha256']!=right.sha256 or value['filename']!=right.filename:
+        if (value['role']!=role or value['sha256']!=_field(right,'sha256') or
+                value['filename']!=_field(right,'filename')):
             raise TranscriptReplayError('Chat source document metadata was modified')
     limitations=_strict_list(source['limitations'],'chat limitations',8)
     if tuple(limitations)!=REQUIRED_LIMITATIONS:
@@ -312,7 +318,7 @@ def check_chat_transcript(transcript:bytes|dict,report:Any,*,
     return {
         'kind':'noticebridge-private-chat-citation-audit',
         'schema_version':1,
-        'source_fingerprints':{doc.id:doc.sha256 for doc in docs},
+        'source_fingerprints':{_field(doc,'id'):_field(doc,'sha256') for doc in docs},
         'transcript_sha256':hashlib.sha256(transcript if type(transcript) is bytes
            else json.dumps(transcript,sort_keys=True,ensure_ascii=False,
                             separators=(',',':')).encode('utf-8')).hexdigest(),

@@ -310,3 +310,54 @@ def test_custom_budget_enforced(scene):
 
 def test_empty_summary_is_rejected():
     with pytest.raises(TranscriptReplayError):transcript_summary({})
+
+
+def test_dict_shaped_saved_report_is_supported_without_changing_citation_results(scene):
+    """Offline JSON reports are dictionaries rather than Pydantic model objects."""
+    report, transcript, _ = scene
+
+    def to_json(value):
+        if isinstance(value, SimpleNamespace):
+            return {key: to_json(item) for key, item in vars(value).items()}
+        if isinstance(value, (tuple, list)):
+            return [to_json(item) for item in value]
+        return value
+
+    raw_report = to_json(report)
+    from_namespace = check_chat_transcript(transcript, report)
+    from_json = check_chat_transcript(transcript, raw_report)
+    assert from_json == from_namespace
+    assert from_json['exact_report_citation_count'] == 1
+    assert from_json['source_fingerprints'] == {
+        doc['id']: doc['sha256'] for doc in raw_report['documents']
+    }
+
+
+@pytest.mark.parametrize('page_count', [True, 0, -1, 81, '1', 1.5, None])
+def test_untrusted_report_page_count_fails_closed(scene, page_count):
+    report, transcript, _ = scene
+    report = copy.deepcopy(report)
+    report.documents[0].page_count = page_count
+    with pytest.raises(TranscriptReplayError, match='page count'):
+        check_chat_transcript(transcript, report)
+
+
+def test_json_report_rejects_source_hash_tampering(scene):
+    report, transcript, _ = scene
+    copied = copy.deepcopy(report)
+    source = {
+        'documents': [vars(d).copy() for d in copied.documents],
+        'findings': [vars(item).copy() for item in copied.findings],
+    }
+    source['documents'][1]['sha256'] = '0' * 64
+    with pytest.raises(TranscriptReplayError, match='fingerprints'):
+        check_chat_transcript(transcript, source)
+
+
+def test_saved_report_with_null_evidence_coordinates_is_not_credited(scene):
+    report, transcript, _ = scene
+    copied = copy.deepcopy(report)
+    copied.findings[0].revised.bbox = None
+    result = check_chat_transcript(transcript, copied)
+    assert result['citation_status_counts']['citation_not_in_finding'] == 1
+    assert result['exact_report_citation_count'] == 0
