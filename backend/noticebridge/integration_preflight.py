@@ -36,6 +36,8 @@ MAX_UNCOMPRESSED_BYTES = 14 * 1024 * 1024
 MAX_PATCH_FILES = 500
 MAX_SOURCE_EXPORT_BYTES = 256 * 1024 * 1024
 MAX_TRACKED_FILES = 6000
+MAX_PYTHON_FILES = 2000
+MAX_PYTHON_FILE_BYTES = 2 * 1024 * 1024
 MAX_PATH_LENGTH = 240
 EXPECTED_PATCHES = (
     "patches/01-noticebridge-chat-feature.patch",
@@ -221,13 +223,21 @@ class _ModuleScripts(HTMLParser):
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
         self.scripts: list[str] = []
+        self.unsupported_script = False
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         if tag != "script":
             return
+        names = [name for name, _ in attrs]
         fields = dict(attrs)
-        if fields.get("type") == "module" and fields.get("src"):
-            self.scripts.append(fields["src"] or "")
+        # HTML parsers and browsers can disagree about duplicate attributes.
+        # Require exactly one external module script; never silently ignore
+        # inline scripts or classic/remote scripts included in a source page.
+        if (len(names) != len(set(names)) or fields.get("type") != "module"
+                or not fields.get("src")):
+            self.unsupported_script = True
+            return
+        self.scripts.append(fields["src"] or "")
 
 
 def verify_frontend_entries(frontend: Path) -> int:
@@ -263,8 +273,8 @@ def verify_frontend_entries(frontend: Path) -> int:
             reader.feed(source)
         except (UnicodeError, OSError, ValueError) as exc:
             raise PreflightError("Browser HTML entrypoint cannot be inspected") from exc
-        _require(len(reader.scripts) == 1,
-                 "Browser entrypoint must contain one explicit local module")
+        _require(not reader.unsupported_script and len(reader.scripts) == 1,
+                 "Browser entrypoint must contain one explicit local module and no other scripts")
         script = reader.scripts[0]
         _require(script.startswith("/src/") and "?" not in script and
                  "#" not in script and "\\" not in script and
@@ -293,21 +303,34 @@ RELATIVE_IMPORT = re.compile(
 SOURCE_SUFFIXES = (".ts", ".tsx", ".js", ".jsx", ".mjs", ".json", ".css", ".svg")
 
 
+def _has_symlink_component(path: Path, root: Path) -> bool:
+    """Inspect every path component without hiding local symlinks via resolve()."""
+    current = root
+    for part in path.relative_to(root).parts:
+        current = current / part
+        if current.is_symlink():
+            return True
+    return False
+
+
 def verify_frontend_imports(frontend: Path) -> int:
     """Check local imports in TS/TSX/JS without importing package dependencies.
 
-    Static import resolution is a *pre-build* guard, not a replacement for
-    Vite or TypeScript. Unsupported imports remain the real build's job.
+    This is a structural pre-build guard. Requiring regular, non-symlink
+    source paths prevents the import resolver from accepting a redirected
+    reference simply because its resolved destination remains inside src.
     """
     root = frontend.resolve()
     source = root / "src"
-    _require(source.is_dir(), "Frontend source tree is missing")
+    _require(source.is_dir() and not source.is_symlink(),
+             "Frontend source tree is missing or is a symlink")
     checked = 0
     files = sorted(path for path in source.rglob("*") if
                    path.is_file() and path.suffix in (".ts", ".tsx", ".js", ".jsx"))
     _require(bool(files), "Frontend has no local source modules")
     for file in files:
-        _require(not file.is_symlink(), "Frontend source module must not be a symlink")
+        _require(not _has_symlink_component(file, root),
+                 "Frontend source module must not contain symlinks")
         try:
             text = file.read_text(encoding="utf-8")
         except (OSError, UnicodeError) as exc:
@@ -316,32 +339,59 @@ def verify_frontend_imports(frontend: Path) -> int:
             reference = match.group(1).split("?", 1)[0].split("#", 1)[0]
             _require("\\" not in reference and "\0" not in reference,
                      "Frontend module imports an unsupported local path")
-            target = (file.parent / reference).resolve()
-            _require(target.is_relative_to(root),
-                     "Frontend source import escapes the local project")
+            # Keep the lexical path for symlink checks, but separately check
+            # the resolved path against the project boundary.
+            target = Path(os.path.abspath(file.parent / reference))
+            try:
+                contained = target.is_relative_to(root) and target.resolve().is_relative_to(root)
+            except (OSError, RuntimeError) as exc:
+                raise PreflightError("Frontend source import cannot be resolved safely") from exc
+            _require(contained, "Frontend source import escapes the local project")
             candidates = [target]
             if not target.suffix:
                 candidates.extend(target.with_suffix(ext) for ext in SOURCE_SUFFIXES)
                 candidates.extend(target / ("index" + ext) for ext in SOURCE_SUFFIXES)
-            _require(any(candidate.is_file() and not candidate.is_symlink()
-                         for candidate in candidates),
-                     "Frontend source import target is missing")
+            resolved = False
+            for candidate in candidates:
+                if candidate.is_file():
+                    _require(not _has_symlink_component(candidate, root),
+                             "Frontend source import target contains a symlink")
+                    resolved = True
+            _require(resolved, "Frontend source import target is missing")
             checked += 1
     return checked
 
 
 def verify_python_syntax(backend: Path) -> int:
-    """Compile source syntax without importing code or installing packages."""
+    """Compile all tracked Python source, tests and tools without importing them.
+
+    Nested packages and test modules can break CI even when top-level
+    application modules compile. The bounded scan covers the entire backend
+    tree, including scripts and evaluation tools, without executing code.
+    """
     source = backend / "noticebridge"
-    _require(source.is_dir(), "Backend source package is missing")
-    files = sorted(source.glob("*.py"))
-    _require(bool(files), "Backend contains no Python source files")
+    _require(source.is_dir() and not source.is_symlink(),
+             "Backend source package is missing or is a symlink")
+    files = sorted(backend.rglob("*.py"))
+    _require(0 < len(files) <= MAX_PYTHON_FILES,
+             "Backend Python source count exceeds the preflight budget")
     for item in files:
+        _require(not _has_symlink_component(item, backend),
+                 "Backend Python source path must not contain symlinks")
         try:
-            content = item.read_bytes()
+            _require(item.stat().st_size <= MAX_PYTHON_FILE_BYTES,
+                     "Backend Python source exceeds the preflight byte budget")
+            with item.open("rb") as source_file:
+                content = source_file.read(MAX_PYTHON_FILE_BYTES + 1)
+            _require(len(content) <= MAX_PYTHON_FILE_BYTES,
+                     "Backend Python source exceeds the preflight byte budget")
             compile(content, str(item), "exec", dont_inherit=True)
+        except PreflightError:
+            raise
         except (SyntaxError, ValueError, UnicodeError) as exc:
             raise PreflightError("Backend Python syntax check failed") from exc
+        except OSError as exc:
+            raise PreflightError("Backend Python source is unreadable") from exc
     return len(files)
 
 

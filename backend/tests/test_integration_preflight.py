@@ -480,3 +480,95 @@ def test_scratch_export_preserves_exact_working_tree_line_endings(delivery, tmp_
     assert count >= len(ORIGINAL_FILES)
     assert (scratch / 'README.md').read_bytes() == b'base\r\n'
     assert (repo / 'README.md').read_bytes() == b'base\r\n'
+
+
+def test_nested_backend_package_syntax_error_is_rejected(delivery):
+    repo, _, _, _ = delivery
+    write(repo, 'backend/noticebridge/nested/feature.py', 'def invalid(:\n    pass\n')
+    with pytest.raises(PreflightError, match='syntax'):
+        verify_python_syntax(repo / 'backend')
+
+
+def test_backend_tests_and_scripts_are_syntax_checked(delivery):
+    repo, _, _, _ = delivery
+    write(repo, 'backend/tests/test_hidden_regression.py', 'def broken(:\n')
+    with pytest.raises(PreflightError, match='syntax'):
+        verify_python_syntax(repo / 'backend')
+    (repo / 'backend/tests/test_hidden_regression.py').unlink()
+    write(repo, 'backend/scripts/inspect.py', 'async def invalid(\n')
+    with pytest.raises(PreflightError, match='syntax'):
+        verify_python_syntax(repo / 'backend')
+
+
+def test_valid_nested_backend_package_is_compiled(delivery):
+    repo, _, _, _ = delivery
+    write(repo, 'backend/noticebridge/nested/__init__.py', 'VALUE = 5\n')
+    write(repo, 'backend/noticebridge/nested/feature.py', 'def calculate(): return 42\n')
+    assert verify_python_syntax(repo / 'backend') >= 5
+
+
+def test_backend_syntax_checker_rejects_symlink_to_legal_nested_file(delivery):
+    repo, _, _, _ = delivery
+    write(repo, 'backend/noticebridge/valid.py', 'VALUE = 1\n')
+    try:
+        (repo / 'backend/noticebridge/link.py').symlink_to('valid.py')
+    except (NotImplementedError, OSError):
+        pytest.skip('Filesystem does not support symlinks')
+    with pytest.raises(PreflightError, match='symlink'):
+        verify_python_syntax(repo / 'backend')
+
+
+def test_frontend_import_rejects_symlink_within_project_even_when_resolved(delivery):
+    repo, _, _, _ = delivery
+    write(repo, 'frontend/src/actual.ts', 'export const answer = 42;\n')
+    try:
+        (repo / 'frontend/src/alias').symlink_to('actual.ts')
+    except (NotImplementedError, OSError):
+        pytest.skip('Filesystem does not support symlinks')
+    write(repo, 'frontend/src/main.tsx', "import { answer } from './alias';\n")
+    with pytest.raises(PreflightError, match='symlink'):
+        verify_frontend_imports(repo / 'frontend')
+
+
+def test_frontend_import_rejects_symlinked_subdirectory_within_project(delivery):
+    repo, _, _, _ = delivery
+    write(repo, 'frontend/src/actual/widget.ts', 'export const answer = 42;\n')
+    try:
+        (repo / 'frontend/src/alias').symlink_to('actual', target_is_directory=True)
+    except (NotImplementedError, OSError):
+        pytest.skip('Filesystem does not support symlinks')
+    write(repo, 'frontend/src/main.tsx', "import { answer } from './alias/widget';\n")
+    with pytest.raises(PreflightError, match='symlink'):
+        verify_frontend_imports(repo / 'frontend')
+
+
+@pytest.mark.parametrize('script', [
+    '<script src="https://example.invalid/third-party.js"></script>',
+    '<script type="module">import "https://example.invalid/evil.js"</script>',
+    '<script type="module" src="https://example.invalid/evil.js" src="/src/main.tsx"></script>',
+    '<script type="module" src="/src/main.tsx" src="https://example.invalid/evil.js"></script>',
+])
+def test_frontend_page_rejects_extra_and_duplicate_script_attributes(delivery, script):
+    repo, _, _, _ = delivery
+    write(repo, 'frontend/index.html',
+          '<script type="module" src="/src/main.tsx"></script>' + script)
+    with pytest.raises(PreflightError, match='module|scripts'):
+        verify_frontend_entries(repo / 'frontend')
+
+
+def test_frontend_import_symlink_loop_fails_without_raw_traceback(delivery):
+    repo, _, _, _ = delivery
+    try:
+        (repo / 'frontend/src/loop').symlink_to('loop')
+    except (NotImplementedError, OSError):
+        pytest.skip('Filesystem does not support symlinks')
+    write(repo, 'frontend/src/main.tsx', "import './loop';\n")
+    with pytest.raises(PreflightError, match='resolved safely|missing'):
+        verify_frontend_imports(repo / 'frontend')
+
+
+def test_python_syntax_scan_has_bounded_file_reads(delivery):
+    repo, _, _, _ = delivery
+    write(repo, 'backend/scripts/oversized.py', 'x = 1\n' * 500_000)
+    with pytest.raises(PreflightError, match='byte budget'):
+        verify_python_syntax(repo / 'backend')

@@ -102,3 +102,26 @@ git diff --check
 
 This **does not** replace a full build. Run all repository tests and the
 frontend build before manually deciding whether to commit or open a PR.
+
+## Final-day integration hardening (30 November 2026)
+
+This follow-up patch strengthens checks **before** the complete build and
+browser tests. It does not change the comparison engine or claim official
+source authentication.
+
+- The Python syntax preflight now scans the **whole backend tree**, including
+  nested packages, tests, benchmarks and scripts. It bounds both file count
+  and per-file reads; failure cannot be misreported as a generic syntax error.
+- Local browser module imports must resolve without symlink components, even
+  when the link points to another file *inside* the frontend source tree.
+  Symlink loops or out-of-project targets fail closed.
+- Browser HTML routes must contain exactly one local module script, with no
+  extra classic/inline scripts or duplicate attributes that different HTML
+  parsers might interpret inconsistently.
+- These structural checks do not replace TypeScript compilation, Vite builds,
+  real Chromium execution, dependency scanning or human accessibility testing.
+  Do **not** declare release readiness from a successful preflight.
+
+The standalone preflight script shipped with the final-day package contains
+these additional checks. Use it instead of the older standalone copy when
+validating a clean repository checkout before applying patches.
