@@ -1,0 +1,93 @@
+import { canonicalToken, containsTerm } from './language.ts';
+import type { ChatIndex, QueryIntent, ScoredFinding } from './types.ts';
+
+const CATEGORY_TOKENS = new Set(['deadline', 'fee', 'eligibility', 'time', 'instruction', 'general']);
+const BROAD_TOKENS = new Set([
+  'date', 'amount', 'review', 'change', 'possible', 'confirmed', 'missing', 'old', 'revised',
+  'deadline', 'fee', 'eligibility', 'instruction', 'time',
+]);
+
+function inverseDocumentFrequency(count: number, total: number): number {
+  return Math.log(1 + (total - count + 0.5) / (count + 0.5));
+}
+
+export function rankFindings(index: ChatIndex, query: QueryIntent): ScoredFinding[] {
+  const requested = [...new Set(query.important.map(canonicalToken))];
+  const specific = requested.filter(token => !BROAD_TOKENS.has(token));
+  const result: ScoredFinding[] = [];
+  const total = index.entries.length;
+  for (const entry of index.entries) {
+    const finding = entry.finding;
+    if (query.category && finding.category !== query.category) continue;
+    if (query.status && finding.status !== query.status) continue;
+    if (query.requestedRole && !query.comparisonRequested) {
+      const evidence = query.requestedRole === 'original' ? finding.original : finding.revised;
+      if (!evidence) continue;
+    }
+    const matched: string[] = [];
+    let score = 0;
+    for (const token of requested) {
+      const weight = entry.weightedTokens.get(token);
+      if (!weight) continue;
+      matched.push(token);
+      const idf = inverseDocumentFrequency(index.documentFrequencies.get(token) ?? 0, total);
+      score += idf * weight * 2.2;
+    }
+    const specificMatched = matched.filter(token => specific.includes(token)).length;
+    // A category match alone is useful for broad summaries, but never grounds
+    // an answer about an identifiable event whose terms do not occur in a quote.
+    if (specific.length && specificMatched === 0) continue;
+    if (specific.length >= 2 && specificMatched < Math.ceil(specific.length / 2)) continue;
+    if (!matched.length && !query.category && !query.status &&
+        query.focus !== 'review' && query.focus !== 'overview') continue;
+    if (query.category) score += 2.2;
+    if (query.status) score += 1;
+    if (query.focus === 'review' &&
+        (finding.status === 'possible_change' || finding.status === 'missing_information' ||
+         finding.status === 'contradiction')) score += 2;
+    if (query.valueRequested && finding.field_changes.some(change => change.kind === query.valueRequested)) {
+      score += 1.5;
+    }
+    if (finding.original && finding.revised && query.comparisonRequested) score += 1.6;
+    if (query.requestedRole && (query.requestedRole === 'original' ? finding.original : finding.revised)) {
+      score += 1;
+    }
+    if (query.focus === 'overview') score += 0.5;
+    // Exact phrase is a better signal than independent tokens when both exist.
+    if (specific.length >= 2) {
+      const phrase = specific.join(' ');
+      if (entry.normalizedPassages.some(passage => containsTerm(passage, phrase))) score += 3.5;
+    }
+    // OCR and AI suggestions are review-only. Do not rank them as more reliable
+    // simply because of labels or similarity values.
+    score /= (1 + 0.015 * Math.max(0, entry.tokens.size - index.averageLength));
+    if (score <= 0) continue;
+    result.push({ entry, score, matched, specificMatched });
+  }
+  return result.sort((a, b) => b.score - a.score || a.entry.order - b.entry.order);
+}
+
+export function relevantFindings(index: ChatIndex, query: QueryIntent, count: number): ScoredFinding[] {
+  const ranking = rankFindings(index, query);
+  if (!ranking.length) return [];
+  // A very weak runner-up should not be presented alongside a high quality
+  // precise match merely to fill the citations quota.
+  const minimum = Math.max(0.8, ranking[0].score * (query.isSpecific ? 0.28 : 0.1));
+  return ranking.filter(entry => entry.score >= minimum).slice(0, Math.max(0, count));
+}
+
+/** For search-noise auditing and QA regression diagnostics. */
+export function explainRanking(index: ChatIndex, query: QueryIntent, count = 10) {
+  return rankFindings(index, query).slice(0, count).map(item => ({
+    findingId: item.entry.finding.id,
+    score: Number(item.score.toFixed(3)),
+    matched: [...item.matched],
+    specificMatched: item.specificMatched,
+    status: item.entry.finding.status,
+    category: item.entry.finding.category,
+  }));
+}
+
+export function genericQueryTerm(token: string): boolean {
+  return BROAD_TOKENS.has(token) || CATEGORY_TOKENS.has(token);
+}

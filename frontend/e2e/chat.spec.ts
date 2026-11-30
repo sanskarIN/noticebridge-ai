@@ -1,0 +1,135 @@
+import { expect, test } from '@playwright/test';
+
+/**
+ * Browser integration for the on-device report Q&A and opt-in PDF text layer.
+ * The existing fictional showcase avoids private documents and external AI.
+ */
+
+test.describe('Evidence-first document question answering', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: /Try a fictional notice/ }).click();
+    await expect(page.getByRole('heading', { name: 'Ask about this comparison' })).toBeVisible();
+  });
+
+  test('report chat is available without opting into PDF text indexing', async ({ page }) => {
+    await expect(page.getByText('Local · No model call')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Index both PDF text layers' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Ask about this comparison' })).toBeVisible();
+  });
+
+  test('suggested summary explains report counts without pretending to authenticate notices', async ({ page }) => {
+    await page.getByLabel('Your question').fill('Summarize all recorded changes.');
+    await page.getByRole('button', { name: 'Ask', exact: true }).click();
+    const log = page.getByRole('log', { name: 'Questions and evidence-grounded answers' });
+    await expect(log.getByRole('heading', { name: 'Comparison summary' })).toBeVisible();
+    await expect(log).toContainText('not a verified official notice');
+  });
+
+  test('asking about a deadline displays source references and PDF page preview', async ({ page }) => {
+    await page.getByLabel('Your question').fill('Which deadlines changed?');
+    await page.getByRole('button', { name: 'Ask', exact: true }).click();
+    const log = page.getByRole('log', { name: 'Questions and evidence-grounded answers' });
+    await expect(log).toContainText('Referenced source passages');
+    const citation = log.getByRole('button', { name: 'Open cited PDF page' }).first();
+    await expect(citation).toBeEnabled();
+    await citation.click();
+    await expect(page.getByRole('dialog', { name: /Page/ })).toBeVisible();
+    await page.getByRole('button', { name: /Close preview/ }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
+  test('unsupported question does not fabricate evidence', async ({ page }) => {
+    await page.getByLabel('Your question').fill('What is the intergalactic scholarship eligibility?');
+    await page.getByRole('button', { name: 'Ask', exact: true }).click();
+    const log = page.getByRole('log', { name: 'Questions and evidence-grounded answers' });
+    await expect(log.getByRole('heading', { name: 'No supporting finding located' })).toBeVisible();
+    await expect(log.getByRole('button', { name: 'Open cited PDF page' })).toHaveCount(0);
+  });
+
+  test('coverage question explains why a report might be incomplete', async ({ page }) => {
+    await page.getByLabel('Your question').fill('Which PDF pages need checking?');
+    await page.getByRole('button', { name: 'Ask', exact: true }).click();
+    const log = page.getByRole('log', { name: 'Questions and evidence-grounded answers' });
+    await expect(log.getByRole('heading', { name: 'Document text coverage' })).toBeVisible();
+    await expect(log).toContainText('cannot prove');
+  });
+
+  test('official-authenticity question is answered with a limitation, not a certificate', async ({ page }) => {
+    await page.getByLabel('Your question').fill('Is this an official government verified notice?');
+    await page.getByRole('button', { name: 'Ask', exact: true }).click();
+    const log = page.getByRole('log', { name: 'Questions and evidence-grounded answers' });
+    await expect(log.getByRole('heading', { name: 'Official source verification' })).toBeVisible();
+    await expect(log).toContainText('does not establish');
+    await expect(log.getByRole('button', { name: 'Open cited PDF page' })).toHaveCount(0);
+  });
+
+  test('input length is bounded and keyboard submission works', async ({ page }) => {
+    const input = page.getByLabel('Your question');
+    await input.fill('Which deadlines changed?');
+    await input.press('Enter');
+    await expect(page.getByRole('log', { name: 'Questions and evidence-grounded answers' })).toContainText('Which deadlines changed?');
+    await expect(input).toHaveValue('');
+    await input.fill('x'.repeat(600));
+    await expect(input).toHaveValue('x'.repeat(500));
+  });
+
+  test('Shift+Enter inserts a line without submitting', async ({ page }) => {
+    const input = page.getByLabel('Your question');
+    await input.fill('Which deadline');
+    await input.press('Shift+Enter');
+    await input.type('changed?');
+    await expect(input).toHaveValue('Which deadline\nchanged?');
+    await expect(page.getByRole('log', { name: 'Questions and evidence-grounded answers' })).toHaveCount(0);
+  });
+
+  test('export and clear are in-memory actions with no external chat request', async ({ page }) => {
+    const calls: string[] = [];
+    page.on('request', request => { if (/\/api\/(ask|chat|question)/u.test(request.url())) calls.push(request.url()); });
+    await page.getByLabel('Your question').fill('Which fees changed?');
+    await page.getByRole('button', { name: 'Ask', exact: true }).click();
+    const downloadPromise = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Export chat evidence (JSON)' }).click();
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toBe('noticebridge-chat-evidence.json');
+    await page.getByRole('button', { name: 'Clear conversation' }).click();
+    await expect(page.getByRole('log', { name: 'Questions and evidence-grounded answers' })).toHaveCount(0);
+    expect(calls).toEqual([]);
+  });
+
+  test('source text-layer indexing is user-initiated and reports page coverage', async ({ page }) => {
+    await page.getByRole('button', { name: 'Index both PDF text layers' }).click();
+    await expect(page.getByLabel('Question about printed PDF text')).toBeVisible();
+    await expect(page.getByText(/pages with browser-extracted text/)).toHaveCount(2);
+    await page.getByLabel('Question about printed PDF text').fill('Which deadline changed?');
+    await page.getByRole('button', { name: 'Search text' }).click();
+    const log = page.getByRole('log', { name: 'Local PDF text questions' });
+    await expect(log).toContainText('PDF text');
+    await expect(log).toContainText('source excerpts');
+  });
+
+  test('PDF full-text search can open page, then return keyboard focus', async ({ page }) => {
+    await page.getByRole('button', { name: 'Index both PDF text layers' }).click();
+    const input = page.getByLabel('Question about printed PDF text');
+    await expect(input).toBeVisible();
+    await input.fill('deadline');
+    await page.getByRole('button', { name: 'Search text' }).click();
+    const citations = page.getByRole('log', { name: 'Local PDF text questions' });
+    await expect(citations.getByRole('button', { name: 'Open source PDF page' }).first()).toBeVisible();
+    await citations.getByRole('button', { name: 'Open source PDF page' }).first().click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.getByRole('button', { name: /Close preview/ }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
+  test('local source questions do not trigger chat HTTP calls', async ({ page }) => {
+    await page.getByRole('button', { name: 'Index both PDF text layers' }).click();
+    await expect(page.getByLabel('Question about printed PDF text')).toBeVisible();
+    const calls: string[] = [];
+    page.on('request', request => { if (/\/api\//u.test(request.url())) calls.push(request.url()); });
+    await page.getByLabel('Question about printed PDF text').fill('fee');
+    await page.getByRole('button', { name: 'Search text' }).click();
+    await expect(page.getByRole('log', { name: 'Local PDF text questions' })).toBeVisible();
+    expect(calls).toEqual([]);
+  });
+});

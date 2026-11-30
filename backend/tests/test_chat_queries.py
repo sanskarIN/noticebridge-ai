@@ -1,0 +1,320 @@
+"""Offline source-only Q&A tests; no PDF files, network, or model required."""
+
+import json
+from types import SimpleNamespace as NS
+
+import pytest
+
+from noticebridge.chat_queries import (
+    MAX_QUESTION_CHARS,
+    Answer,
+    Citation,
+    ask_report,
+    index_report,
+    normalize,
+    parse_query,
+    tokens,
+    valid_citation,
+)
+
+
+def _doc(role="original", **changes):
+    item = dict(id=role, filename=f"{role}.pdf", sha256=("a" if role == "original" else "b") * 64,
+                page_count=3, line_count=20, has_extractable_text=True,
+                ocr_page_count=0, ocr_pages=[], pages_with_text=3,
+                pages_without_text=[], pages_with_unchecked_images=[])
+    item.update(changes)
+    return NS(**item)
+
+
+def _evidence(role, text, page=1, **changes):
+    item = dict(document_id=role, filename=f"{role}.pdf", page=page, text=text,
+                bbox=(10.0, 20.0, 420.0, 35.0), page_width=612.0,
+                page_height=792.0, page_rotation=0, extraction_method="native")
+    item.update(changes)
+    return NS(**item)
+
+
+def _change(kind, old, new, outcome="changed"):
+    return NS(kind=kind, original=NS(kind=kind, raw=old, canonical=old, confidence="parsed"),
+              revised=NS(kind=kind, raw=new, canonical=new, confidence="parsed"),
+              outcome=outcome)
+
+
+def _finding(identifier="f1", category="deadline", status="confirmed_change",
+             old=None, new=None, method="deterministic", changes=(), support=()):
+    return NS(id=identifier, category=category, status=status,
+              match_method=method,
+              original=_evidence("original", old) if old is not None else None,
+              revised=_evidence("revised", new) if new is not None else None,
+              supporting_evidence=list(support), field_changes=list(changes),
+              authority_verified=False, summary_en="Not independently verified")
+
+
+def _report(findings=None, **updates):
+    if findings is None:
+        findings = [
+            _finding("f1", "deadline", old="Registration deadline: 10 June 2026",
+                     new="Registration deadline: 20 June 2026",
+                     changes=[_change("date", "10 June 2026", "20 June 2026")]),
+            _finding("f2", "fee", old="Application fee INR 200",
+                     new="Application fee INR 250",
+                     changes=[_change("amount", "INR 200", "INR 250")]),
+            _finding("f3", "eligibility", "possible_change",
+                     old="Physics candidates need a diploma",
+                     new="Physics candidates need a certificate"),
+            _finding("f4", "instruction", "missing_information",
+                     old="Submit offline validation form", new=None),
+            _finding("ai1", "time", "possible_change", method="semantic_proposal",
+                     old="Hall entry begins 09:00", new="Hall entry begins 09:30",
+                     changes=[_change("time", "09:00", "09:30", "uncertain")]),
+        ]
+    items = dict(documents=[_doc(), _doc("revised")], findings=findings,
+                 checklist=[NS(finding_id=f.id, description_en=f"Inspect {f.id}",
+                               requires_human_verification=True) for f in findings],
+                 warnings=[], text_coverage="all_pages_have_text",
+                 fuzzy_matching_limited=False, automatic_ocr=False,
+                 semantic_assistance="not_requested", verification_policy="Verify issuer")
+    items.update(updates)
+    return NS(**items)
+
+
+def test_unicode_tokens_strip_bidi_spoofing_but_keep_indic_words():
+    assert normalize("\u202eRegistration\u202c   २०२६") == "registration २०२६"
+    assert "चयन" in tokens("चयन प्रक्रिया")
+
+
+@pytest.mark.parametrize("phrase,expected", [
+    ("Explain finding #f1", "f1"),
+    ("Show case ai12", "ai12"),
+    ("Find item f009", "f009"),
+    ("No identifier in this question", None),
+    ("finding f12345678", None),
+])
+def test_explicit_finding_id_has_strict_grammar(phrase, expected):
+    assert parse_query(phrase).finding_id == expected
+
+
+@pytest.mark.parametrize("phrase,expected", [
+    ("What should I do next?", "actions"),
+    ("Is this an official notice?", "authority"),
+    ("Which pages need checking?", "coverage"),
+    ("Summarize all changes", "overview"),
+    ("Which registration deadlines changed?", "findings"),
+])
+def test_parsing_avoids_misclassifying_safety_questions(phrase, expected):
+    assert parse_query(phrase).focus == expected
+
+
+def test_malformed_input_and_overlong_questions_are_rejected():
+    for invalid in ("", "  ", "A" * (MAX_QUESTION_CHARS + 1), None, 123):
+        with pytest.raises(ValueError):
+            parse_query(invalid)
+
+
+def test_report_index_has_real_page_linked_evidence_and_occurrence_frequency():
+    search = index_report(_report())
+    assert len(search.entries) == 5
+    assert search.frequencies["registration"] >= 1
+    assert search.frequencies["deadline"] >= 1
+    assert search.omitted == 0
+
+
+def test_deadline_question_yields_both_printed_values_with_no_authentication_claim():
+    result = ask_report(_report(), "Which registration deadlines changed?")
+    assert result.status == "report_match"
+    assert result.finding_ids == ["f1"]
+    assert any("10 June" in line and "20 June" in line for line in result.bullets)
+    assert {citation.role for citation in result.citations} == {"original", "revised"}
+    assert all(citation.page == 1 for citation in result.citations)
+    assert all("not an independently authenticated" in item for item in result.limitations)
+
+
+def test_revised_only_role_cannot_quote_original_role():
+    result = ask_report(_report(), "What is the revised application fee?")
+    assert result.status == "report_match"
+    assert result.finding_ids == ["f2"]
+    assert result.citations
+    assert all(citation.role == "revised" for citation in result.citations)
+
+
+def test_semantic_proposals_never_become_confirmed_authority():
+    result = ask_report(_report(), "What changed in hall entry time?")
+    assert result.finding_ids == ["ai1"]
+    assert any("not verified" in bullet for bullet in result.bullets)
+    assert any("Possible" in line for line in result.lines)
+    assert result.to_json()["authority_verified"] is False
+
+
+def test_absence_from_one_report_side_does_not_prove_cancellation():
+    result = ask_report(_report(), "What happened to offline validation form?")
+    assert result.finding_ids == ["f4"]
+    assert any("does not prove" in item for item in result.bullets)
+    assert not any(citation.role == "revised" for citation in result.citations)
+
+
+def test_unsupported_topic_abstains_without_echoing_hypothetical_answer():
+    result = ask_report(_report(), "What are intergalactic scholarship exemptions?")
+    assert result.status == "no_evidence"
+    assert result.citations == []
+    assert "missing finding" in result.title.lower() or "supporting" in result.title.lower()
+
+
+def test_direct_id_lookup_is_exact_and_does_not_match_unrelated_text():
+    index = index_report(_report())
+    found = ask_report(index.report, "Explain finding #f3", search_index=index)
+    assert found.finding_ids == ["f3"]
+    missing = ask_report(index.report, "Explain finding #f1234", search_index=index)
+    assert missing.status == "no_evidence"
+    assert missing.citations == []
+
+
+def test_direct_source_role_request_cannot_invent_missing_side():
+    result = ask_report(_report(), "Show revised evidence for finding f4")
+    assert result.status == "no_evidence"
+    assert result.citations == []
+    assert "missing" in result.lines[1].lower()
+
+
+def test_summary_count_uses_all_report_entries_without_claiming_effective_policy_changes():
+    result = ask_report(_report(), "How many deadlines are there?")
+    assert result.status == "summary"
+    assert "1 finding(s)" in result.lines[0]
+    assert "not a count of legally effective" in result.lines[1]
+    assert result.citations == []
+
+
+def test_coverage_reports_empty_pages_and_ocr_ambiguity():
+    r = _report()
+    r.documents[0].pages_without_text = [2]
+    r.documents[0].pages_with_text = 2
+    r.documents[0].ocr_page_count = 1
+    r.text_coverage = "partial"
+    result = ask_report(r, "Which pages need checking?")
+    assert result.title == "Extraction coverage"
+    assert any("pages without text: 2" in item for item in result.bullets)
+    assert any("not" in text for text in result.lines)
+
+
+def test_official_authority_question_never_returns_a_verified_badge():
+    r = _report()
+    r.findings[0].authority_verified = True
+    result = ask_report(r, "Is the original officially verified?")
+    assert result.status == "summary"
+    assert result.citations == []
+    assert result.to_json()["authority_verified"] is False
+
+
+def test_next_steps_refer_to_source_pdfs_not_actions_to_pay_or_apply():
+    result = ask_report(_report(), "What should I do next?")
+    assert result.status == "review"
+    assert all("page" in item for item in result.bullets)
+    assert all(citation.role in ("original", "revised") for citation in result.citations)
+    assert "official authority" in result.lines[0]
+
+
+def test_forged_and_out_of_page_evidence_is_never_emitted_as_citation():
+    r = _report()
+    e = r.findings[0].original
+    assert valid_citation(e, r)
+    e.page = 90
+    assert not valid_citation(e, r)
+    e.page = 1
+    e.filename = "evil.pdf"
+    assert not valid_citation(e, r)
+    e.filename = "original.pdf"
+    e.bbox = (0.0, 0.0, float("inf"), 3.0)
+    assert not valid_citation(e, r)
+    e.bbox = (10.0, 20.0, 420.0, 35.0)
+    assert valid_citation(e, r)
+
+
+def test_corrupted_evidence_does_not_leak_in_no_match_output():
+    r = _report()
+    r.findings[0].original.text = "NOT A REAL SOURCE QUOTE"
+    r.findings[0].original.page = -1
+    r.findings[0].revised.page = -1
+    answer = ask_report(r, "Which registration deadline changed?")
+    assert answer.status == "no_evidence"
+    assert answer.citations == []
+    assert "NOT A REAL" not in json.dumps(answer.to_json())
+
+
+def test_query_index_rejects_using_another_reports_source():
+    first = _report()
+    second = _report()
+    with pytest.raises(ValueError, match="different report"):
+        ask_report(second, "What changed?", search_index=index_report(first))
+
+
+def test_document_index_limit_discloses_skipped_findings():
+    r = _report()
+    index = index_report(r, limit=2)
+    assert index.truncated and index.omitted == 3
+    answer = ask_report(r, "Summarize all changes", search_index=index)
+    assert answer.status == "summary"
+    assert any("omitted" in text for text in answer.lines)
+
+
+def test_session_context_inherits_previous_question_not_previous_answer():
+    r = _report()
+    follow = parse_query("And what about those?", preceding="What changed about application fees?")
+    assert follow.inherited_context
+    assert follow.category == "fee"
+    assert not any("payment" in token for token in follow.important if token == "malicious")
+
+
+def test_quote_free_output_cannot_accidentally_log_uploaded_paragraphs():
+    r = _report()
+    answer = ask_report(r, "What changed about application fees?")
+    data = json.dumps(answer.to_json(with_quotations=False))
+    assert "INR 200" not in data
+    assert "INR 250" not in data
+    assert '"quote"' not in data
+    assert '"bbox"' not in data
+    assert '"filename"' not in data
+    assert '"authority_verified": false' in data
+
+
+def test_stable_results_under_reordered_nonmatching_lines():
+    r = _report()
+    one = ask_report(r, "Which registration deadline changed?")
+    r.findings.append(
+        _finding("f99", "general",
+                 old="Completely unrelated event", new="Other unrelated event")
+    )
+    two = ask_report(r, "Which registration deadline changed?")
+    assert one.finding_ids == two.finding_ids
+    assert [c.quote for c in one.citations] == [c.quote for c in two.citations]
+
+
+def test_source_page_deduplication_handles_duplicate_supporting_evidence():
+    r = _report()
+    original = r.findings[0].original
+    r.findings[0].supporting_evidence = [original, original]
+    result = ask_report(r, "Which registration deadline changed?")
+    assert len(result.citations) == 2
+
+
+def test_very_large_corpus_still_enforces_index_budget():
+    base = _finding(
+        "f1", "deadline", old="Registration deadline 10 June",
+        new="Registration deadline 20 June"
+    )
+    r = _report([base] * 4100)
+    index = index_report(r)
+    assert len(index.entries) == 4000
+    assert index.omitted == 100
+    assert index.truncated
+    result = ask_report(r, "Which registration deadline changed?", search_index=index)
+    assert len(result.finding_ids) <= 8
+    assert result.index_limited
+
+
+def test_citation_serialization_contains_exact_role_page_and_no_authentication():
+    citation = Citation("f1", "original", "original.pdf", 2, "Fee INR 25", "native", (0, 1, 2, 3))
+    answer = Answer("report_match", "Fee", citations=[citation])
+    encoded = answer.to_json()
+    assert encoded["citations"][0]["page"] == 2
+    assert encoded["citations"][0]["document_id"] == "original"
+    assert encoded["authority_verified"] is False

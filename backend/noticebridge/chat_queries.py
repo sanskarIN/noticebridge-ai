@@ -1,0 +1,629 @@
+"""Conservative, offline question answering over a validated comparison report.
+
+This module is independent of the browser's React runtime and local AI. A
+comparison report contains the source passages selected by the comparison
+algorithm, not all unchanged PDF text, and it cannot authenticate the issuer.
+This module only returns existing fields and short quotations with source-page
+references. It does not request a model, search the web, or infer new notices.
+
+The calling CLI must validate the saved report with the existing replay schema.
+No function here accepts a PDF path or executes text embedded in a PDF.
+"""
+
+from __future__ import annotations
+
+import math
+import re
+import unicodedata
+from collections import Counter
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, Any, Literal
+
+if TYPE_CHECKING:
+    from .models import ComparisonReport, Evidence, Finding
+
+Status = Literal["report_match", "summary", "review", "no_evidence"]
+Role = Literal["original", "revised"]
+
+MAX_QUESTION_CHARS = 500
+MAX_SOURCE_QUOTE = 640
+MAX_FINDING_MATCHES = 8
+MAX_SOURCE_CITATIONS = 12
+MAX_REPORT_INDEX = 4000
+MAX_CONTEXT_TOKENS = 20
+MAX_RESULTS = 50
+MAX_WORD_LENGTH = 80
+MAX_QUERY_TERMS = 50
+
+STATUS_NAMES = {
+    "confirmed_change": "Matched text difference",
+    "possible_change": "Possible change requiring source review",
+    "contradiction": "Potentially conflicting information",
+    "missing_information": "Unmatched passage (not proof of cancellation)",
+}
+CATEGORY_NAMES = {
+    "deadline": "deadline", "fee": "fee", "eligibility": "eligibility",
+    "time": "time", "instruction": "instruction", "general": "general",
+}
+ALIASES: dict[str, str] = {}
+for family in (
+    ("deadline", "deadlines", "closing", "due", "duedate", "lastdate"),
+    ("registration", "register", "registered", "registrations", "application", "applications"),
+    ("exam", "examination", "exams", "examinations"),
+    ("fee", "fees", "cost", "payment", "payments", "charges"),
+    ("eligibility", "eligible", "qualification", "qualifications", "criteria"),
+    ("time", "timing", "hour", "hours"),
+    ("submission", "submit", "submitted"),
+    ("revised", "updated", "amended", "amendment", "revision"),
+    ("instruction", "instructions", "procedure", "directions"),
+    ("date", "dates"),
+):
+    for alias in family:
+        ALIASES[alias] = family[0]
+
+STOP_WORDS = frozenset(
+    "a an and are as at be both but can could did do does document documents "
+    "earlier explain find finding findings for from has have how i in is it its "
+    "me my new of on or our pdf pdfs please previous report revised show source "
+    "the their this those to updated version what when where which who why with "
+    "would you your notice notices change changed changes comparison compare "
+    "difference differences information recorded give tell now then there was "
+    "were should need need to that all more first next last original summarize summary overview"
+    .split()
+)
+BROAD_WORDS = frozenset({
+    "deadline", "fee", "eligibility", "instruction", "time", "date", "amount",
+    "review", "possible", "confirmed", "missing", "authority", "original", "revised",
+})
+BIDI_CONTROLS = frozenset(chr(point) for point in [
+    0x200E, 0x200F, *range(0x202A, 0x202F), *range(0x2066, 0x206A),
+])
+
+
+@dataclass(frozen=True)
+class Query:
+    original: str
+    normalized: str
+    tokens: tuple[str, ...]
+    important: tuple[str, ...]
+    specific: tuple[str, ...]
+    category: str | None
+    status: str | None
+    focus: Literal["findings", "overview", "coverage", "authority", "review", "actions"]
+    role: Role | None
+    finding_id: str | None
+    comparison: bool
+    is_count: bool
+    inherited_context: bool
+
+
+@dataclass(frozen=True)
+class Citation:
+    finding_id: str
+    role: Role
+    filename: str
+    page: int
+    quote: str
+    extraction_method: str
+    bbox: tuple[float, float, float, float]
+
+    def to_json(self) -> dict[str, object]:
+        return {
+            "finding_id": self.finding_id,
+            "document_id": self.role,
+            "filename": self.filename,
+            "page": self.page,
+            "quote": self.quote,
+            "extraction_method": self.extraction_method,
+            "bbox": list(self.bbox),
+        }
+
+
+@dataclass
+class Answer:
+    status: Status
+    title: str
+    lines: list[str] = field(default_factory=list)
+    bullets: list[str] = field(default_factory=list)
+    citations: list[Citation] = field(default_factory=list)
+    finding_ids: list[str] = field(default_factory=list)
+    limitations: list[str] = field(default_factory=list)
+    examined: int = 0
+    index_limited: bool = False
+
+    def to_json(self, *, with_quotations: bool = True) -> dict[str, object]:
+        citations = [item.to_json() for item in self.citations]
+        if not with_quotations:
+            # A quote-free CLI summary never returns source passages or user
+            # question text. It retains only exact role/page/count metadata.
+            for citation in citations:
+                citation.pop("quote", None)
+                citation.pop("bbox", None)
+                citation.pop("filename", None)
+        return {
+            "status": self.status,
+            "title": self.title,
+            "lines": self.lines if with_quotations else [
+                "Report-derived answer; inspect the private JSON export for quotations."
+            ],
+            "bullets": self.bullets if with_quotations else [],
+            "finding_ids": list(self.finding_ids),
+            "citations": citations,
+            "limitations": self.limitations,
+            "examined": self.examined,
+            "index_limited": self.index_limited,
+            "authority_verified": False,
+        }
+
+
+VERIFY_NOTICE = (
+    "Report text is not an independently authenticated official notice. "
+    "Verify the cited PDF page, issuer and later amendments before acting."
+)
+NO_EVIDENCE_NOTICE = (
+    "A missing finding does not prove the rule is absent. Comparisons omit "
+    "many unchanged passages, and scanned pages may be unreadable."
+)
+
+
+def normalize(value: str) -> str:
+    """Unicode-aware English-first normalization without executing source text."""
+    value = unicodedata.normalize("NFKC", value).casefold()
+    value = "".join(char for char in value if char not in BIDI_CONTROLS)
+    return " ".join("".join(
+        char if (char.isalnum() or unicodedata.category(char).startswith("M")) else " "
+        for char in value
+    ).split())
+
+
+def tokens(value: str) -> tuple[str, ...]:
+    result = []
+    seen: set[str] = set()
+    for word in normalize(value).split():
+        if len(word) > MAX_WORD_LENGTH:
+            continue
+        token = ALIASES.get(word, word[:-1] if len(word) > 5 and word.endswith("s") else word)
+        if token not in seen:
+            result.append(token)
+            seen.add(token)
+    return tuple(result)
+
+
+def _contains(text: str, phrase: str) -> bool:
+    return f" {phrase} " in f" {text} "
+
+
+def _has(text: str, phrases: tuple[str, ...]) -> bool:
+    return any(_contains(text, phrase) for phrase in phrases)
+
+
+def parse_query(question: str, *, preceding: str | None = None) -> Query:
+    """Parse bounded user intent; never import text from an earlier answer."""
+    if not isinstance(question, str) or not 1 <= len(question.strip()) <= MAX_QUESTION_CHARS:
+        raise ValueError(f"Question must contain 1 to {MAX_QUESTION_CHARS} characters")
+    clean = normalize(question)
+    words = tokens(clean)[:MAX_QUERY_TERMS]
+    important = tuple(word for word in words if word not in STOP_WORDS)
+    category = None
+    for name, triggers in (
+        ("deadline", ("deadline", "closing", "last date", "due")),
+        ("fee", ("fee", "payment", "cost", "amount", "charge")),
+        ("eligibility", ("eligibility", "eligible", "qualifications", "criteria")),
+        ("instruction", ("instruction", "how to", "procedure", "submit")),
+        ("time", ("time", "hour", "timing", "clock")),
+    ):
+        if name in words or _has(clean, triggers):
+            category = name
+            break
+    status = None
+    for status_value, triggers in (
+        ("confirmed_change", ("confirmed change", "matched text change")),
+        ("possible_change", ("possible change", "unverified match")),
+        ("missing_information", ("missing information", "unmatched statement")),
+        ("contradiction", ("contradiction", "conflicting date", "conflicting information")),
+    ):
+        if _has(clean, triggers):
+            status = status_value
+            break
+    first = _has(clean, ("original", "previous", "old", "earlier", "first notice"))
+    second = _has(clean, ("revised", "updated", "new", "latest", "after", "second notice"))
+    role = None if first == second else "original" if first else "revised"
+    comparison = _has(clean, (
+        "change", "changed", "changes", "compare", "comparison", "difference",
+        "differences", "versus", "vs",
+    )) or (first and second)
+    id_match = re.search(r"\b(?:finding|case|item)\s*#?\s*(f[0-9]{1,7}|ai[0-9]{1,7})\b", clean)
+    finding_id = id_match.group(1) if id_match else None
+    has_identifying_terms = any(word not in BROAD_WORDS for word in important)
+    focus = "findings"
+    if _has(clean, (
+        "official", "officially", "authentic", "authority",
+        "verified", "verified by", "government verified",
+                    "can i rely", "safe to act", "is this correct")):
+        focus = "authority"
+    elif _has(clean, ("coverage", "ocr", "unreadable", "scan", "scanned", "empty page",
+                      "missing text", "which pages need checking", "pages need checking")):
+        focus = "coverage"
+    elif _has(clean, ("next steps", "what should i do next", "what to verify next",
+                      "what should i verify", "action plan", "verification tasks")):
+        focus = "actions"
+    elif _has(clean, ("review", "unverified", "uncertain", "human check")) and category is None:
+        focus = "review"
+    elif (
+        _has(clean, ("summary", "summarize", "overview", "all changes", "what changed"))
+        and category is None and not has_identifying_terms
+    ):
+        focus = "overview"
+    inherited = False
+    if preceding and _has(clean, ("what about", "and what", "and the", "those", "them", "same")):
+        try:
+            previous_query = parse_query(preceding)
+        except ValueError:
+            previous_query = None
+        if previous_query and previous_query.focus == "findings":
+            category = category or previous_query.category
+            if not important:
+                important = previous_query.important[:MAX_CONTEXT_TOKENS]
+            inherited = True
+    specific = tuple(word for word in important if word not in BROAD_WORDS)
+    is_count = _has(clean, ("how many", "number of", "count of", "total findings"))
+    return Query(question, clean, words, important, specific, category, status,
+                 focus, role, finding_id, comparison, is_count, inherited)
+
+
+def _safe_excerpt(value: str, limit: int = MAX_SOURCE_QUOTE) -> str:
+    flat = " ".join(value.split())
+    if len(flat) <= limit:
+        return flat
+    return flat[:limit - 1].rstrip() + "…"
+
+
+def _documents(report: ComparisonReport) -> dict[str, Any]:
+    return {item.id: item for item in report.documents}
+
+
+def valid_citation(source: Evidence | None, report: ComparisonReport) -> bool:
+    if source is None:
+        return False
+    summary = _documents(report).get(getattr(source, "document_id", ""))
+    if summary is None or source.filename != summary.filename:
+        return False
+    if not isinstance(source.page, int) or not 1 <= source.page <= summary.page_count:
+        return False
+    if not isinstance(source.text, str) or not source.text.strip() or len(source.text) > 5000:
+        return False
+    bbox = source.bbox
+    if len(bbox) != 4 or not all(type(value) in (float, int) and math.isfinite(value)
+                                  for value in bbox):
+        return False
+    if not (bbox[0] < bbox[2] and bbox[1] < bbox[3]):
+        return False
+    if source.extraction_method not in ("native", "ocr"):
+        return False
+    return True
+
+
+def _evidence(
+    finding: Finding, report: ComparisonReport, role: Role | None = None,
+) -> list[Evidence]:
+    result = []
+    seen: set[tuple[str, int, str, tuple[float, ...]]] = set()
+    for source in [finding.original, finding.revised, *finding.supporting_evidence]:
+        if not valid_citation(source, report):
+            continue
+        if role and source.document_id != role:
+            continue
+        key = (source.document_id, source.page, source.text, tuple(source.bbox))
+        if key not in seen:
+            result.append(source)
+            seen.add(key)
+    return result
+
+
+def _citation(finding_id: str, source: Evidence) -> Citation:
+    return Citation(finding_id, source.document_id, source.filename, source.page,
+                    _safe_excerpt(source.text), source.extraction_method, tuple(source.bbox))
+
+
+@dataclass
+class FindingEntry:
+    finding: Finding
+    source: tuple[Evidence, ...]
+    term_weights: dict[str, float]
+    order: int
+
+
+@dataclass
+class ReportSearchIndex:
+    report: ComparisonReport
+    entries: list[FindingEntry]
+    frequencies: Counter[str]
+    truncated: bool
+    omitted: int
+
+
+def index_report(report: ComparisonReport, limit: int = MAX_REPORT_INDEX) -> ReportSearchIndex:
+    """Bounded retrieval materializes only authentic report source locations."""
+    inspected = max(0, min(MAX_REPORT_INDEX, int(limit), len(report.findings)))
+    entries: list[FindingEntry] = []
+    frequency: Counter[str] = Counter()
+    for index, finding in enumerate(report.findings[:inspected]):
+        source = _evidence(finding, report)
+        if not source:
+            continue
+        weights: dict[str, float] = {}
+        for evidence in source:
+            for token in tokens(evidence.text)[:800]:
+                weights[token] = max(weights.get(token, 0.0), 3.0)
+        for change in finding.field_changes:
+            for text in (change.original.raw, change.revised.raw):
+                for token in tokens(text)[:100]:
+                    weights[token] = max(weights.get(token, 0.0), 4.0)
+        weights[finding.category] = max(weights.get(finding.category, 0.0), 2.0)
+        entries.append(FindingEntry(finding, tuple(source), weights, index))
+        frequency.update(weights)
+    return ReportSearchIndex(report, entries, frequency,
+                             inspected < len(report.findings), len(report.findings) - inspected)
+
+
+def _score(index: ReportSearchIndex, query: Query) -> list[tuple[float, FindingEntry]]:
+    terms = tuple(dict.fromkeys(query.important))
+    total = len(index.entries)
+    scores: list[tuple[float, FindingEntry]] = []
+    for entry in index.entries:
+        finding = entry.finding
+        if query.category and finding.category != query.category:
+            continue
+        if query.status and finding.status != query.status:
+            continue
+        if query.role and not query.comparison and not any(
+            e.document_id == query.role for e in entry.source
+        ):
+            continue
+        hits = [word for word in terms if word in entry.term_weights]
+        specific_hits = sum(word in entry.term_weights for word in query.specific)
+        if query.specific and specific_hits < max(1, (len(query.specific) + 1) // 2):
+            continue
+        if not hits and not query.category and not query.status:
+            continue
+        value = sum(
+            entry.term_weights[word] * math.log(1 + (total - index.frequencies[word] + .5) /
+                                                 (index.frequencies[word] + .5))
+            for word in hits
+        )
+        if query.category:
+            value += 2.0
+        if query.status:
+            value += 1.0
+        if query.comparison and finding.original and finding.revised:
+            value += 1.5
+        if value > 0:
+            scores.append((value, entry))
+    scores.sort(key=lambda item: (-item[0], item[1].order))
+    return scores
+
+
+def _unknown(message: str, *, limited: bool = False) -> Answer:
+    return Answer("no_evidence", "No supporting finding", [message, NO_EVIDENCE_NOTICE],
+                  limitations=[VERIFY_NOTICE], index_limited=limited)
+
+
+def _overview(report: ComparisonReport, limited: bool, omitted: int) -> Answer:
+    counts = Counter(finding.status for finding in report.findings)
+    answer = Answer("summary", "Comparison overview")
+    answer.lines.append(
+        f"The report records {len(report.findings)} finding(s). "
+        "This is not a count of verified policy changes."
+    )
+    for status in STATUS_NAMES:
+        answer.bullets.append(f"{STATUS_NAMES[status]}: {counts[status]}")
+    if limited:
+        answer.lines.append(f"Interactive search omitted {omitted} later finding(s).")
+    if report.text_coverage != "all_pages_have_text":
+        answer.lines.append("Some PDF pages were not readable by the comparison engine.")
+    answer.limitations.append(VERIFY_NOTICE)
+    return answer
+
+
+def _coverage(report: ComparisonReport) -> Answer:
+    answer = Answer("summary", "Extraction coverage")
+    answer.lines.append(f"The engine reports text coverage as {report.text_coverage}.")
+    for doc in report.documents:
+        uncovered = ", ".join(str(page) for page in doc.pages_without_text[:30]) or "none"
+        answer.bullets.append(
+            f"{doc.id}: {doc.pages_with_text}/{doc.page_count} pages with text; "
+            f"{doc.ocr_page_count} pages used OCR; pages without text: {uncovered}."
+        )
+        if doc.pages_with_unchecked_images:
+            answer.bullets.append(
+                f"{doc.id} has {len(doc.pages_with_unchecked_images)} "
+                "page(s) with unchecked images."
+            )
+    answer.lines.append(
+        "A page with some extracted text can still omit table cells, images or annotations."
+    )
+    answer.limitations.append(NO_EVIDENCE_NOTICE)
+    return answer
+
+
+def _authority() -> Answer:
+    return Answer("summary", "Issuer authority is not verified", [
+        "Neither the uploaded order nor a report hash certifies an official publication.",
+        "Check the issuer's official notice publication channel and later amendments.",
+    ], limitations=[VERIFY_NOTICE])
+
+
+def _review(report: ComparisonReport, *, actions: bool) -> Answer:
+    answer = Answer(
+        "review", "Source checks to perform next" if actions else "Findings needing review"
+    )
+    by_id = {finding.id: finding for finding in report.findings}
+    seen: set[str] = set()
+    pending: list[tuple[int, int, str, Finding, list[Evidence]]] = []
+    for order, task in enumerate(report.checklist[:MAX_REPORT_INDEX]):
+        if task.finding_id in seen or task.finding_id not in by_id:
+            continue
+        finding = by_id[task.finding_id]
+        evidence = _evidence(finding, report)
+        if not evidence:
+            continue
+        seen.add(task.finding_id)
+        important = (finding.status == "contradiction" or
+                     (finding.category == "deadline" and finding.status != "confirmed_change"))
+        priority = (
+            0 if important else 1 if finding.category in ("deadline", "fee", "eligibility") else 2
+        )
+        pending.append((priority, order, task.description_en, finding, evidence))
+    pending.sort(key=lambda item: (item[0], item[1]))
+    answer.lines.append(
+        f"{len(pending)} checklist task(s) have a source reference. "
+        "A reviewed checkbox does not establish official authority."
+    )
+    for priority, _, task, finding, evidence in pending[:MAX_FINDING_MATCHES]:
+        _ = priority
+        caption = " ".join(task.split())[:240] if isinstance(task, str) else ""
+        if not caption:
+            caption = f"Inspect finding {finding.id} against its source PDF"
+        answer.bullets.append(
+            f"{finding.id}: {caption}; {evidence[0].document_id} page {evidence[0].page}."
+        )
+        answer.finding_ids.append(finding.id)
+        for source in evidence:
+            if len(answer.citations) >= MAX_SOURCE_CITATIONS:
+                break
+            answer.citations.append(_citation(finding.id, source))
+    if len(pending) > MAX_FINDING_MATCHES:
+        answer.lines.append(
+            f"{len(pending) - MAX_FINDING_MATCHES} additional task(s) remain in the review list."
+        )
+    if report.text_coverage != "all_pages_have_text":
+        answer.lines.append(
+            "Inspect uncovered and scanned pages before declaring the review complete."
+        )
+    if not pending:
+        answer.lines.append(
+            "No source-backed checklist tasks were found; "
+            "this does not mean all requirements are verified."
+        )
+    answer.examined = min(len(pending), MAX_FINDING_MATCHES)
+    answer.limitations.append(VERIFY_NOTICE)
+    return answer
+
+
+def _value_summary(finding: Finding) -> list[str]:
+    lines = []
+    for change in finding.field_changes[:3]:
+        kind = change.kind
+        old = _safe_excerpt(change.original.raw, 100)
+        new = _safe_excerpt(change.revised.raw, 100)
+        lines.append(f"{kind}: original '{old}', revised '{new}' ({change.outcome}).")
+    return lines
+
+
+def _render_finding(finding: Finding) -> str:
+    prefix = (
+        f"{finding.id}: {STATUS_NAMES.get(finding.status, 'Unverified finding')} "
+        f"· {finding.category}."
+    )
+    details = _value_summary(finding)
+    if details:
+        prefix += " " + " ".join(details)
+    else:
+        original = _safe_excerpt(finding.original.text, 115) if finding.original else "no match"
+        revised = _safe_excerpt(finding.revised.text, 115) if finding.revised else "no match"
+        prefix += f" Original: '{original}'; revised: '{revised}'."
+    if finding.match_method == "semantic_proposal":
+        prefix += " Local-AI pairing was not verified."
+    elif finding.match_method == "explicit_amendment":
+        prefix += " Source amendment wording still needs inspection."
+    if not finding.original or not finding.revised:
+        prefix += " An unmatched statement does not prove introduction or cancellation."
+    if any(source.extraction_method == "ocr" for source in (
+        finding.original, finding.revised, *finding.supporting_evidence,
+    ) if source is not None):
+        prefix += " Machine OCR transcription must be checked visually."
+    return prefix
+
+
+def _answer_found(index: ReportSearchIndex, query: Query,
+                  entries: list[FindingEntry], max_sources: int) -> Answer:
+    answer = Answer("report_match", "Matching report findings")
+    answer.examined = len(entries)
+    answer.index_limited = index.truncated
+    answer.lines.append(
+        f"Found {len(entries)} matched report finding(s). These are reported text observations, "
+        "not a fresh independent check of the original notices."
+    )
+    for entry in entries:
+        finding = entry.finding
+        answer.finding_ids.append(finding.id)
+        answer.bullets.append(_render_finding(finding))
+        for source in entry.source:
+            if query.role and not query.comparison and source.document_id != query.role:
+                continue
+            if len(answer.citations) < max_sources:
+                answer.citations.append(_citation(finding.id, source))
+    if any(entry.finding.status != "confirmed_change" or
+           entry.finding.match_method != "deterministic" for entry in entries):
+        answer.lines.append(
+            "Possible or unmatched pairings must not be interpreted as confirmed official changes."
+        )
+    if index.truncated:
+        answer.lines.append(f"The local search omitted {index.omitted} later finding(s).")
+    if not answer.citations:
+        return _unknown("No source quotation was recorded for the requested PDF role.",
+                        limited=index.truncated)
+    answer.limitations.append(VERIFY_NOTICE)
+    return answer
+
+
+def _count(index: ReportSearchIndex, query: Query) -> Answer:
+    matching = [item for item in index.report.findings if
+                (not query.category or item.category == query.category) and
+                (not query.status or item.status == query.status)]
+    return Answer("summary", "Recorded finding count", [
+        f"The report contains {len(matching)} finding(s) matching the requested category/status.",
+        "This is not a count of legally effective or independently verified changes.",
+    ], limitations=[VERIFY_NOTICE])
+
+
+def ask_report(report: ComparisonReport, question: str, *,
+               previous_question: str | None = None,
+               search_index: ReportSearchIndex | None = None,
+               max_findings: int = MAX_FINDING_MATCHES,
+               max_sources: int = MAX_SOURCE_CITATIONS) -> Answer:
+    """Return deterministic evidence references or abstain if unsupported."""
+    query = parse_query(question, preceding=previous_question)
+    index = search_index or index_report(report)
+    if index.report is not report:
+        raise ValueError("Search index belongs to a different report instance")
+    max_findings = max(1, min(MAX_FINDING_MATCHES, int(max_findings)))
+    max_sources = max(1, min(MAX_SOURCE_CITATIONS, int(max_sources)))
+    if query.focus == "authority":
+        return _authority()
+    if query.focus == "coverage":
+        return _coverage(report)
+    if query.focus == "actions":
+        return _review(report, actions=True)
+    if query.focus == "review":
+        return _review(report, actions=False)
+    if query.is_count:
+        return _count(index, query)
+    if query.focus == "overview" and not query.category and not query.status:
+        return _overview(report, index.truncated, index.omitted)
+    if query.finding_id:
+        match = next(
+            (item for item in index.entries if item.finding.id.casefold() == query.finding_id),
+            None,
+        )
+        if not match:
+            return _unknown(
+                f"The finding ID {query.finding_id} is not available in this source index.",
+                            limited=index.truncated)
+        return _answer_found(index, query, [match], max_sources)
+    ranking = _score(index, query)
+    if not ranking:
+        return _unknown("No report finding supports this question.", limited=index.truncated)
+    threshold = max(.7, ranking[0][0] * (.25 if query.specific else .1))
+    selected = [entry for score, entry in ranking if score >= threshold][:max_findings]
+    return _answer_found(index, query, selected, max_sources)

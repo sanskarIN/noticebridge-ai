@@ -1,4 +1,5 @@
 import CoverageReview, { type CoveragePage, type SelectedOcrPages } from './CoverageReview';
+import ChatWorkbench from './ChatWorkbench';
 import ReviewFindings from './ReviewFindings';
 import ReviewRestore from './ReviewRestore';
 import type { DocumentRole, Evidence, Report } from './comparison';
@@ -410,6 +411,10 @@ export default function App() {
           report={report} checked={checked} onCheck={setReviewed} onOpen={openSource}
           onCompareSources={openSource}
         />}
+        <ChatWorkbench key={`chat-${report.documents.map(doc => doc.sha256).join('-')}-${coverageKey}`}
+          report={report} checked={checked} onOpen={openSource} sourceFilesAvailable={Boolean(original && revised)}
+          original={original} revised={revised}
+          onOpenPage={(document_id, page, filename) => openSource({ document_id, page, filename })} />
         {report.warnings.length > 0 && <aside className="warnings"><h3>{t.warnings}</h3>{report.warnings.map((warning, i) => <p key={i}>{warning}</p>)}</aside>}
       </section>}
     </main>
