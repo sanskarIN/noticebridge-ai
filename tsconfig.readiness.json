@@ -1,0 +1,14 @@
+{
+  "compilerOptions": {
+    "target": "ES2022", "module": "ESNext", "moduleResolution": "Bundler",
+    "strict": true, "skipLibCheck": true, "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "noUnusedLocals": true, "noUnusedParameters": true
+  },
+  "include": [
+    "frontend/src/readiness/types.ts", "frontend/src/readiness/parse.ts",
+    "frontend/src/readiness/metrics.ts", "frontend/src/readiness/compare.ts",
+    "frontend/src/readiness/export.ts"
+  ]
+}
