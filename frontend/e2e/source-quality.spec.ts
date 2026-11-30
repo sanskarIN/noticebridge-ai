@@ -1,8 +1,9 @@
 import {expect,test} from '@playwright/test';
 import {resolve} from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {readFile} from 'node:fs/promises';
 
-const ROOT=resolve(__dirname,'../../devtools');
+const ROOT=resolve(fileURLToPath(new URL('.', import.meta.url)),'../../devtools');
 const PACKET=resolve(ROOT,'review/synthetic-packet.json');
 const EMPTY=resolve(ROOT,'corrections/empty.json');
 const FLAGGED=resolve(ROOT,'corrections/flagged.json');

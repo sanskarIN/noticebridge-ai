@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test';
 import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { readFile } from 'node:fs/promises';
 
-const FIXTURE_ROOT = resolve(__dirname, '../../devtools/corrections');
+const FIXTURE_ROOT = resolve(fileURLToPath(new URL('.', import.meta.url)), '../../devtools/corrections');
 const PACKET = resolve(FIXTURE_ROOT, 'real-packet.json');
 const ORIGINAL = resolve(FIXTURE_ROOT, 'real-original.pdf');
 const REVISED = resolve(FIXTURE_ROOT, 'real-revised.pdf');

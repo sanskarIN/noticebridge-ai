@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test';
 import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { readFile } from 'node:fs/promises';
 
-const HANDOFF = resolve(__dirname, '../../devtools/handoff/real-pdf-handoff.zip');
-const FIXTURE = resolve(__dirname, '../../devtools/handoff/handoff.zip');
+const HANDOFF = resolve(fileURLToPath(new URL('.', import.meta.url)), '../../devtools/handoff/real-pdf-handoff.zip');
+const FIXTURE = resolve(fileURLToPath(new URL('.', import.meta.url)), '../../devtools/handoff/handoff.zip');
 
 // The generated file contains only fictional five-page PDFs. It is not a
 // license to redistribute third-party notice PDFs in a public test fixture.
