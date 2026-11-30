@@ -200,7 +200,7 @@ def test_python_subprocess_produces_quote_free_summary(files, tmp_path):
 def test_saving_a_manifest_does_not_modify_any_inputs(files, tmp_path):
     first = [(role, path, path.read_bytes()) for role, path in files]
     cli.create_file(files, tmp_path / "manifest.json")
-    for role, path, contents in first:
+    for _role, path, contents in first:
         assert path.read_bytes() == contents
 
 

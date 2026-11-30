@@ -30,6 +30,6 @@ jobs:
               print('NB_FORMAT_FILE', name, base64.b64encode(pathlib.Path(name).read_bytes()).decode('ascii'))
           print('NB_FORMAT_END')
           print('NB_REMAINING_BEGIN')
-          print(pathlib.Path('/tmp/noticebridge-remaining-lint.txt').read_text()[-12000:])
+          print(pathlib.Path('/tmp/noticebridge-remaining-lint.txt').read_text())
           print('NB_REMAINING_END')
           PYCODE

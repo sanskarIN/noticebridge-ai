@@ -12,6 +12,7 @@ from noticebridge.adjudication_followup import FollowupError, build_followup
 from noticebridge.review_wire import canonical_digest
 from noticebridge.run_stability import compare_series
 from noticebridge.stability_inspection import (
+    StabilityInspectionError,
     make_inspection_packets,
     reconcile_inspections,
 )
@@ -146,7 +147,7 @@ def test_a_saved_result_from_another_completed_third_review_cannot_be_reused():
 def test_an_altered_original_comparison_sha_is_rejected_before_blinding():
     source = reports()
     source[1]["documents"][0]["sha256"] = "e" * 64
-    with pytest.raises(Exception):
+    with pytest.raises(StabilityInspectionError):
         make_inspection_packets(source, private_key=b"p" * 32, max_cases=20)
 
 
@@ -172,9 +173,9 @@ def test_imported_result_altered_without_concurrent_third_packet_update_is_rejec
 
 def test_reconciliation_and_adjudication_blind_packets_are_not_interchangeable():
     _source, packets, first, third, reviewed, result, _queue = chain()
-    with pytest.raises(Exception):
+    with pytest.raises(StabilityInspectionError):
         resolve_adjudication(third["coordinator"], first, packets["reviewer_b"], reviewed)
-    with pytest.raises(Exception):
+    with pytest.raises(StabilityInspectionError):
         resolve_adjudication(
             third["coordinator"], first, third["adjudicator"], packets["reviewer_a"]
         )

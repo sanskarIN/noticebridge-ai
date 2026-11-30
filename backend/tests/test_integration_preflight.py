@@ -65,7 +65,7 @@ def package_bytes(
                     {
                         "files_sha256": {
                             name: hashlib.sha256(patch).hexdigest()
-                            for name, patch in zip(EXPECTED_PATCHES[:2], patches[:2])
+                            for name, patch in zip(EXPECTED_PATCHES[:2], patches[:2], strict=True)
                         },
                     }
                 ),

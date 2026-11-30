@@ -34,7 +34,7 @@ def test_canonical_encoding_is_stable_across_dictionary_order():
 
 
 def test_strict_json_accepts_unicode_source_material_and_nested_values():
-    raw = b'{"a": [1, 2], "b": {"text": "\xe0\xa4\xa8\xe0\xa5\x8b\xe0\xa4\x9f\xe0\xa4\xbf\xe0\xa4\xb8"}}'
+    raw = '{"a": [1, 2], "b": {"text": "नोटिस"}}'.encode('utf-8')
     assert strict_json(raw)["b"]["text"] == "नोटिस"
 
 
@@ -180,7 +180,7 @@ def test_private_writer_rejects_non_json_output_and_missing_directory(tmp_path):
 def test_private_bundle_writes_packet_and_coordinator_together(tmp_path):
     first, second = tmp_path / "packet.json", tmp_path / "key.json"
     values = [{"data": ["a", "b"]}, {"reference": "abc"}]
-    hashes = private_write_bundle(zip((first, second), values))
+    hashes = private_write_bundle(zip((first, second), values, strict=True))
     assert [digest(path.read_bytes()) for path in (first, second)] == hashes
     assert private_read(first) == values[0]
     assert private_read(second) == values[1]

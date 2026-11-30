@@ -168,7 +168,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.action == "plan":
         print(
-            "Saved private threshold plan; chronological predeclaration is not independently proven."
+            "Saved private threshold plan; "
+            "chronological predeclaration is not independently proven."
         )
         return 0
     precision = summary["confirmed_precision"]

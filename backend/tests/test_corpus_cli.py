@@ -264,7 +264,7 @@ def test_near_duplicate_command_never_claims_semantic_equivalence(tmp_path, caps
 
 def test_batch_manifest_creates_atomic_successful_registry_snapshot(tmp_path, capsys):
     root = init(tmp_path)
-    src = pdf(tmp_path)
+    pdf(tmp_path)
     manifest = tmp_path / "batch.json"
     manifest.write_text(
         json.dumps(
@@ -345,7 +345,7 @@ def test_subprocess_success_is_json_not_source_quotes(tmp_path):
 
 
 def test_subprocess_error_is_bounded_and_no_private_quote(tmp_path):
-    source = pdf(tmp_path, sentence="PRIVATE ONLY EXAM FEE 10 CRORES")
+    pdf(tmp_path, sentence="PRIVATE ONLY EXAM FEE 10 CRORES")
     root = tmp_path / "missing.json"
     run = subprocess.run(
         [sys.executable, "-m", "noticebridge.corpus_cli", "audit", "--registry", str(root)],

@@ -328,7 +328,6 @@ def test_document_index_limit_discloses_skipped_findings():
 
 
 def test_session_context_inherits_previous_question_not_previous_answer():
-    r = _report()
     follow = parse_query("And what about those?", preceding="What changed about application fees?")
     assert follow.inherited_context
     assert follow.category == "fee"

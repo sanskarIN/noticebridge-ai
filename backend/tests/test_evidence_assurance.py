@@ -35,7 +35,8 @@ def comparison(*, bad_quote=False, shifted=False, missing_original=False):
     revised = document("revised", pages=1, lines=1)
     old.sha256 = hashlib.sha256(a).hexdigest()
     revised.sha256 = hashlib.sha256(b).hexdigest()
-    quote = lambda role, text, bbox: SimpleNamespace(
+    def quote(role, text, bbox):
+        return SimpleNamespace(
         document_id=role,
         page=1,
         text=text,
