@@ -710,7 +710,8 @@ def _count(index: ReportSearchIndex, query: Query) -> Answer:
         "summary",
         "Recorded finding count",
         [
-            f"The report contains {len(matching)} finding(s) matching the requested category/status.",
+            f"The report contains {len(matching)} finding(s) "
+            f"matching the requested category/status.",
             "This is not a count of legally effective or independently verified changes.",
         ],
         limitations=[VERIFY_NOTICE],

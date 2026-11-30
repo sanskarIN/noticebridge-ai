@@ -34,7 +34,7 @@ def test_canonical_encoding_is_stable_across_dictionary_order():
 
 
 def test_strict_json_accepts_unicode_source_material_and_nested_values():
-    raw = '{"a": [1, 2], "b": {"text": "नोटिस"}}'.encode('utf-8')
+    raw = '{"a": [1, 2], "b": {"text": "नोटिस"}}'.encode("utf-8")
     assert strict_json(raw)["b"]["text"] == "नोटिस"
 
 

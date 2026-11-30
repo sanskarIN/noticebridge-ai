@@ -94,10 +94,10 @@ def report(data, item):
         page_height=item.page_height,
         page_rotation=item.page_rotation,
     )
+
     def document(role):
-        return SimpleNamespace(
-        id=role, page_count=1, sha256=hashlib.sha256(data).hexdigest()
-    )
+        return SimpleNamespace(id=role, page_count=1, sha256=hashlib.sha256(data).hexdigest())
+
     return SimpleNamespace(
         documents=[document("original"), document("revised")],
         findings=[SimpleNamespace(original=evidence, revised=None, supporting_evidence=[])],

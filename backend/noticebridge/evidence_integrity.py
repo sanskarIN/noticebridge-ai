@@ -50,17 +50,14 @@ QUOTE_STATUSES = frozenset(
 )
 STATUS_INTERPRETATION = {
     "native_quote_at_bbox": (
-        "Independent native text at the recorded "
-        "source box supports this quotation."
+        "Independent native text at the recorded source box supports this quotation."
     ),
     "native_quote_elsewhere_on_page": (
-        "Words appear on the page, but not "
-        "in the recorded bounding box."
+        "Words appear on the page, but not in the recorded bounding box."
     ),
     "native_quote_not_found": "The quote was not located in independently extracted native text.",
     "native_text_unavailable": (
-        "This PDF page has no usable native "
-        "text; visually inspect the page."
+        "This PDF page has no usable native text; visually inspect the page."
     ),
     "ocr_requires_manual_review": "Machine OCR must be reviewed against the visible original page.",
     "invalid_source_geometry": "Recorded source coordinates could not be independently aligned.",

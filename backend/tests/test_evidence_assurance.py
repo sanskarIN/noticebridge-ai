@@ -35,17 +35,19 @@ def comparison(*, bad_quote=False, shifted=False, missing_original=False):
     revised = document("revised", pages=1, lines=1)
     old.sha256 = hashlib.sha256(a).hexdigest()
     revised.sha256 = hashlib.sha256(b).hexdigest()
+
     def quote(role, text, bbox):
         return SimpleNamespace(
-        document_id=role,
-        page=1,
-        text=text,
-        bbox=tuple(bbox),
-        extraction_method="native",
-        page_width=595.0,
-        page_height=842.0,
-        page_rotation=0,
-    )
+            document_id=role,
+            page=1,
+            text=text,
+            bbox=tuple(bbox),
+            extraction_method="native",
+            page_width=595.0,
+            page_height=842.0,
+            page_rotation=0,
+        )
+
     if bad_quote:
         old_text = "No such source statement is in the fictional PDF"
     else:
