@@ -55,6 +55,7 @@ test.describe('Private source correction workbench', () => {
     await openPacket(page);
     await createIssue(page);
     await expect(page.getByText('1 matching anomaly records')).toBeVisible();
+    await page.locator('.correction-history summary').first().click();
     await expect(page.getByText('Review page context carefully')).toBeVisible();
     const originalBytes = await readFile(ORIGINAL);
     expect(originalBytes.subarray(0, 5).toString('ascii')).toBe('%PDF-');
@@ -64,7 +65,7 @@ test.describe('Private source correction workbench', () => {
     await openPacket(page);
     await createIssue(page);
     await page.getByRole('button', { name: 'Add manual follow-up' }).click();
-    await page.getByLabel('Review note').fill('The PDF source needs page inspection');
+    await page.getByLabel('Review note', { exact: true }).fill('The PDF source needs page inspection');
     await expect(page.getByText(/Load and verify the matching source PDF before closing/))
       .toBeVisible();
     await expect(page.getByRole('button', { name: 'Record manual closure' })).toBeDisabled();
@@ -77,7 +78,7 @@ test.describe('Private source correction workbench', () => {
       .setInputFiles(ORIGINAL);
     await expect(page.getByText(/original PDF verified/)).toBeVisible();
     await page.getByRole('button', { name: 'Add manual follow-up' }).click();
-    await page.getByLabel('Review note').fill('I checked the matching source page');
+    await page.getByLabel('Review note', { exact: true }).fill('I checked the matching source page');
     const close = page.getByRole('button', { name: 'Record manual closure' });
     await expect(close).toBeDisabled();
     await page.getByRole('checkbox', { name: /I personally inspected the matching source PDF page/ })
@@ -94,11 +95,11 @@ test.describe('Private source correction workbench', () => {
     await page.getByLabel('Original notice PDF (hash and page count checked)').setInputFiles(ORIGINAL);
     await expect(page.getByText(/original PDF verified/)).toBeVisible();
     await page.getByRole('button', { name: 'Add manual follow-up' }).click();
-    await page.getByLabel('Review note').fill('Inspected the PDF page manually');
+    await page.getByLabel('Review note', { exact: true }).fill('Inspected the PDF page manually');
     await page.getByRole('checkbox', { name: /I personally inspected/ }).check();
     await page.getByRole('button', { name: 'Record manual closure' }).click();
     await page.getByRole('button', { name: 'Add manual follow-up' }).click();
-    await page.getByLabel('Review note').fill('Additional source context requires review');
+    await page.getByLabel('Review note', { exact: true }).fill('Additional source context requires review');
     await page.getByRole('button', { name: 'Reopen for inspection' }).click();
     await expect(page.getByText('Needs review', { exact: true }).first()).toBeVisible();
   });
@@ -110,7 +111,7 @@ test.describe('Private source correction workbench', () => {
       .setInputFiles(REVISED);
     await expect(page.getByRole('alert')).toBeVisible();
     await page.getByRole('button', { name: 'Add manual follow-up' }).click();
-    await page.getByLabel('Review note').fill('Cannot verify swapped PDF source');
+    await page.getByLabel('Review note', { exact: true }).fill('Cannot verify swapped PDF source');
     await expect(page.getByRole('button', { name: 'Record manual closure' })).toBeDisabled();
   });
 

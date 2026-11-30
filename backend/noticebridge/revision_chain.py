@@ -160,7 +160,8 @@ def prepare_chain(reports: list[Any]) -> dict[str, Any]:
         "series_completeness_verified": False,
         "last_notice_is_current": False,
         "limitations": [
-            "Consecutive identical PDF fingerprints establish byte continuity only, not official issuer authority.",
+            "Consecutive identical PDF fingerprints establish byte "
+            "continuity only, not official issuer authority.",
             "No requirement identity is inferred across separate comparison reports.",
             "A manually mapped field still requires direct review of all cited source pages.",
         ],
@@ -183,7 +184,10 @@ def blank_scope_map(chain: dict[str, Any]) -> dict[str, Any]:
         "human_mapping_is_authenticated": False,
         "issuer_authority_verified": False,
         "mapping_indicates_official_rule": False,
-        "note": "Map the same requirement across consecutive source comparisons only after PDF inspection.",
+        "note": (
+            "Map the same requirement across consecutive source "
+            "comparisons only after PDF inspection."
+        ),
     }
 
 
@@ -415,7 +419,8 @@ def analyze_revision_chain(reports: list[Any], scope_map: dict[str, Any]) -> dic
             issues.append("At least one mapped field change remains syntactically uncertain.")
         if any(row["match_method"] != "deterministic" for row in rows):
             issues.append(
-                "A mapped stage uses semantic or explicit-amendment pairing and needs source review."
+                "A mapped stage uses semantic or explicit-amendment "
+                "pairing and needs source review."
             )
         if any(
             row["original_source"]

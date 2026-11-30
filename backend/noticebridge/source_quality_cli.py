@@ -84,7 +84,7 @@ def _parser() -> argparse.ArgumentParser:
         "verify", parents=[base], help="Replay every quality row from the frozen inputs"
     )
     verify.add_argument("--assessment", type=Path, required=True)
-    summary = commands.add_parser(
+    commands.add_parser(
         "summary", parents=[base], help="Print a fresh quote-free source triage summary"
     )
     return parser

@@ -31,7 +31,7 @@ test.describe('Private multi-revision explorer', () => {
   test('imports the synthetic Python audit and labels reversal candidates', async ({ page }) => {
     await loadAudit(page);
     await expect(page.getByText('Human-mapped scopes')).toBeVisible();
-    await expect(page.getByText('registration.deadline')).toBeVisible();
+    await expect(page.locator('.rc-scope > summary strong').filter({ hasText: 'registration.deadline' }).first()).toBeVisible();
     await expect(page.getByText('Possible printed-value reversal')).toHaveCount(2);
     await expect(page.getByText('Index not provided')).toBeVisible();
   });
@@ -47,7 +47,7 @@ test.describe('Private multi-revision explorer', () => {
 
   test('opens a mapped source and shows printed values as unverified', async ({ page }) => {
     await loadAudit(page);
-    await page.getByText('registration.deadline').click();
+    await page.locator('.rc-scope > summary strong').filter({ hasText: 'registration.deadline' }).first().click();
     await expect(page.getByText(/Review-only interpretation:/)).toBeVisible();
     await expect(page.getByRole('table', { name: /source references/i })).toBeVisible();
     await expect(page.getByText('2026-12-20', { exact: true }).first()).toBeVisible();
@@ -56,7 +56,7 @@ test.describe('Private multi-revision explorer', () => {
 
   test('source hashes are hidden until explicitly expanded', async ({ page }) => {
     await loadAudit(page);
-    await page.getByText('registration.deadline').click();
+    await page.locator('.rc-scope > summary strong').filter({ hasText: 'registration.deadline' }).first().click();
     const button = page.getByRole('button', { name: 'Show exact PDF fingerprints' });
     await expect(button).toHaveAttribute('aria-expanded', 'false');
     await button.click();
@@ -67,14 +67,14 @@ test.describe('Private multi-revision explorer', () => {
 
   test('source filters narrow and reset the review list', async ({ page }) => {
     await loadAudit(page);
-    await page.getByRole('textbox', { name: 'Search scope or finding' }).fill('none');
+    await page.getByRole('searchbox', { name: 'Search scope or finding' }).fill('none');
     await expect(page.getByText('No human-mapped source scopes match these filters.')).toBeVisible();
-    await page.getByRole('textbox', { name: 'Search scope or finding' }).fill('f1');
-    await expect(page.getByText('registration.deadline')).toBeVisible();
+    await page.getByRole('searchbox', { name: 'Search scope or finding' }).fill('f1');
+    await expect(page.locator('.rc-scope > summary strong').filter({ hasText: 'registration.deadline' }).first()).toBeVisible();
     await page.getByLabel('Source field type').selectOption('time');
     await expect(page.getByText('No human-mapped source scopes match these filters.')).toBeVisible();
     await page.getByRole('button', { name: 'Clear filters' }).click();
-    await expect(page.getByText('registration.deadline')).toBeVisible();
+    await expect(page.locator('.rc-scope > summary strong').filter({ hasText: 'registration.deadline' }).first()).toBeVisible();
   });
 
   test('risk-first filter does not silently invent an uncertainty', async ({ page }) => {
@@ -82,7 +82,7 @@ test.describe('Private multi-revision explorer', () => {
     await page.getByLabel('Only unresolved / uncertain').check();
     await expect(page.getByText('No human-mapped source scopes match these filters.')).toBeVisible();
     await page.getByLabel('Only unresolved / uncertain').uncheck();
-    await expect(page.getByText('registration.deadline')).toBeVisible();
+    await expect(page.locator('.rc-scope > summary strong').filter({ hasText: 'registration.deadline' }).first()).toBeVisible();
   });
 
   test('filtered JSON export includes authority=false and excludes source quotations', async ({ page }) => {
@@ -111,7 +111,7 @@ test.describe('Private multi-revision explorer', () => {
       name: 'tampered.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(original)),
     });
     await expect(page.getByRole('alert')).toContainText('chain digest');
-    await expect(page.getByText('registration.deadline')).toBeVisible();
+    await expect(page.locator('.rc-scope > summary strong').filter({ hasText: 'registration.deadline' }).first()).toBeVisible();
     await expect(page.getByText('Index not provided')).toBeVisible();
   });
 
@@ -137,7 +137,7 @@ test.describe('Private multi-revision explorer', () => {
   test('reset discards both imported artifacts and their selected filters', async ({ page }) => {
     await loadAudit(page);
     await importFixture(page, 'noticebridge-revision-chain-index', indexFixture);
-    await page.getByRole('textbox', { name: 'Search scope or finding' }).fill('unknown');
+    await page.getByRole('searchbox', { name: 'Search scope or finding' }).fill('unknown');
     await page.getByRole('button', { name: 'Clear imported files' }).click();
     await expect(page.getByRole('heading', { name: 'Source review summary' })).not.toBeVisible();
     await expect(page.getByRole('heading', { name: 'Import private evidence' })).toBeVisible();
@@ -160,7 +160,7 @@ test.describe('Private multi-revision explorer', () => {
     });
     await loadAudit(page);
     await importFixture(page, 'noticebridge-revision-chain-index', indexFixture);
-    await page.getByText('registration.deadline').click();
+    await page.locator('.rc-scope > summary strong').filter({ hasText: 'registration.deadline' }).first().click();
     expect(sent).toEqual([]);
   });
 });

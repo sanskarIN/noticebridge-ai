@@ -222,7 +222,7 @@ def build_quality_assessment(
     flags: Counter[str] = Counter()
     rows = []
     source_order = {entry["case_id"]: index for index, entry in enumerate(root["cases"])}
-    for order, source in enumerate(root["cases"]):
+    for source in root["cases"]:
         case_id = source["case_id"]
         anomalies = sorted(by_case.get(case_id, []), key=lambda item: item["opened_at_sequence"])
         row_flags = _signals(source, anomalies, trace.get(case_id))

@@ -200,7 +200,7 @@ def _quote_score(target: str, candidate: str) -> tuple[float, float, float]:
 
 
 def _geometry_matches(box: tuple[float, float, float, float], claimed: QuoteReference) -> bool:
-    return all(abs(a - b) <= GEOMETRY_TOLERANCE for a, b in zip(box, claimed.bbox))
+    return all(abs(a - b) <= GEOMETRY_TOLERANCE for a, b in zip(box, claimed.bbox, strict=True))
 
 
 def _ranked_candidates(

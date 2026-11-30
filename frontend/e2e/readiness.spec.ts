@@ -51,7 +51,7 @@ test.describe('Local release-readiness evidence', () => {
   test('searching a specific gate preserves its predeclared threshold', async ({ page }) => {
     await openDashboard(page);
     await importReport(page);
-    const search = page.getByRole('textbox', { name: 'Search checks' });
+    const search = page.getByRole('searchbox', { name: 'Search checks' });
     await search.fill('minimum_reviewed_cases');
     await expect(page.getByText('1 of 21 gates shown')).toBeVisible();
     await expect(page.getByRole('row', { name: /Minimum independently reviewed cases/i }))
@@ -119,7 +119,7 @@ test.describe('Local release-readiness evidence', () => {
   test('clear imported data resets all displayed evidence state', async ({ page }) => {
     await openDashboard(page);
     await importReport(page);
-    await page.getByRole('textbox', { name: 'Search checks' }).fill('source');
+    await page.getByRole('searchbox', { name: 'Search checks' }).fill('source');
     await page.getByRole('button', { name: 'Clear imported data' }).click();
     await expect(page.getByText('Release not approved')).not.toBeVisible();
     await expect(page.getByRole('heading', { name: 'Load a local engineering assessment' }))

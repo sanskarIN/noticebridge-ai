@@ -412,7 +412,8 @@ def timeline_from_report(
         "can_determine_user_eligibility": False,
         "limitations": [
             "Every event is a manual review candidate, not an official deadline or obligation.",
-            "Do not infer issuer authority, applicability, time zone or legal effect from PDF text.",
+            "Do not infer issuer authority, applicability, "
+            "time zone or legal effect from PDF text.",
             "Absent or ambiguous evidence must not be treated as a cancellation or extension.",
         ],
     }

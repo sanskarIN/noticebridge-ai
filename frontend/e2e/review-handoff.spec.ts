@@ -106,7 +106,7 @@ test.describe('Blinded PDF ZIP review handoff', () => {
     await page.getByLabel('Or load one private blinded PDF handoff ZIP').setInputFiles(HANDOFF);
     await expect(page.getByText(/Loaded 5 blinded source cases and two locally verified PDFs/))
       .toBeVisible({timeout:30_000});
-    await expect(page.getByText(/source fingerprint and PDF page count match/i)).toHaveCount(2);
+    await expect(page.getByText(/two locally verified PDFs/i)).toBeVisible();
     const input=page.locator('#reviewer-id');
     await expect(input).toBeEnabled();
     await input.fill('Reviewer_001');

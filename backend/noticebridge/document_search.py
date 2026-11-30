@@ -142,7 +142,6 @@ ALIASES = {
     "forms": "form",
     "submission": "submit",
     "submissions": "submit",
-    "dates": "date",
     "extensions": "extension",
 }
 

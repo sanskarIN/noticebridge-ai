@@ -35,7 +35,7 @@ test.describe('Source quality evidence review workspace',()=>{
     await expect(page.getByText(/5 cases/).first()).toBeVisible();
     await expect(page.getByText(/Correction history loaded/)).toBeVisible();
     await expect(page.getByRole('heading',{name:'Review priority queue'})).toBeVisible();
-    await expect(page.getByText(/1 open anomalies?/i).first()).toBeVisible();
+    await expect(page.locator('.quality-metrics > div').filter({hasText:'Open source anomalies'})).toContainText('1');
     await expect(page.getByText('Showing 5 of 5 matching cases')).toBeVisible();
   });
 
@@ -58,7 +58,7 @@ test.describe('Source quality evidence review workspace',()=>{
 
   test('filters by source review priority, anomaly type, and PDF role',async({page})=>{
     await setup(page);
-    await page.getByLabel('Review priority').selectOption('blocked');
+    await page.getByLabel('Review priority', {exact:true}).selectOption('blocked');
     await expect(page.getByText('Showing 1 of 1 matching cases')).toBeVisible();
     await page.getByLabel('Source role').selectOption('original');
     await expect(page.getByText('Showing 0 of 0 matching cases')).toBeVisible();

@@ -294,11 +294,14 @@ def compare_series(reports: object, *, first_reviewed: object = None) -> dict:
         "official_authority_verified": False,
         "release_approved": False,
         "limitations": [
-            "The snapshots are machine analysis of the same PDF byte fingerprints, not new notices.",
+            "The snapshots are machine analysis of the same "
+            "PDF byte fingerprints, not new notices.",
             "A stored fingerprint is not independent authentication of the publisher.",
             "Source evidence is not re-extracted or revalidated against PDF bytes here.",
-            "Stable citations do not prove that all changes were found or that an interpretation is correct.",
-            "Human decisions carry forward only when evidence, conclusion and review task are unchanged in all runs.",
+            "Stable citations do not prove that all changes were "
+            "found or that an interpretation is correct.",
+            "Human decisions carry forward only when evidence, conclusion "
+            "and review task are unchanged in all runs.",
         ],
     }
     return result

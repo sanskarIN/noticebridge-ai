@@ -49,12 +49,13 @@ test('correctly identifies tiny denominator uncertainty',async({page})=>{
  await expect(page.getByText('95% Wilson interval').first()).toBeVisible();
  await expect(page.getByText('Precision of confirmed changes')).toBeVisible();
  await expect(page.getByText('Recall of material changes')).toBeVisible();
+ await page.locator('.uncertainty-filter select').first().selectOption('all');
  await expect(page.getByText('Incorrect machine confirmations')).toBeVisible();
 });
 
 test('can show failed, all and passed gates without changing imported evidence',async({page})=>{
  await loadAll(page);
- const select=page.getByLabel('Show',{exact:true});
+ const select=page.locator('.uncertainty-filter select').first();
  await expect(page.getByText('Not demonstrated').first()).toBeVisible();
  await select.selectOption('all');
  await expect(page.locator('.uncertainty-gate')).toHaveCount(12);
@@ -66,7 +67,7 @@ test('can show failed, all and passed gates without changing imported evidence',
 
 test('gate search filters by label and keeps thresholds read-only',async({page})=>{
  await loadAll(page);
- await page.getByLabel('Show',{exact:true}).selectOption('all');
+ await page.locator('.uncertainty-filter select').first().selectOption('all');
  await page.getByLabel('Filter gates').fill('OCR');
  await expect(page.locator('.uncertainty-gate')).toHaveCount(1);
  await expect(page.getByText('OCR versus native precision gap')).toBeVisible();

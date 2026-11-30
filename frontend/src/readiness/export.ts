@@ -24,6 +24,7 @@ export function safeReadinessSummary(assessment: Assessment) {
     failures: [...assessment.failed_gates],
     engineering_gates_passed: assessment.passed_engineering_gates,
     manual_release_approval: false as const,
+    release_approved: false as const,
     issuer_authority_verified: false as const,
     independent_human_identity_verified: false as const,
     restrictions: [

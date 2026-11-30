@@ -326,13 +326,11 @@ def assess_round_submissions(
     labels = 0
     completed_cases = 0
     fully_reviewed = 0
-    for index, (assignment, packet, pair) in enumerate(
-        zip(
-            plan["rounds"],
-            rounds,
-            review_pairs,
-            strict=True,
-        )
+    for assignment, packet, pair in zip(
+        plan["rounds"],
+        rounds,
+        review_pairs,
+        strict=True,
     ):
         if pair is None:
             records.append(

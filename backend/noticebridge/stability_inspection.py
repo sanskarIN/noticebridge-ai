@@ -159,7 +159,10 @@ def make_inspection_packets(
             {
                 "case_id": case_id,
                 "source_references": references,
-                "question": "Check the printed source passages and whether they address the same requirement.",
+                "question": (
+                    "Check the printed source passages and whether "
+                    "they address the same requirement."
+                ),
             }
         )
         private_cases.append(

@@ -70,7 +70,8 @@ test('changed PDF source hashes reject the imported run series',async({page})=>{
  const changed=JSON.parse(await readFile(resolve(fixture,'second.json'),'utf-8'));
  changed.documents[0].sha256='f'.repeat(64);
  await page.getByLabel('Select analysis run JSON files').setInputFiles([
-  first,{name:'changed.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(changed))},
+  {name:'first.json',mimeType:'application/json',buffer:await readFile(first)},
+  {name:'changed.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(changed))},
  ]);
  await page.getByRole('button',{name:'Evaluate analysis stability'}).click();
  await expect(page.getByRole('alert')).toBeVisible();

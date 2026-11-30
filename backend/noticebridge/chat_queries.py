@@ -72,7 +72,8 @@ STOP_WORDS = frozenset(
     "the their this those to updated version what when where which who why with "
     "would you your notice notices change changed changes comparison compare "
     "difference differences information recorded give tell now then there was "
-    "were should need need to that all more first next last original summarize summary overview".split()
+    "were should need need to that all more first next last original "
+    "summarize summary overview".split()
 )
 BROAD_WORDS = frozenset(
     {

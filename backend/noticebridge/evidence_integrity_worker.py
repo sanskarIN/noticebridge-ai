@@ -175,8 +175,10 @@ def _run(raw: bytes) -> dict[str, Any]:
         "audit_is_an_official_verdict": False,
         "assessments": [item.to_dict() for item in result],
         "limitations": [
-            "These checks use independently extracted native PDF text, not verified publishing authority.",
-            "Machine OCR and scanned text cannot be independently confirmed by native-text extraction.",
+            "These checks use independently extracted native PDF "
+            "text, not verified publishing authority.",
+            "Machine OCR and scanned text cannot be independently "
+            "confirmed by native-text extraction.",
             "A quote at a PDF bbox is not proof of legal meaning, completeness, or current effect.",
         ],
     }
