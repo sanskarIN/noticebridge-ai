@@ -109,7 +109,7 @@ def _safe_member(info: zipfile.ZipInfo) -> None:
     # original archive entry too, otherwise an unsafe path can be silently
     # normalized before the path validator sees it.
     raw_name = info.orig_filename
-    _require(raw_name == name and "\\\\" not in raw_name,
+    _require(raw_name == name and "\\" not in raw_name,
              "Delivery archive includes an unsafe member path")
     _require(0 < len(name) <= MAX_PATH_LENGTH and name.isascii(),
              "Delivery archive includes an invalid member name")
