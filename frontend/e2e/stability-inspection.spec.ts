@@ -145,6 +145,6 @@ test('a prefilled human judgment cannot masquerade as an initial blind packet',a
 test('private reviewer notes do not create issuer verification',async({page})=>{
  await load(page);
  await page.getByLabel('Inspection notes for case 1').fill('Evidence uncertain');
- await expect(page.getByText('No issuer authority claim')).toHaveCount(0);
+ await expect(page.getByText('No issuer authority claim')).toBeVisible();
  await expect(page.getByRole('button',{name:'Mark independent inspection complete'})).toBeDisabled();
 });

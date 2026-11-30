@@ -49,7 +49,7 @@ test.describe('Source quality evidence review workspace',()=>{
 
   test('does not equate an empty source anomaly log with verified sources',async({page})=>{
     await setup(page,EMPTY);
-    await expect(page.getByText(/No independent source anomaly assessment was recorded/).first())
+    await expect(page.locator('.quality-flags').getByText(/No independent source anomaly assessment was recorded/).first())
       .toBeVisible();
     await expect(page.getByText(/No automated output establishes notice issuer authority/))
       .toHaveCount(0);
@@ -140,7 +140,7 @@ test.describe('Source quality evidence review workspace',()=>{
     await page.getByLabel('Coordinator traceability JSON (optional)').setInputFiles(TRACE);
     await expect(page.getByText(/Private traceability present/)).toBeVisible();
     await page.getByRole('button',{name:'Build source inspection queue'}).click();
-    await expect(page.getByText(/Human review is missing or remains unresolved/).first())
+    await expect(page.locator('.quality-flags').getByText(/Human review is missing or remains unresolved/).first())
       .toBeVisible();
   });
 

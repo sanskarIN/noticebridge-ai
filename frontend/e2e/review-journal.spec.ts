@@ -40,7 +40,7 @@ test('imports a Python-created event journal and verifies its hash chain', async
   await expect(page.getByText(/VERIFIED LOCAL STRUCTURE/)).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Append-only review history' })).toBeVisible();
   await expect(page.getByText(/2 matching events/)).toBeVisible();
-  await expect(page.getByText('Source decision updated')).toBeVisible();
+  await expect(page.locator('.journal-events').getByText('Source decision updated')).toBeVisible();
   await expect(page.getByText('Private note edit recorded; content hidden in history view.')).toBeVisible();
 });
 

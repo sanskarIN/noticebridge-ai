@@ -1217,6 +1217,23 @@ test('revision table review panel stays inside the mobile viewport', async ({ pa
   const overflow = await page.evaluate(() =>
     document.documentElement.scrollWidth - document.documentElement.clientWidth
   );
+  if (overflow > 1) {
+    // Report the actual overflowing elements instead of hiding clipped content.
+    const offenders = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>('body *')]
+        .filter(element => {
+          const box = element.getBoundingClientRect();
+          return box.width > 0 && box.right > document.documentElement.clientWidth + 1
+            && getComputedStyle(element).position !== 'fixed';
+        })
+        .slice(0, 12)
+        .map(element => {
+          const box = element.getBoundingClientRect();
+          return `${element.tagName.toLowerCase()}.${String(element.className).slice(0, 80)}: ${Math.round(box.right)}px`;
+        })
+    );
+    console.log('Mobile horizontal overflow candidates:', offenders.join(', '));
+  }
   expect(overflow).toBeLessThanOrEqual(1);
   await panel.getByRole('button', { name: /Open revised notice page 1/ }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
