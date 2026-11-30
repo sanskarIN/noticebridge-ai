@@ -215,12 +215,14 @@ def test_same_snapshot_different_output_is_deterministic(cases):
     assert output.read_bytes() == output2.read_bytes()
 
 
-def test_cli_requires_full_comparison_backend_in_incomplete_checkout(
-        tmp_path, monkeypatch):
-    # Exercise the default CLI path instead of mocking the reader.
+def test_cli_rejects_noncanonical_report_with_or_without_installed_backend(tmp_path):
+    # A synthetic dictionary is not a valid comparison report. In the complete
+    # checkout the canonical report loader rejects it; in a feature-only tree
+    # the missing backend fails closed instead of silently trusting JSON.
     path = tmp_path / 'record.json'
     path.write_text(json.dumps(baseline()), encoding='utf-8')
-    # The real canonical report reader is intentionally not bundled with these
-    # feature-only files. Never fall back to pretending the fake report is valid.
-    with pytest.raises(cli.DriftCliError, match='complete NoticeBridge'):
+    with pytest.raises(
+        cli.DriftCliError,
+        match='complete NoticeBridge|not an accepted engine report',
+    ):
         cli._report_input(path, 'Baseline report')

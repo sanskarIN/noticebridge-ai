@@ -65,8 +65,22 @@ def test_cli_produces_source_bound_private_file(files,tmp_path,capsys):
 
 
 def test_cli_runs_in_a_real_new_python_process(files,tmp_path):
-    pytest.importorskip("noticebridge.compare")
+    # The mock comparison fixture is intentionally not a canonical report.
+    # A new Python process cannot inherit its in-process monkeypatch, so
+    # generate a genuine report from the same synthetic PDF bytes instead.
+    from noticebridge.compare import compare_documents
+    from noticebridge.extract import extract_pdf
+
     report,old,new,_=files
+    original = extract_pdf(
+        old.read_bytes(), document_id='original', filename=old.name,
+    )
+    revised = extract_pdf(
+        new.read_bytes(), document_id='revised', filename=new.name,
+    )
+    genuine = compare_documents(original, revised)
+    assert genuine.findings
+    report.write_text(genuine.model_dump_json(indent=2), encoding='utf-8')
     output=tmp_path/'subprocess.json'
     proc=subprocess.run([sys.executable,'-m','noticebridge.quote_candidates_cli',
         str(report),str(old),str(new),'--output',str(output),'--summary-json'],
