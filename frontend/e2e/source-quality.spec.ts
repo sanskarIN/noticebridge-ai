@@ -44,6 +44,8 @@ test.describe('Source quality evidence review workspace',()=>{
     const first=page.locator('.quality-case').first();
     await expect(first).toContainText('Open human-reported source anomaly');
     await expect(first).toContainText('Source inspection blocks this case');
+    // Anomaly identifiers remain intentionally collapsed until inspected.
+    await first.getByRole('button', {name:'Inspect source references'}).click();
     await expect(first).toContainText('source-issue');
   });
 
