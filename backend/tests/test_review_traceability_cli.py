@@ -12,6 +12,7 @@ import pytest
 
 from noticebridge.review_packets import blank_submission, validate_packet
 from noticebridge.review_rounds import make_rounds
+from noticebridge.review_traceability import TraceabilityError
 from noticebridge.review_traceability_cli import (
     TraceabilityCliError,
     build,
@@ -179,7 +180,7 @@ def test_mismatched_human_pseudonym_detected(layout):
     raw = json.loads(path.read_text())
     raw["reviewer_pseudonym"] = "Reviewer_NotAssigned"
     write(path, raw)
-    with pytest.raises(TraceabilityCliError):
+    with pytest.raises(TraceabilityError):
         build(**options(layout))
     assert not layout["output"].exists()
 
@@ -190,7 +191,7 @@ def test_broken_human_review_is_not_taken_as_consensus(layout):
     raw = json.loads(path.read_text())
     raw["independence_attested"] = False
     write(path, raw)
-    with pytest.raises(TraceabilityCliError):
+    with pytest.raises(TraceabilityError):
         build(**options(layout))
 
 
@@ -200,7 +201,7 @@ def test_corrupt_saved_index_fails_full_source_replay(layout):
     saved = json.loads(args["output"].read_text())
     saved["human_resolution_counts"]["recorded_consensus"] = 999
     write(args["output"], saved)
-    with pytest.raises(TraceabilityCliError):
+    with pytest.raises(TraceabilityError):
         verify(args["output"], **{k: v for k, v in args.items() if k != "output"})
 
 

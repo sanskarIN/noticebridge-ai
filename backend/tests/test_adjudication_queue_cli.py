@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from noticebridge.adjudication_queue import AdjudicationQueueError
 from noticebridge.adjudication_queue_cli import (
     AdjudicationCliError,
     finalize,
@@ -204,7 +205,7 @@ def test_initial_incomplete_review_is_blocked(files, tmp_path):
 def test_unattested_third_review_cannot_publish_outputs(prepared, tmp_path):
     third = third_form(prepared, tmp_path, attested=False)
     args = finalize_args(prepared, third, tmp_path)
-    with pytest.raises(AdjudicationCliError):
+    with pytest.raises(AdjudicationQueueError):
         finalize(**args)
     assert not args["adjudication_output"].exists()
 
@@ -218,7 +219,7 @@ def test_reviewer_vote_tamper_after_queue_freeze_detected(prepared, tmp_path):
             )
             break
     prepared["second_path"].write_text(json.dumps(second))
-    with pytest.raises(AdjudicationCliError):
+    with pytest.raises(AdjudicationQueueError):
         verify(
             prepared["packet_path"],
             prepared["first_path"],
@@ -320,5 +321,5 @@ def test_cli_verify_unfinished_source_returns_nonzero(files, tmp_path, capsys):
 def test_cli_rejects_invalid_third_review_alias(files, tmp_path, alias):
     args = options(files, tmp_path)
     args["adjudicator"] = alias
-    with pytest.raises(AdjudicationCliError):
+    with pytest.raises(AdjudicationQueueError):
         prepare(**args)
