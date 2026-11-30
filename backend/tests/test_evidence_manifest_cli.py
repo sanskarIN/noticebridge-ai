@@ -7,9 +7,9 @@ import subprocess
 import sys
 
 import pytest
+from test_evidence_manifest import files as files
 
 from noticebridge import evidence_manifest_cli as cli
-from test_evidence_manifest import files as files
 
 
 def specifications(files):
