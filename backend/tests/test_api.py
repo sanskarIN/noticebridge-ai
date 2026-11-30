@@ -11,10 +11,13 @@ def test_health():
 
 
 def test_compare_endpoint(pdf_bytes):
-    res = client.post("/api/compare", files={
-        "original": ("old.pdf", pdf_bytes([["Last date: 01/12/2026"]]), "application/pdf"),
-        "revised": ("new.pdf", pdf_bytes([["Last date: 09/12/2026"]]), "application/pdf"),
-    })
+    res = client.post(
+        "/api/compare",
+        files={
+            "original": ("old.pdf", pdf_bytes([["Last date: 01/12/2026"]]), "application/pdf"),
+            "revised": ("new.pdf", pdf_bytes([["Last date: 09/12/2026"]]), "application/pdf"),
+        },
+    )
     assert res.status_code == 200, res.text
     payload = res.json()
     assert payload["findings"][0]["status"] == "confirmed_change"
@@ -27,20 +30,31 @@ def test_compare_endpoint(pdf_bytes):
 
 
 def test_worker_compares_printed_dates_and_preserves_ranges(pdf_bytes):
-    original = pdf_bytes([[
-        "Application deadline: 19th-Dec-2026",
-        "Interview booking deadline: 13th to 15th December 2026",
-        "Payment deadline: 22nd-Dec-2026",
-    ]])
-    revised = pdf_bytes([[
-        "Application deadline: December 13th, 2026",
-        "Interview booking deadline: 13th to 14th December 2026",
-        "Payment deadline extended from Dec. 22nd, 2026 to 23rd-Dec-2026",
-    ]])
-    response = client.post("/api/compare", files={
-        "original": ("original.pdf", original, "application/pdf"),
-        "revised": ("revised.pdf", revised, "application/pdf"),
-    })
+    original = pdf_bytes(
+        [
+            [
+                "Application deadline: 19th-Dec-2026",
+                "Interview booking deadline: 13th to 15th December 2026",
+                "Payment deadline: 22nd-Dec-2026",
+            ]
+        ]
+    )
+    revised = pdf_bytes(
+        [
+            [
+                "Application deadline: December 13th, 2026",
+                "Interview booking deadline: 13th to 14th December 2026",
+                "Payment deadline extended from Dec. 22nd, 2026 to 23rd-Dec-2026",
+            ]
+        ]
+    )
+    response = client.post(
+        "/api/compare",
+        files={
+            "original": ("original.pdf", original, "application/pdf"),
+            "revised": ("revised.pdf", revised, "application/pdf"),
+        },
+    )
     assert response.status_code == 200, response.text
     deadline, date_range, amendment = response.json()["findings"]
     assert deadline["status"] == "confirmed_change"
@@ -62,26 +76,35 @@ def test_worker_compares_printed_dates_and_preserves_ranges(pdf_bytes):
 
 
 def test_bad_input_rejected(pdf_bytes):
-    res = client.post("/api/compare", files={
-        "original": ("old.pdf", b"not a pdf", "application/pdf"),
-        "revised": ("new.pdf", pdf_bytes([["Hello"]]), "application/pdf"),
-    })
+    res = client.post(
+        "/api/compare",
+        files={
+            "original": ("old.pdf", b"not a pdf", "application/pdf"),
+            "revised": ("new.pdf", pdf_bytes([["Hello"]]), "application/pdf"),
+        },
+    )
     assert res.status_code == 422
 
 
 def test_non_pdf_filename_rejected(pdf_bytes):
-    res = client.post("/api/compare", files={
-        "original": ("a.txt", b"text", "text/plain"),
-        "revised": ("b.pdf", pdf_bytes([["Hello"]]), "application/pdf"),
-    })
+    res = client.post(
+        "/api/compare",
+        files={
+            "original": ("a.txt", b"text", "text/plain"),
+            "revised": ("b.pdf", pdf_bytes([["Hello"]]), "application/pdf"),
+        },
+    )
     assert res.status_code == 415
 
 
 def test_api_response_is_not_cacheable(pdf_bytes):
-    res = client.post("/api/compare", files={
-        "original": ("a.pdf", pdf_bytes([["Deadline: 13 December 2026"]]), "application/pdf"),
-        "revised": ("b.pdf", pdf_bytes([["Deadline: 14 December 2026"]]), "application/pdf"),
-    })
+    res = client.post(
+        "/api/compare",
+        files={
+            "original": ("a.pdf", pdf_bytes([["Deadline: 13 December 2026"]]), "application/pdf"),
+            "revised": ("b.pdf", pdf_bytes([["Deadline: 14 December 2026"]]), "application/pdf"),
+        },
+    )
     assert res.status_code == 200
     assert res.headers["cache-control"] == "no-store"
     assert res.headers["x-content-type-options"] == "nosniff"
@@ -91,22 +114,28 @@ def test_api_response_is_not_cacheable(pdf_bytes):
 
 
 def test_api_rejects_too_large_upload(pdf_bytes):
-    res = client.post("/api/compare", files={
-        "original": ("a.pdf", b"%PDF-" + b"0" * (10 * 1024 * 1024), "application/pdf"),
-        "revised": ("b.pdf", pdf_bytes([["Hello"]]), "application/pdf"),
-    })
+    res = client.post(
+        "/api/compare",
+        files={
+            "original": ("a.pdf", b"%PDF-" + b"0" * (10 * 1024 * 1024), "application/pdf"),
+            "revised": ("b.pdf", pdf_bytes([["Hello"]]), "application/pdf"),
+        },
+    )
     assert res.status_code == 413
 
 
 def test_api_strips_untrusted_paths_from_filenames(pdf_bytes):
-    res = client.post("/api/compare", files={
-        "original": (
-            "C:\\sensitive\\old.pdf",
-            pdf_bytes([["Deadline: 13 Dec 2026"]]),
-            "application/pdf",
-        ),
-        "revised": ("b.pdf", pdf_bytes([["Deadline: 14 Dec 2026"]]), "application/pdf"),
-    })
+    res = client.post(
+        "/api/compare",
+        files={
+            "original": (
+                "C:\\sensitive\\old.pdf",
+                pdf_bytes([["Deadline: 13 Dec 2026"]]),
+                "application/pdf",
+            ),
+            "revised": ("b.pdf", pdf_bytes([["Deadline: 14 Dec 2026"]]), "application/pdf"),
+        },
+    )
     assert res.status_code == 200
     assert res.json()["documents"][0]["filename"] == "old.pdf"
 
@@ -122,26 +151,37 @@ def test_api_ocr_form_flag_is_forwarded(pdf_bytes, monkeypatch):
         return original(*args, **kwargs)
 
     monkeypatch.setattr(module, "run_isolated_comparison", record)
-    response = client.post("/api/compare", data={"enable_ocr": "true"}, files={
-        "original": ("a.pdf", pdf_bytes([["Hello"]]), "application/pdf"),
-        "revised": ("b.pdf", pdf_bytes([["World"]]), "application/pdf"),
-    })
+    response = client.post(
+        "/api/compare",
+        data={"enable_ocr": "true"},
+        files={
+            "original": ("a.pdf", pdf_bytes([["Hello"]]), "application/pdf"),
+            "revised": ("b.pdf", pdf_bytes([["World"]]), "application/pdf"),
+        },
+    )
     assert response.status_code == 200
     assert enabled == [True]
     assert response.json()["automatic_ocr"] is True
     assert len(response.json()["documents"][0]["sha256"]) == 64
 
 
-@pytest.mark.parametrize(("selection", "error"), [
-    ("3-2", "Original notice: OCR ranges"),
-    ("2", "outside the original PDF"),
-])
+@pytest.mark.parametrize(
+    ("selection", "error"),
+    [
+        ("3-2", "Original notice: OCR ranges"),
+        ("2", "outside the original PDF"),
+    ],
+)
 def test_ocr_selection_errors_include_the_document_role(pdf_bytes, selection, error):
     pdf = pdf_bytes([["Deadline: 13 December 2026"]])
-    response = client.post("/api/compare", data={"original_ocr_pages": selection}, files={
-        "original": ("a.pdf", pdf, "application/pdf"),
-        "revised": ("b.pdf", pdf, "application/pdf"),
-    })
+    response = client.post(
+        "/api/compare",
+        data={"original_ocr_pages": selection},
+        files={
+            "original": ("a.pdf", pdf, "application/pdf"),
+            "revised": ("b.pdf", pdf, "application/pdf"),
+        },
+    )
     assert response.status_code == 422
     assert error in response.json()["detail"]
 
@@ -155,7 +195,10 @@ def test_full_ocr_recovers_visible_text_when_the_embedded_mapping_is_wrong():
     if not shutil.which("tesseract"):
         pytest.skip("Tesseract CLI is optional")
     languages = subprocess.run(
-        ["tesseract", "--list-langs"], check=True, capture_output=True, text=True,
+        ["tesseract", "--list-langs"],
+        check=True,
+        capture_output=True,
+        text=True,
     ).stdout.splitlines()
     if not {"eng", "hin"}.issubset(languages):
         pytest.skip("Tesseract English and Hindi data are required")
@@ -168,13 +211,16 @@ def test_full_ocr_recovers_visible_text_when_the_embedded_mapping_is_wrong():
                 font_xref = page.get_fonts()[0][0]
                 cmap = document.get_new_xref()
                 document.update_object(cmap, "<< >>")
-                document.update_stream(cmap, b"""
+                document.update_stream(
+                    cmap,
+                    b"""
 /CIDInit /ProcSet findresource begin 12 dict begin begincmap
 /CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def
 /CMapName /Scrambled def /CMapType 2 def
 1 begincodespacerange <00> <FF> endcodespacerange
 2 beginbfrange <41> <5A> <0061> <61> <7A> <0044> endbfrange
-endcmap CMapName currentdict /CMap defineresource pop end end""")
+endcmap CMapName currentdict /CMap defineresource pop end end""",
+                )
                 document.xref_set_key(font_xref, "ToUnicode", f"{cmap} 0 R")
             return document.tobytes()
 
@@ -195,19 +241,22 @@ endcmap CMapName currentdict /CMap defineresource pop end end""")
     assert output["documents"][0]["ocr_pages"] == []
     assert output["documents"][1]["ocr_override_pages"] == [1]
     assert output["documents"][1]["ocr_pages"] == [1]
-    finding, = output["findings"]
+    (finding,) = output["findings"]
     assert finding["status"] == "possible_change"
     assert finding["revised"]["extraction_method"] == "ocr"
-    delta, = finding["field_changes"]
+    (delta,) = finding["field_changes"]
     assert delta["revised"]["canonical"] == "2026-12-14"
     assert delta["outcome"] == "uncertain"
 
 
 def test_blank_pdfs_do_not_claim_successful_comparison(pdf_bytes):
-    response = client.post("/api/compare", files={
-        "original": ("empty1.pdf", pdf_bytes([[]]), "application/pdf"),
-        "revised": ("empty2.pdf", pdf_bytes([[]]), "application/pdf"),
-    })
+    response = client.post(
+        "/api/compare",
+        files={
+            "original": ("empty1.pdf", pdf_bytes([[]]), "application/pdf"),
+            "revised": ("empty2.pdf", pdf_bytes([[]]), "application/pdf"),
+        },
+    )
     assert response.status_code == 200
     data = response.json()
     assert not data["findings"]
@@ -243,22 +292,30 @@ def test_local_ai_is_explicit_opt_in(pdf_bytes, monkeypatch):
     monkeypatch.setattr(module, "run_isolated_comparison", record)
     pdf = pdf_bytes([["Application deadline: 13 December 2026"]])
     for form, expected in [({}, False), ({"enable_semantic": "true"}, True)]:
-        response = client.post("/api/compare", data=form, files={
-            "original": ("a.pdf", pdf, "application/pdf"),
-            "revised": ("b.pdf", pdf, "application/pdf"),
-        })
+        response = client.post(
+            "/api/compare",
+            data=form,
+            files={
+                "original": ("a.pdf", pdf, "application/pdf"),
+                "revised": ("b.pdf", pdf, "application/pdf"),
+            },
+        )
         assert response.status_code == 200
         assert response.json()["semantic_assistance"] == "not_requested"
         assert captured[-1] is expected
 
 
-@pytest.mark.parametrize(("provided", "expected"), [
-    ("private／folder／visible.pdf", "visible.pdf"),
-    ("C:＼\u005cprivate＼\u005cvisible.pdf", "visible.pdf"),
-    ("folder／a.pdf", "a.pdf"),
-])
+@pytest.mark.parametrize(
+    ("provided", "expected"),
+    [
+        ("private／folder／visible.pdf", "visible.pdf"),
+        ("C:＼\u005cprivate＼\u005cvisible.pdf", "visible.pdf"),
+        ("folder／a.pdf", "a.pdf"),
+    ],
+)
 def test_unicode_compatibility_separators_are_stripped_before_display(
-    provided, expected,
+    provided,
+    expected,
 ):
     from noticebridge.api import safe_filename
 
@@ -266,18 +323,21 @@ def test_unicode_compatibility_separators_are_stripped_before_display(
 
 
 def test_unicode_path_confusables_cannot_spoof_report_filenames(pdf_bytes):
-    response = client.post("/api/compare", files={
-        "original": (
-            "C:＼secret／old.pdf",
-            pdf_bytes([["Deadline: 13 December 2026"]]),
-            "application/pdf",
-        ),
-        "revised": (
-            "private／new.pdf",
-            pdf_bytes([["Deadline: 14 December 2026"]]),
-            "application/pdf",
-        ),
-    })
+    response = client.post(
+        "/api/compare",
+        files={
+            "original": (
+                "C:＼secret／old.pdf",
+                pdf_bytes([["Deadline: 13 December 2026"]]),
+                "application/pdf",
+            ),
+            "revised": (
+                "private／new.pdf",
+                pdf_bytes([["Deadline: 14 December 2026"]]),
+                "application/pdf",
+            ),
+        },
+    )
     assert response.status_code == 200
     payload = response.json()
     assert [doc["filename"] for doc in payload["documents"]] == ["old.pdf", "new.pdf"]

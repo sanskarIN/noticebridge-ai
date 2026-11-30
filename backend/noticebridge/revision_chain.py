@@ -15,7 +15,7 @@ from collections import Counter
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal, InvalidOperation
-from typing import Any, Iterable
+from typing import Any
 
 from .change_timeline import TimelineError, timeline_from_report
 from .review_wire import ReviewWireError, canonical_digest, sha256_field
@@ -72,9 +72,12 @@ class Scope:
     note: str
 
     def as_wire(self) -> dict[str, Any]:
-        return {"scope_id": self.scope_id,
-                "occurrences": [item.as_wire() for item in self.occurrences],
-                "manually_mapped": self.manually_mapped, "note": self.note}
+        return {
+            "scope_id": self.scope_id,
+            "occurrences": [item.as_wire() for item in self.occurrences],
+            "manually_mapped": self.manually_mapped,
+            "note": self.note,
+        }
 
 
 def _sha(value: Any, *, label: str) -> str:
@@ -116,18 +119,28 @@ def _build_stages(reports: list[Any]) -> tuple[list[Stage], list[dict[str, Any]]
         except TimelineError as exc:
             raise RevisionChainError("A revision stage contains unsafe field evidence") from exc
         rows = timeline["events"]
-        timeline_payload = [{
-            "id": event["event_id"], "finding": event["finding_id"],
-            "value": event["value"], "source": event["original_source"],
-            "revised": event["revised_source"],
-        } for event in rows]
-        stages.append(Stage(
-            index=index, original_sha256=first.sha256, revised_sha256=second.sha256,
-            original_pages=first.page_count, revised_pages=second.page_count,
-            finding_count=len(getattr(report, "findings", [])),
-            timeline_event_count=len(rows),
-            timeline_sha256=canonical_digest(timeline_payload),
-        ))
+        timeline_payload = [
+            {
+                "id": event["event_id"],
+                "finding": event["finding_id"],
+                "value": event["value"],
+                "source": event["original_source"],
+                "revised": event["revised_source"],
+            }
+            for event in rows
+        ]
+        stages.append(
+            Stage(
+                index=index,
+                original_sha256=first.sha256,
+                revised_sha256=second.sha256,
+                original_pages=first.page_count,
+                revised_pages=second.page_count,
+                finding_count=len(getattr(report, "findings", [])),
+                timeline_event_count=len(rows),
+                timeline_sha256=canonical_digest(timeline_payload),
+            )
+        )
         projections.append(timeline)
     return stages, projections
 
@@ -156,9 +169,11 @@ def prepare_chain(reports: list[Any]) -> dict[str, Any]:
 
 def blank_scope_map(chain: dict[str, Any]) -> dict[str, Any]:
     """An empty template: explicit human mapping is necessary to infer any trend."""
-    if type(chain) is not dict or chain.get("kind") != (
-        "noticebridge-private-revision-chain-index"
-    ) or type(chain.get("chain_sha256")) is not str:
+    if (
+        type(chain) is not dict
+        or chain.get("kind") != ("noticebridge-private-revision-chain-index")
+        or type(chain.get("chain_sha256")) is not str
+    ):
         raise RevisionChainError("Source chain index is missing or invalid")
     return {
         "kind": "noticebridge-explicit-revision-scope-map",
@@ -187,16 +202,20 @@ def _scope_occurrence(raw: object, *, stages: list[Stage]) -> Occurrence:
         raise RevisionChainError("Invalid mapped field value index")
     if type(kind) is not str or kind not in SOURCE_KINDS:
         raise RevisionChainError("Invalid mapped field kind")
-    return Occurrence(stage=stage, finding_id=finding,
-                      value_index=value, value_kind=kind)
+    return Occurrence(stage=stage, finding_id=finding, value_index=value, value_kind=kind)
 
 
 def validate_scope_map(raw: object, *, chain: dict[str, Any]) -> tuple[Scope, ...]:
     """Strict mapping schema prevents accidental cross-revision false linkage."""
     if type(raw) is not dict or raw.keys() != {
-        "kind", "schema_version", "chain_sha256", "scopes",
-        "human_mapping_is_authenticated", "issuer_authority_verified",
-        "mapping_indicates_official_rule", "note",
+        "kind",
+        "schema_version",
+        "chain_sha256",
+        "scopes",
+        "human_mapping_is_authenticated",
+        "issuer_authority_verified",
+        "mapping_indicates_official_rule",
+        "note",
     }:
         raise RevisionChainError("Invalid explicit revision scope-map fields")
     if raw["kind"] != "noticebridge-explicit-revision-scope-map" or (
@@ -205,10 +224,14 @@ def validate_scope_map(raw: object, *, chain: dict[str, Any]) -> tuple[Scope, ..
         raise RevisionChainError("Unsupported explicit revision scope-map version")
     if raw["chain_sha256"] != chain["chain_sha256"]:
         raise RevisionChainError("Scope mapping belongs to a different PDF revision chain")
-    if any(raw[key] is not False for key in (
-        "human_mapping_is_authenticated", "issuer_authority_verified",
-        "mapping_indicates_official_rule",
-    )):
+    if any(
+        raw[key] is not False
+        for key in (
+            "human_mapping_is_authenticated",
+            "issuer_authority_verified",
+            "mapping_indicates_official_rule",
+        )
+    ):
         raise RevisionChainError("Source mapping cannot assert issuer identity or official status")
     if type(raw["note"]) is not str or len(raw["note"]) > 700:
         raise RevisionChainError("Invalid revision mapping note")
@@ -222,7 +245,10 @@ def validate_scope_map(raw: object, *, chain: dict[str, Any]) -> tuple[Scope, ..
     total = 0
     for scope in selected:
         if type(scope) is not dict or scope.keys() != {
-            "scope_id", "occurrences", "manually_mapped", "note",
+            "scope_id",
+            "occurrences",
+            "manually_mapped",
+            "note",
         }:
             raise RevisionChainError("Invalid explicit scope member fields")
         name = scope["scope_id"]
@@ -251,8 +277,7 @@ def validate_scope_map(raw: object, *, chain: dict[str, Any]) -> tuple[Scope, ..
             if key in globally_mapped:
                 raise RevisionChainError("The same source field is mapped to multiple scopes")
             globally_mapped.add(key)
-        scopes.append(Scope(scope_id=name, occurrences=items,
-                            manually_mapped=True, note=note))
+        scopes.append(Scope(scope_id=name, occurrences=items, manually_mapped=True, note=note))
     return tuple(scopes)
 
 
@@ -272,15 +297,19 @@ def _find_event(report: Any, timeline: dict[str, Any], occurrence: Occurrence) -
         raise RevisionChainError("Mapped value does not belong to the expected category")
     # A stage can have multiple fields of the same kind. Timeline event hashes
     # are linked by the ordered index in the original finding; do not guess.
-    from .change_timeline import _manifest, _value_change, _event
+    from .change_timeline import _event, _manifest, _value_change
+
     try:
-        expected = _event(finding, _value_change(value), _manifest(report),
-                          occurrence.value_index).to_dict()
+        expected = _event(
+            finding, _value_change(value), _manifest(report), occurrence.value_index
+        ).to_dict()
     except TimelineError as exc:
         raise RevisionChainError("Mapped finding failed source-consistency checks") from exc
     candidates = [row for row in timeline["events"] if row["event_id"] == expected["event_id"]]
     if len(candidates) != 1:
-        raise RevisionChainError("Mapped source value does not resolve uniquely to a timeline event")
+        raise RevisionChainError(
+            "Mapped source value does not resolve uniquely to a timeline event"
+        )
     return candidates[0]
 
 
@@ -292,7 +321,9 @@ def _continuity(rows: list[dict[str, Any]], stages: list[int]) -> list[str]:
         if stages[index] != stages[index - 1] + 1:
             warnings.append("At least one intermediate comparison stage is unmapped.")
         elif prior["revised_canonical"] is None or later["original_canonical"] is None:
-            warnings.append("The printed value transition cannot be checked across this stage boundary.")
+            warnings.append(
+                "The printed value transition cannot be checked across this stage boundary."
+            )
         elif prior["revised_canonical"] != later["original_canonical"]:
             warnings.append("The printed revised value conflicts with the next original value.")
     return warnings
@@ -300,13 +331,15 @@ def _continuity(rows: list[dict[str, Any]], stages: list[int]) -> list[str]:
 
 def _net_change(rows: list[dict[str, Any]], stages: list[int]) -> dict[str, Any] | None:
     """Only compute net deltas if every mapped stage is contiguous and parsed."""
-    if not rows or any(stages[i] != stages[i-1] + 1 for i in range(1, len(stages))):
+    if not rows or any(stages[i] != stages[i - 1] + 1 for i in range(1, len(stages))):
         return None
     values = [row["value"] for row in rows]
     if not all(row["syntactically_parsed"] for row in values):
         return None
-    if any(values[i-1]["revised_canonical"] != values[i]["original_canonical"]
-           for i in range(1, len(values))):
+    if any(
+        values[i - 1]["revised_canonical"] != values[i]["original_canonical"]
+        for i in range(1, len(values))
+    ):
         return None
     kind = values[0]["value_kind"]
     old = values[0]["original_canonical"]
@@ -314,7 +347,9 @@ def _net_change(rows: list[dict[str, Any]], stages: list[int]) -> dict[str, Any]
     if old is None or new is None:
         return None
     result: dict[str, Any] = {
-        "kind": kind, "first_printed": old, "last_printed": new,
+        "kind": kind,
+        "first_printed": old,
+        "last_printed": new,
         "same_syntactic_value": old == new,
         "manually_mapped_and_verified": False,
     }
@@ -364,8 +399,14 @@ def analyze_revision_chain(reports: list[Any], scope_map: dict[str, Any]) -> dic
         rows = []
         stage_indices = []
         for occurrence in scope.occurrences:
-            used.add((occurrence.stage, occurrence.finding_id,
-                      occurrence.value_index, occurrence.value_kind))
+            used.add(
+                (
+                    occurrence.stage,
+                    occurrence.finding_id,
+                    occurrence.value_index,
+                    occurrence.value_kind,
+                )
+            )
             row = _find_event(reports[occurrence.stage], timelines[occurrence.stage], occurrence)
             rows.append(row)
             stage_indices.append(occurrence.stage)
@@ -373,39 +414,51 @@ def analyze_revision_chain(reports: list[Any], scope_map: dict[str, Any]) -> dic
         if any(row["value"]["outcome"] == "uncertain" for row in rows):
             issues.append("At least one mapped field change remains syntactically uncertain.")
         if any(row["match_method"] != "deterministic" for row in rows):
-            issues.append("A mapped stage uses semantic or explicit-amendment pairing and needs source review.")
-        if any(row["original_source"] and row["original_source"]["extraction"] == "ocr"
-               or row["revised_source"] and row["revised_source"]["extraction"] == "ocr"
-               for row in rows):
+            issues.append(
+                "A mapped stage uses semantic or explicit-amendment pairing and needs source review."
+            )
+        if any(
+            row["original_source"]
+            and row["original_source"]["extraction"] == "ocr"
+            or row["revised_source"]
+            and row["revised_source"]["extraction"] == "ocr"
+            for row in rows
+        ):
             issues.append("A mapped stage relies on machine OCR and needs visual review.")
         net = _net_change(rows, stage_indices) if not issues else None
         flag = _reversion(rows, net)
         counter[flag] += 1
-        records.append({
-            "scope_id": scope.scope_id,
-            "scope_note_sha256": hashlib.sha256(scope.note.encode("utf-8")).hexdigest(),
-            "source_occurrences": [item.as_wire() for item in scope.occurrences],
-            "timeline_event_ids": [row["event_id"] for row in rows],
-            "source_hashes": [
-                {"original": stages[index].original_sha256,
-                 "revised": stages[index].revised_sha256}
-                for index in stage_indices
-            ],
-            "value_kind": scope.occurrences[0].value_kind,
-            "printed_transitions": [
-                {"original_canonical": row["value"]["original_canonical"],
-                 "revised_canonical": row["value"]["revised_canonical"],
-                 "syntactically_parsed": row["value"]["syntactically_parsed"],
-                 "outcome": row["value"]["outcome"]}
-                for row in rows
-            ],
-            "net_printed_delta": net,
-            "pattern": flag,
-            "uncertainty_reasons": list(dict.fromkeys(issues)),
-            "human_source_review_required": True,
-            "issuer_verified": False,
-            "source_series_complete": False,
-        })
+        records.append(
+            {
+                "scope_id": scope.scope_id,
+                "scope_note_sha256": hashlib.sha256(scope.note.encode("utf-8")).hexdigest(),
+                "source_occurrences": [item.as_wire() for item in scope.occurrences],
+                "timeline_event_ids": [row["event_id"] for row in rows],
+                "source_hashes": [
+                    {
+                        "original": stages[index].original_sha256,
+                        "revised": stages[index].revised_sha256,
+                    }
+                    for index in stage_indices
+                ],
+                "value_kind": scope.occurrences[0].value_kind,
+                "printed_transitions": [
+                    {
+                        "original_canonical": row["value"]["original_canonical"],
+                        "revised_canonical": row["value"]["revised_canonical"],
+                        "syntactically_parsed": row["value"]["syntactically_parsed"],
+                        "outcome": row["value"]["outcome"],
+                    }
+                    for row in rows
+                ],
+                "net_printed_delta": net,
+                "pattern": flag,
+                "uncertainty_reasons": list(dict.fromkeys(issues)),
+                "human_source_review_required": True,
+                "issuer_verified": False,
+                "source_series_complete": False,
+            }
+        )
     total_values = sum(stage.timeline_event_count for stage in stages)
     return {
         "kind": "noticebridge-non-authoritative-revision-chain-audit",
@@ -415,10 +468,16 @@ def analyze_revision_chain(reports: list[Any], scope_map: dict[str, Any]) -> dic
         "scope_count": len(scopes),
         "mapped_source_fields": len(used),
         "unmapped_source_fields": total_values - len(used),
-        "pattern_counts": {key: counter[key] for key in (
-            "printed_value_reversion_candidate", "oscillating_printed_value_candidate",
-            "changed_printed_value", "unchanged_printed_value", "unresolved",
-        )},
+        "pattern_counts": {
+            key: counter[key]
+            for key in (
+                "printed_value_reversion_candidate",
+                "oscillating_printed_value_candidate",
+                "changed_printed_value",
+                "unchanged_printed_value",
+                "unresolved",
+            )
+        },
         "scopes": records,
         "authority_verified": False,
         "fully_independent_source_review_completed": False,

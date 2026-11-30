@@ -8,6 +8,7 @@ Inputs are explicitly named local files, never a network source. JSON outputs
 are private mode-0600 no-overwrite files; the index is reproducible from
 existing source packets and independently attested human review submissions.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -18,7 +19,10 @@ from pathlib import Path
 from .review_packets import validate_coordinator_key, validate_packet
 from .review_rounds import make_rounds, verify_rounds
 from .review_traceability import (
-    TraceabilityError, build_traceability, traceability_summary, verify_traceability,
+    TraceabilityError,
+    build_traceability,
+    traceability_summary,
+    verify_traceability,
 )
 from .review_wire import ReviewWireError, private_read, private_write
 
@@ -31,7 +35,9 @@ def _read(path: Path) -> object:
     try:
         return private_read(path)
     except ReviewWireError as exc:
-        raise TraceabilityCliError("A required private review file is unreadable or invalid") from exc
+        raise TraceabilityCliError(
+            "A required private review file is unreadable or invalid"
+        ) from exc
 
 
 def _rounds(directory: Path, plan: dict) -> list[dict]:
@@ -39,7 +45,7 @@ def _rounds(directory: Path, plan: dict) -> list[dict]:
         raise TraceabilityCliError("Review rounds directory is missing or unsafe")
     results = []
     for row in plan["rounds"]:
-        candidate = _read(directory / f'{row["round_id"]}.json')
+        candidate = _read(directory / f"{row['round_id']}.json")
         if type(candidate) is not dict:
             raise TraceabilityCliError("A blinded review round packet is invalid")
         results.append(candidate)
@@ -82,11 +88,14 @@ def _adjudications(directory: Path | None, plan: dict) -> dict[str, dict]:
     return result
 
 
-def _source(packet_file: Path, plan_file: Path, rounds_dir: Path,
-            reviews_dir: Path, coordinator: Path | None,
-            adjudications_dir: Path | None) -> tuple[dict, dict, list[dict],
-                                                   list[tuple[dict, dict] | None],
-                                                   dict | None, dict[str, dict]]:
+def _source(
+    packet_file: Path,
+    plan_file: Path,
+    rounds_dir: Path,
+    reviews_dir: Path,
+    coordinator: Path | None,
+    adjudications_dir: Path | None,
+) -> tuple[dict, dict, list[dict], list[tuple[dict, dict] | None], dict | None, dict[str, dict]]:
     try:
         root = validate_packet(_read(packet_file))
     except ReviewWireError as exc:
@@ -98,8 +107,10 @@ def _source(packet_file: Path, plan_file: Path, rounds_dir: Path,
     # A crafted plan must not smuggle ../../private.json into a file lookup.
     try:
         expected_plan, _ = make_rounds(
-            root, plan.get("reviewer_pseudonyms"),
-            max_cases=plan.get("max_cases_per_round"), seed=plan.get("seed"),
+            root,
+            plan.get("reviewer_pseudonyms"),
+            max_cases=plan.get("max_cases_per_round"),
+            seed=plan.get("seed"),
         )
         if plan != expected_plan:
             raise TraceabilityCliError("Reviewer round plan does not match source routing")
@@ -120,33 +131,53 @@ def _source(packet_file: Path, plan_file: Path, rounds_dir: Path,
         except ReviewWireError as exc:
             raise TraceabilityCliError("Private coordinator key does not match source") from exc
     adj = _adjudications(adjudications_dir, plan)
-    return root,plan,round_packets,pairs,key,adj
+    return root, plan, round_packets, pairs, key, adj
 
 
-def build(packet_file: Path, plan_file: Path, rounds_dir: Path, reviews_dir: Path,
-          output: Path, *, coordinator: Path | None = None,
-          adjudications_dir: Path | None = None) -> dict:
-    arguments = _source(packet_file,plan_file,rounds_dir,reviews_dir,
-                        coordinator,adjudications_dir)
-    root,plan,rounds,pairs,key,adjudications = arguments
-    result = build_traceability(root,plan,rounds,pairs,
-                                coordinator_key=key,adjudications=adjudications)
+def build(
+    packet_file: Path,
+    plan_file: Path,
+    rounds_dir: Path,
+    reviews_dir: Path,
+    output: Path,
+    *,
+    coordinator: Path | None = None,
+    adjudications_dir: Path | None = None,
+) -> dict:
+    arguments = _source(
+        packet_file, plan_file, rounds_dir, reviews_dir, coordinator, adjudications_dir
+    )
+    root, plan, rounds, pairs, key, adjudications = arguments
+    result = build_traceability(
+        root, plan, rounds, pairs, coordinator_key=key, adjudications=adjudications
+    )
     try:
         private_write(output, result)
     except ReviewWireError as exc:
-        raise TraceabilityCliError("Private traceability output already exists or cannot be written") from exc
+        raise TraceabilityCliError(
+            "Private traceability output already exists or cannot be written"
+        ) from exc
     return traceability_summary(result)
 
 
-def verify(index_path: Path, packet_file: Path, plan_file: Path, rounds_dir: Path,
-           reviews_dir: Path, *, coordinator: Path | None = None,
-           adjudications_dir: Path | None = None) -> dict:
-    arguments = _source(packet_file,plan_file,rounds_dir,reviews_dir,
-                        coordinator,adjudications_dir)
-    root,plan,rounds,pairs,key,adjudications = arguments
+def verify(
+    index_path: Path,
+    packet_file: Path,
+    plan_file: Path,
+    rounds_dir: Path,
+    reviews_dir: Path,
+    *,
+    coordinator: Path | None = None,
+    adjudications_dir: Path | None = None,
+) -> dict:
+    arguments = _source(
+        packet_file, plan_file, rounds_dir, reviews_dir, coordinator, adjudications_dir
+    )
+    root, plan, rounds, pairs, key, adjudications = arguments
     index = _read(index_path)
-    result = verify_traceability(index,root,plan,rounds,pairs,
-                                 coordinator_key=key,adjudications=adjudications)
+    result = verify_traceability(
+        index, root, plan, rounds, pairs, coordinator_key=key, adjudications=adjudications
+    )
     return traceability_summary(result)
 
 
@@ -158,10 +189,14 @@ def _parser(argv: list[str] | None) -> argparse.Namespace:
     common.add_argument("--plan", type=Path, required=True)
     common.add_argument("--rounds-dir", type=Path, required=True)
     common.add_argument("--reviews-dir", type=Path, required=True)
-    common.add_argument("--coordinator", type=Path,
-                        help="Private coordinator mapping; never distribute to reviewers")
-    common.add_argument("--adjudications-dir", type=Path,
-                        help="Optional verified third-review forms per round")
+    common.add_argument(
+        "--coordinator",
+        type=Path,
+        help="Private coordinator mapping; never distribute to reviewers",
+    )
+    common.add_argument(
+        "--adjudications-dir", type=Path, help="Optional verified third-review forms per round"
+    )
     create = cmds.add_parser("build", parents=[common], help="Write private traceability index")
     create.add_argument("--output", type=Path, required=True)
     check = cmds.add_parser("verify", parents=[common], help="Replay traceability from sources")
@@ -171,14 +206,19 @@ def _parser(argv: list[str] | None) -> argparse.Namespace:
 
 def main(argv: list[str] | None = None) -> int:
     args = _parser(argv)
-    common = dict(packet_file=args.packet,plan_file=args.plan,
-                  rounds_dir=args.rounds_dir,reviews_dir=args.reviews_dir,
-                  coordinator=args.coordinator,adjudications_dir=args.adjudications_dir)
+    common = dict(
+        packet_file=args.packet,
+        plan_file=args.plan,
+        rounds_dir=args.rounds_dir,
+        reviews_dir=args.reviews_dir,
+        coordinator=args.coordinator,
+        adjudications_dir=args.adjudications_dir,
+    )
     try:
         if args.command == "build":
-            result = build(**common,output=args.output)
+            result = build(**common, output=args.output)
         else:
-            result = verify(args.index,**common)
+            result = verify(args.index, **common)
     except (TraceabilityCliError, TraceabilityError) as exc:
         print(f"Traceability failed: {str(exc)[:200]}", file=sys.stderr)
         return 1

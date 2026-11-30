@@ -15,7 +15,10 @@ import sys
 from dataclasses import asdict
 
 from .document_search import (
-    MAX_QUERY_CHARS, MAX_QUERIES, MAX_SOURCE_BYTES, DocumentSearchError,
+    MAX_QUERIES,
+    MAX_QUERY_CHARS,
+    MAX_SOURCE_BYTES,
+    DocumentSearchError,
     search_pdf_pair,
 )
 
@@ -45,26 +48,42 @@ def _decode_input(raw: bytes) -> dict:
         raise InvalidWorkerRequest("Input size")
     try:
         payload = json.loads(
-            raw, object_pairs_hook=_unique_members, parse_constant=_reject_constant,
+            raw,
+            object_pairs_hook=_unique_members,
+            parse_constant=_reject_constant,
         )
     except InvalidWorkerRequest:
         raise
     except (ValueError, RecursionError, UnicodeError) as exc:
         raise InvalidWorkerRequest("Input syntax") from exc
-    if type(payload) is not dict or payload.keys() != {
-        "schema_version", "original", "revised", "questions",
-    } or type(payload["schema_version"]) is not int or payload["schema_version"] != 1:
+    if (
+        type(payload) is not dict
+        or payload.keys()
+        != {
+            "schema_version",
+            "original",
+            "revised",
+            "questions",
+        }
+        or type(payload["schema_version"]) is not int
+        or payload["schema_version"] != 1
+    ):
         raise InvalidWorkerRequest("Input envelope")
     questions = payload["questions"]
     if type(questions) is not list or not 1 <= len(questions) <= MAX_QUERIES:
         raise InvalidWorkerRequest("Question count")
-    if any(type(item) is not str or not item.strip() or len(item) > MAX_QUERY_CHARS
-           for item in questions):
+    if any(
+        type(item) is not str or not item.strip() or len(item) > MAX_QUERY_CHARS
+        for item in questions
+    ):
         raise InvalidWorkerRequest("Question size")
     for role in ("original", "revised"):
         item = payload[role]
         if type(item) is not dict or item.keys() != {
-            "base64", "sha256", "filename", "page_count",
+            "base64",
+            "sha256",
+            "filename",
+            "page_count",
         }:
             raise InvalidWorkerRequest("Source envelope")
         if (
@@ -93,7 +112,8 @@ def _run(raw: bytes) -> dict:
     original = _decode_source(payload, "original")
     revised = _decode_source(payload, "revised")
     answers = search_pdf_pair(
-        original, revised,
+        original,
+        revised,
         original_sha256=payload["original"]["sha256"],
         revised_sha256=payload["revised"]["sha256"],
         original_filename=payload["original"]["filename"],
@@ -117,12 +137,23 @@ def main() -> int:
     try:
         raw = sys.stdin.buffer.read(MAX_REQUEST_BYTES + 1)
         response = _run(raw)
-    except (InvalidWorkerRequest, DocumentSearchError, RuntimeError, OSError,
-            OverflowError, ValueError, TypeError, MemoryError):
+    except (
+        InvalidWorkerRequest,
+        DocumentSearchError,
+        RuntimeError,
+        OSError,
+        OverflowError,
+        ValueError,
+        TypeError,
+        MemoryError,
+    ):
         response = {"error": "unavailable"}
     try:
         content = json.dumps(
-            response, ensure_ascii=False, allow_nan=False, separators=(",", ":"),
+            response,
+            ensure_ascii=False,
+            allow_nan=False,
+            separators=(",", ":"),
         ).encode("utf-8")
     except (TypeError, ValueError, MemoryError):
         content = b'{"error":"unavailable"}'

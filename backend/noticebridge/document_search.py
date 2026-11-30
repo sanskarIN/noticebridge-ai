@@ -42,25 +42,108 @@ MAX_WINDOW_LINES = 3
 
 WORDS = re.compile(r"[^\W_]+(?:[-'][^\W_]+)*", re.UNICODE)
 SPACE = re.compile(r"\s+")
-STOPWORDS = frozenset({
-    "a", "an", "and", "are", "as", "at", "be", "by", "can", "did", "do", "does",
-    "for", "from", "give", "has", "have", "how", "i", "in", "is", "it", "me",
-    "of", "on", "or", "please", "show", "that", "the", "their", "there", "these",
-    "this", "to", "us", "was", "were", "what", "when", "where", "which", "who",
-    "why", "will", "with", "you", "your", "document", "pdf", "notice", "source",
-    "text", "page", "pages", "information", "about", "tell", "according", "find",
-    "original", "updated", "revised", "old", "new", "compare", "versus", "vs",
-})
+STOPWORDS = frozenset(
+    {
+        "a",
+        "an",
+        "and",
+        "are",
+        "as",
+        "at",
+        "be",
+        "by",
+        "can",
+        "did",
+        "do",
+        "does",
+        "for",
+        "from",
+        "give",
+        "has",
+        "have",
+        "how",
+        "i",
+        "in",
+        "is",
+        "it",
+        "me",
+        "of",
+        "on",
+        "or",
+        "please",
+        "show",
+        "that",
+        "the",
+        "their",
+        "there",
+        "these",
+        "this",
+        "to",
+        "us",
+        "was",
+        "were",
+        "what",
+        "when",
+        "where",
+        "which",
+        "who",
+        "why",
+        "will",
+        "with",
+        "you",
+        "your",
+        "document",
+        "pdf",
+        "notice",
+        "source",
+        "text",
+        "page",
+        "pages",
+        "information",
+        "about",
+        "tell",
+        "according",
+        "find",
+        "original",
+        "updated",
+        "revised",
+        "old",
+        "new",
+        "compare",
+        "versus",
+        "vs",
+    }
+)
 ALIASES = {
-    "application": "apply", "applications": "apply", "applying": "apply",
-    "registration": "register", "registrations": "register", "registered": "register",
-    "deadlines": "deadline", "dates": "date", "timings": "time",
-    "payments": "fee", "payment": "fee", "charges": "fee", "charged": "fee",
-    "fees": "fee", "costs": "fee", "examinations": "examination", "exams": "examination",
-    "students": "student", "candidates": "candidate", "applicants": "applicant",
-    "eligible": "eligibility", "requirements": "requirement", "instructions": "instruction",
-    "documents": "document", "forms": "form", "submission": "submit",
-    "submissions": "submit", "dates": "date", "extensions": "extension",
+    "application": "apply",
+    "applications": "apply",
+    "applying": "apply",
+    "registration": "register",
+    "registrations": "register",
+    "registered": "register",
+    "deadlines": "deadline",
+    "dates": "date",
+    "timings": "time",
+    "payments": "fee",
+    "payment": "fee",
+    "charges": "fee",
+    "charged": "fee",
+    "fees": "fee",
+    "costs": "fee",
+    "examinations": "examination",
+    "exams": "examination",
+    "students": "student",
+    "candidates": "candidate",
+    "applicants": "applicant",
+    "eligible": "eligibility",
+    "requirements": "requirement",
+    "instructions": "instruction",
+    "documents": "document",
+    "forms": "form",
+    "submission": "submit",
+    "submissions": "submit",
+    "dates": "date",
+    "extensions": "extension",
 }
 
 
@@ -182,8 +265,7 @@ def _tokenize(value: str, *, limit: int = MAX_QUERY_TOKENS) -> tuple[str, ...]:
 def _clean_span(text: str) -> str:
     # Keep quotes as source data, not rendered HTML. Never execute PDF contents.
     filtered = "".join(
-        char for char in text
-        if unicodedata.category(char) not in ("Cc", "Cf") or char in "\t\n"
+        char for char in text if unicodedata.category(char) not in ("Cc", "Cf") or char in "\t\n"
     )
     return SPACE.sub(" ", filtered).strip()
 
@@ -196,7 +278,8 @@ def _read_page_lines(page: pymupdf.Page) -> tuple[list[SourceLine], bool]:
     """
     try:
         dictionary = page.get_text(
-            "dict", flags=pymupdf.TEXTFLAGS_DICT & ~pymupdf.TEXT_PRESERVE_IMAGES,
+            "dict",
+            flags=pymupdf.TEXTFLAGS_DICT & ~pymupdf.TEXT_PRESERVE_IMAGES,
             sort=True,
         )
     except (ValueError, RuntimeError, OSError) as exc:
@@ -209,10 +292,11 @@ def _read_page_lines(page: pymupdf.Page) -> tuple[list[SourceLine], bool]:
             continue
         for raw_line in block.get("lines", []):
             spans = raw_line.get("spans", [])
-            text = _clean_span(" ".join(
-                span.get("text", "") for span in spans
-                if isinstance(span.get("text"), str)
-            ))
+            text = _clean_span(
+                " ".join(
+                    span.get("text", "") for span in spans if isinstance(span.get("text"), str)
+                )
+            )
             if not text:
                 continue
             if len(result) >= MAX_PAGE_LINES or total + len(text) > MAX_PAGE_CHARS:
@@ -223,10 +307,15 @@ def _read_page_lines(page: pymupdf.Page) -> tuple[list[SourceLine], bool]:
                 isinstance(n, (int, float)) and math.isfinite(n) for n in box
             ):
                 continue
-            result.append(SourceLine(
-                text=text, page=page.number + 1, order=len(result),
-                x=float(box[0]), y=float(box[1]),
-            ))
+            result.append(
+                SourceLine(
+                    text=text,
+                    page=page.number + 1,
+                    order=len(result),
+                    x=float(box[0]),
+                    y=float(box[1]),
+                )
+            )
             total += len(text)
         if truncated:
             break
@@ -256,13 +345,16 @@ def _chunks(text: str, maximum: int = MAX_PASSAGE_CHARS) -> tuple[str, ...]:
 
 
 def _window_passages(
-    lines: list[SourceLine], role: DocumentRole, filename: str, sequence: int,
+    lines: list[SourceLine],
+    role: DocumentRole,
+    filename: str,
+    sequence: int,
 ) -> list[TextPassage]:
     """Avoid assembling passages across large visual column/row jumps."""
     results = []
     for index, first in enumerate(lines):
         picked = [first]
-        for following in lines[index + 1:index + MAX_WINDOW_LINES]:
+        for following in lines[index + 1 : index + MAX_WINDOW_LINES]:
             previous = picked[-1]
             if (
                 following.page != previous.page
@@ -274,11 +366,17 @@ def _window_passages(
             picked.append(following)
         quote = " ".join(part.text for part in picked)
         for piece in _chunks(quote):
-            results.append(TextPassage(
-                document_id=role, filename=filename, page=first.page,
-                text=piece, start_line=first.order, end_line=picked[-1].order,
-                sequence=sequence + len(results),
-            ))
+            results.append(
+                TextPassage(
+                    document_id=role,
+                    filename=filename,
+                    page=first.page,
+                    text=piece,
+                    start_line=first.order,
+                    end_line=picked[-1].order,
+                    sequence=sequence + len(results),
+                )
+            )
     return results
 
 
@@ -353,10 +451,16 @@ def extract_document(
     finally:
         pdf.close()
     return SourceDocument(
-        document_id=checked_role, filename=filename, sha256=sha256,
-        page_count=expected_pages, passages=tuple(indexed),
-        pages_without_text=tuple(uncovered), truncated_pages=tuple(truncated_pages),
-        indexed_characters=characters, indexed_tokens=tokens, index_limited=limited,
+        document_id=checked_role,
+        filename=filename,
+        sha256=sha256,
+        page_count=expected_pages,
+        passages=tuple(indexed),
+        pages_without_text=tuple(uncovered),
+        truncated_pages=tuple(truncated_pages),
+        indexed_characters=characters,
+        indexed_tokens=tokens,
+        index_limited=limited,
     )
 
 
@@ -371,8 +475,10 @@ def build_index(original: SourceDocument, revised: SourceDocument) -> SearchInde
         tokens.append(words)
         frequencies.update(words)
     return SearchIndex(
-        documents=(original, revised), passages=passages,
-        per_passage_tokens=tuple(tokens), frequencies=dict(frequencies),
+        documents=(original, revised),
+        passages=passages,
+        per_passage_tokens=tuple(tokens),
+        frequencies=dict(frequencies),
         total_pages=original.page_count + revised.page_count,
         limited=original.index_limited or revised.index_limited,
     )
@@ -392,8 +498,11 @@ def _requested_roles(question: str) -> tuple[DocumentRole, ...]:
 
 
 def _score_passage(
-    passage: TextPassage, words: frozenset[str], query: tuple[str, ...],
-    frequencies: dict[str, int], corpus_size: int,
+    passage: TextPassage,
+    words: frozenset[str],
+    query: tuple[str, ...],
+    frequencies: dict[str, int],
+    corpus_size: int,
 ) -> tuple[float, tuple[str, ...]]:
     common = tuple(token for token in query if token in words)
     if not common:
@@ -448,8 +557,11 @@ def search_documents(
             if passage.document_id not in roles:
                 continue
             score, shared = _score_passage(
-                passage, index.per_passage_tokens[index_no], query,
-                index.frequencies, len(index.passages),
+                passage,
+                index.per_passage_tokens[index_no],
+                query,
+                index.frequencies,
+                len(index.passages),
             )
             # Two-topic queries must match at least two meaningful tokens, or
             # the sole distinctive token must carry strong source relevance.
@@ -486,12 +598,18 @@ def search_documents(
             continue
         pages[page_key] += 1
         roles_found.add(passage.document_id)
-        hits.append(SearchHit(
-            document_id=passage.document_id, filename=passage.filename,
-            page=passage.page, text=passage.text[:MAX_HIT_LENGTH],
-            score=round(score, 3), extraction_method="native_text_layer",
-            passage_sequence=passage.sequence, query_matches=shared,
-        ))
+        hits.append(
+            SearchHit(
+                document_id=passage.document_id,
+                filename=passage.filename,
+                page=passage.page,
+                text=passage.text[:MAX_HIT_LENGTH],
+                score=round(score, 3),
+                extraction_method="native_text_layer",
+                passage_sequence=passage.sequence,
+                query_matches=shared,
+            )
+        )
     warnings = _warning_messages(index)
     if len(roles) == 2 and hits and len(roles_found) != 2:
         warnings.append(
@@ -505,16 +623,18 @@ def search_documents(
             "No matching passage was retrieved. This does not prove the statement "
             "is absent from either PDF."
         )
-    status: SearchStatus = (
-        "limited" if index.limited else "matches" if hits else "no_evidence"
-    )
+    status: SearchStatus = "limited" if index.limited else "matches" if hits else "no_evidence"
     return SearchAnswer(
-        question=question.strip(), status=status, hits=tuple(hits),
-        searched_pages=index.total_pages, indexed_passages=len(index.passages),
+        question=question.strip(),
+        status=status,
+        hits=tuple(hits),
+        searched_pages=index.total_pages,
+        indexed_passages=len(index.passages),
         uncovered_pages={doc.document_id: list(doc.pages_without_text) for doc in index.documents},
         truncated_pages={doc.document_id: list(doc.truncated_pages) for doc in index.documents},
         matching_roles=tuple(role for role in roles if role in roles_found),
-        authority_verified=False, comparison_verified=False,
+        authority_verified=False,
+        comparison_verified=False,
         warnings=tuple(warnings),
         limitation=(
             "These are extracted PDF text excerpts, not an interpreted comparison or an "
@@ -524,10 +644,15 @@ def search_documents(
 
 
 def search_pdf_pair(
-    original: bytes, revised: bytes, *,
-    original_sha256: str, revised_sha256: str,
-    original_filename: str, revised_filename: str,
-    original_pages: int, revised_pages: int,
+    original: bytes,
+    revised: bytes,
+    *,
+    original_sha256: str,
+    revised_sha256: str,
+    original_filename: str,
+    revised_filename: str,
+    original_pages: int,
+    revised_pages: int,
     questions: list[str],
 ) -> list[SearchAnswer]:
     """Pure in-worker entry point; never use from a public HTTP request."""
@@ -537,12 +662,18 @@ def search_pdf_pair(
         if type(question) is not str or not question.strip() or len(question) > MAX_QUERY_CHARS:
             raise DocumentSearchError("Each question must contain 1 to 500 characters.")
     first = extract_document(
-        original, role="original", sha256=original_sha256,
-        filename=original_filename, expected_pages=original_pages,
+        original,
+        role="original",
+        sha256=original_sha256,
+        filename=original_filename,
+        expected_pages=original_pages,
     )
     second = extract_document(
-        revised, role="revised", sha256=revised_sha256,
-        filename=revised_filename, expected_pages=revised_pages,
+        revised,
+        role="revised",
+        sha256=revised_sha256,
+        filename=revised_filename,
+        expected_pages=revised_pages,
     )
     index = build_index(first, second)
     return [search_documents(index, question) for question in questions]

@@ -12,11 +12,13 @@ def _pair(pdf_bytes, a, b):
 
 
 def test_evidence_linked_deadline_change(pdf_bytes):
-    report = compare_documents(*_pair(
-        pdf_bytes,
-        "Application deadline: 12 December 2026",
-        "Application deadline: 19 December 2026",
-    ))
+    report = compare_documents(
+        *_pair(
+            pdf_bytes,
+            "Application deadline: 12 December 2026",
+            "Application deadline: 19 December 2026",
+        )
+    )
     assert len(report.findings) == 1
     f = report.findings[0]
     assert f.status == "confirmed_change"
@@ -28,19 +30,23 @@ def test_evidence_linked_deadline_change(pdf_bytes):
     assert report.checklist[0].requires_human_verification
 
 
-@pytest.mark.parametrize(("original", "revised"), [
-    ("Reporting time for Shift 1: 17:00", "Reporting time for Shift 2: 18:00"),
-    ("Reporting time on 13 Dec 2026: 17:00", "Reporting time on 14 Dec 2026: 18:00"),
-    ("Reporting time: 17:00 IST", "Reporting time: 18:00 UTC"),
-    ("Reporting time: 17:00 UTC+05:30", "Reporting time: 18:00 UTC+06:00"),
-    ("Reporting time: 17:00", "Reporting time: 18:00 IST"),
-])
+@pytest.mark.parametrize(
+    ("original", "revised"),
+    [
+        ("Reporting time for Shift 1: 17:00", "Reporting time for Shift 2: 18:00"),
+        ("Reporting time on 13 Dec 2026: 17:00", "Reporting time on 14 Dec 2026: 18:00"),
+        ("Reporting time: 17:00 IST", "Reporting time: 18:00 UTC"),
+        ("Reporting time: 17:00 UTC+05:30", "Reporting time: 18:00 UTC+06:00"),
+        ("Reporting time: 17:00", "Reporting time: 18:00 IST"),
+    ],
+)
 def test_clock_matching_preserves_schedule_scope_and_time_zone(pdf_bytes, original, revised):
     report = compare_documents(*_pair(pdf_bytes, original, revised))
     assert not any(f.status == "confirmed_change" for f in report.findings)
     assert not any(
         delta.kind == "time" and delta.outcome == "changed"
-        for f in report.findings for delta in f.field_changes
+        for f in report.findings
+        for delta in f.field_changes
     )
 
 
@@ -60,26 +66,36 @@ def test_identical_has_no_findings(pdf_bytes):
 
 
 def test_unmatched_is_not_assumed_removed(pdf_bytes):
-    report = compare_documents(*_pair(
-        pdf_bytes, "Candidates must submit photo", "Students should visit portal"
-    ))
+    report = compare_documents(
+        *_pair(pdf_bytes, "Candidates must submit photo", "Students should visit portal")
+    )
     assert len(report.findings) == 2
     assert all(f.status == "missing_information" for f in report.findings)
 
 
 def test_reordered_lines_are_not_changes(pdf_bytes):
-    a = extract_pdf(pdf_bytes([["Eligibility: class 12", "Fee: Rs 100"]]),
-                    document_id="original", filename="a.pdf")
-    b = extract_pdf(pdf_bytes([["Fee: Rs 100", "Eligibility: class 12"]]),
-                    document_id="revised", filename="b.pdf")
+    a = extract_pdf(
+        pdf_bytes([["Eligibility: class 12", "Fee: Rs 100"]]),
+        document_id="original",
+        filename="a.pdf",
+    )
+    b = extract_pdf(
+        pdf_bytes([["Fee: Rs 100", "Eligibility: class 12"]]),
+        document_id="revised",
+        filename="b.pdf",
+    )
     assert not compare_documents(a, b).findings
 
 
 def test_same_document_deadline_conflict(pdf_bytes):
-    a = extract_pdf(pdf_bytes([["Deadline: 12 December 2026", "Deadline: 13 December 2026"]]),
-                    document_id="original", filename="a.pdf")
-    b = extract_pdf(pdf_bytes([["Deadline: 12 December 2026"]]),
-                    document_id="revised", filename="b.pdf")
+    a = extract_pdf(
+        pdf_bytes([["Deadline: 12 December 2026", "Deadline: 13 December 2026"]]),
+        document_id="original",
+        filename="a.pdf",
+    )
+    b = extract_pdf(
+        pdf_bytes([["Deadline: 12 December 2026"]]), document_id="revised", filename="b.pdf"
+    )
     report = compare_documents(a, b)
     contradictions = [f for f in report.findings if f.status == "contradiction"]
     assert len(contradictions) == 1
@@ -95,30 +111,45 @@ def test_does_not_infer_authority_from_upload_order(pdf_bytes):
 
 
 def test_reordered_duplicate_deadlines_preserve_exact_statements(pdf_bytes):
-    a = extract_pdf(pdf_bytes([["Deadline: 13 December 2026", "Deadline: 14 December 2026"]]),
-                    document_id="original", filename="a.pdf")
-    b = extract_pdf(pdf_bytes([["Deadline: 14 December 2026", "Deadline: 13 December 2026"]]),
-                    document_id="revised", filename="b.pdf")
+    a = extract_pdf(
+        pdf_bytes([["Deadline: 13 December 2026", "Deadline: 14 December 2026"]]),
+        document_id="original",
+        filename="a.pdf",
+    )
+    b = extract_pdf(
+        pdf_bytes([["Deadline: 14 December 2026", "Deadline: 13 December 2026"]]),
+        document_id="revised",
+        filename="b.pdf",
+    )
     report = compare_documents(a, b)
     assert not any(f.status in {"confirmed_change", "possible_change"} for f in report.findings)
 
 
 def test_duplicate_context_is_not_confirmed_change(pdf_bytes):
-    a = extract_pdf(pdf_bytes([["Deadline: 13 December 2026", "Deadline: 14 December 2026"]]),
-                    document_id="original", filename="a.pdf")
-    b = extract_pdf(pdf_bytes([["Deadline: 15 December 2026", "Deadline: 16 December 2026"]]),
-                    document_id="revised", filename="b.pdf")
+    a = extract_pdf(
+        pdf_bytes([["Deadline: 13 December 2026", "Deadline: 14 December 2026"]]),
+        document_id="original",
+        filename="a.pdf",
+    )
+    b = extract_pdf(
+        pdf_bytes([["Deadline: 15 December 2026", "Deadline: 16 December 2026"]]),
+        document_id="revised",
+        filename="b.pdf",
+    )
     changes = [f for f in compare_documents(a, b).findings if f.revised and f.original]
     assert len(changes) == 2
     assert all(f.status == "possible_change" for f in changes)
     assert all(f.field_changes[0].outcome == "uncertain" for f in changes)
 
 
-@pytest.mark.parametrize(("original", "revised"), [
-    ("Phase 1 deadline: 13 December 2026", "Phase 2 deadline: 14 December 2026"),
-    ("Paper 1 fee: Rs. 200", "Paper 2 fee: Rs. 500"),
-    ("Application deadline: 13 December 2026", "Online application deadline: 14 December 2026"),
-])
+@pytest.mark.parametrize(
+    ("original", "revised"),
+    [
+        ("Phase 1 deadline: 13 December 2026", "Phase 2 deadline: 14 December 2026"),
+        ("Paper 1 fee: Rs. 200", "Paper 2 fee: Rs. 500"),
+        ("Application deadline: 13 December 2026", "Online application deadline: 14 December 2026"),
+    ],
+)
 def test_fuzzy_pair_does_not_certify_a_value_delta(pdf_bytes, original, revised):
     report = compare_documents(*_pair(pdf_bytes, original, revised))
     assert len(report.findings) == 1
@@ -132,10 +163,12 @@ def test_fuzzy_pair_does_not_certify_a_value_delta(pdf_bytes, original, revised)
 
 def test_distinct_numbered_deadline_labels_are_not_contradictory(pdf_bytes):
     revised_lines = [
-        "Phase 1 deadline: 14 December 2026", "Phase 2 deadline: 18 December 2026",
+        "Phase 1 deadline: 14 December 2026",
+        "Phase 2 deadline: 18 December 2026",
     ]
     original_lines = [
-        "Phase 2 deadline: 18 December 2026", "Phase 1 deadline: 13 December 2026",
+        "Phase 2 deadline: 18 December 2026",
+        "Phase 1 deadline: 13 December 2026",
     ]
     report = compare_documents(
         extract_pdf(pdf_bytes([original_lines]), document_id="original", filename="a.pdf"),
@@ -147,10 +180,12 @@ def test_distinct_numbered_deadline_labels_are_not_contradictory(pdf_bytes):
 
 
 def test_numeric_ambiguity_does_not_create_false_contradiction(pdf_bytes):
-    a = extract_pdf(pdf_bytes([["Deadline: 01/02/2026", "Deadline: 02/01/2026"]]),
-                    document_id="original", filename="a.pdf")
-    b = extract_pdf(pdf_bytes([["Deadline: 01/02/2026"]]),
-                    document_id="revised", filename="b.pdf")
+    a = extract_pdf(
+        pdf_bytes([["Deadline: 01/02/2026", "Deadline: 02/01/2026"]]),
+        document_id="original",
+        filename="a.pdf",
+    )
+    b = extract_pdf(pdf_bytes([["Deadline: 01/02/2026"]]), document_id="revised", filename="b.pdf")
     assert not any(f.status == "contradiction" for f in compare_documents(a, b).findings)
 
 
@@ -172,13 +207,12 @@ def test_equivalent_date_written_differently_is_not_value_change(pdf_bytes):
 def test_ocr_sources_are_not_automatically_confirmed(pdf_bytes):
     from noticebridge.models import Evidence, ExtractedLine
 
-    old, new = _pair(
-        pdf_bytes, "Deadline: 13 December 2026", "Deadline: 14 December 2026"
-    )
+    old, new = _pair(pdf_bytes, "Deadline: 13 December 2026", "Deadline: 14 December 2026")
     old_line = old.lines[0]
-    old.lines[0] = ExtractedLine(text=old_line.text, evidence=Evidence(
-        **{**old_line.evidence.model_dump(), "extraction_method": "ocr"}
-    ))
+    old.lines[0] = ExtractedLine(
+        text=old_line.text,
+        evidence=Evidence(**{**old_line.evidence.model_dump(), "extraction_method": "ocr"}),
+    )
     report = compare_documents(old, new)
     assert report.findings[0].status == "possible_change"
     assert report.findings[0].field_changes[0].outcome == "uncertain"
@@ -187,14 +221,19 @@ def test_ocr_sources_are_not_automatically_confirmed(pdf_bytes):
 def test_ocr_sourced_deadlines_cannot_claim_a_contradiction(pdf_bytes):
     from noticebridge.models import Evidence, ExtractedLine
 
-    old = extract_pdf(pdf_bytes([["Deadline: 13 December 2026", "Deadline: 14 December 2026"]]),
-                      document_id="original", filename="a.pdf")
-    new = extract_pdf(pdf_bytes([["Deadline: 13 December 2026"]]),
-                      document_id="revised", filename="b.pdf")
+    old = extract_pdf(
+        pdf_bytes([["Deadline: 13 December 2026", "Deadline: 14 December 2026"]]),
+        document_id="original",
+        filename="a.pdf",
+    )
+    new = extract_pdf(
+        pdf_bytes([["Deadline: 13 December 2026"]]), document_id="revised", filename="b.pdf"
+    )
     item = old.lines[1]
-    old.lines[1] = ExtractedLine(text=item.text, evidence=Evidence(
-        **{**item.evidence.model_dump(), "extraction_method": "ocr"}
-    ))
+    old.lines[1] = ExtractedLine(
+        text=item.text,
+        evidence=Evidence(**{**item.evidence.model_dump(), "extraction_method": "ocr"}),
+    )
     report = compare_documents(old, new)
     assert not any(f.status == "contradiction" for f in report.findings)
 
@@ -202,11 +241,13 @@ def test_ocr_sourced_deadlines_cannot_claim_a_contradiction(pdf_bytes):
 def test_text_coverage_is_complete_only_when_every_page_has_extracted_text(pdf_bytes):
     old = extract_pdf(
         pdf_bytes([["Deadline: 13 December 2026"], ["Requirements unchanged"]]),
-        document_id="original", filename="old.pdf",
+        document_id="original",
+        filename="old.pdf",
     )
     new = extract_pdf(
         pdf_bytes([["Deadline: 14 December 2026"], ["Requirements unchanged"]]),
-        document_id="revised", filename="new.pdf",
+        document_id="revised",
+        filename="new.pdf",
     )
     assert compare_documents(old, new).text_coverage == "all_pages_have_text"
 
@@ -214,11 +255,13 @@ def test_text_coverage_is_complete_only_when_every_page_has_extracted_text(pdf_b
 def test_partial_text_coverage_is_visible_even_with_valid_findings(pdf_bytes):
     old = extract_pdf(
         pdf_bytes([["Deadline: 13 December 2026"], []]),
-        document_id="original", filename="old.pdf",
+        document_id="original",
+        filename="old.pdf",
     )
     new = extract_pdf(
         pdf_bytes([["Deadline: 14 December 2026"], ["Information"]]),
-        document_id="revised", filename="new.pdf",
+        document_id="revised",
+        filename="new.pdf",
     )
     report = compare_documents(old, new)
     assert report.text_coverage == "partial"
@@ -228,8 +271,9 @@ def test_partial_text_coverage_is_visible_even_with_valid_findings(pdf_bytes):
 
 def test_inconclusive_text_coverage_when_either_document_has_no_text(pdf_bytes):
     old = extract_pdf(pdf_bytes([[]]), document_id="original", filename="old.pdf")
-    new = extract_pdf(pdf_bytes([["Deadline: 14 December 2026"]]),
-                      document_id="revised", filename="new.pdf")
+    new = extract_pdf(
+        pdf_bytes([["Deadline: 14 December 2026"]]), document_id="revised", filename="new.pdf"
+    )
     assert compare_documents(old, new).text_coverage == "inconclusive"
 
 
@@ -237,14 +281,18 @@ def test_repeated_deadline_label_across_pages_is_review_warning_not_contradictio
     pdf_bytes,
 ):
     # Separate pages may concern separate phases or distinct requirements.
-    old_bytes = pdf_bytes([
-        ["Deadline: 13 December 2026"],
-        ["Deadline: 14 December 2026"],
-    ])
-    new_bytes = pdf_bytes([
-        ["Deadline: 13 December 2026"],
-        ["Deadline: 14 December 2026"],
-    ])
+    old_bytes = pdf_bytes(
+        [
+            ["Deadline: 13 December 2026"],
+            ["Deadline: 14 December 2026"],
+        ]
+    )
+    new_bytes = pdf_bytes(
+        [
+            ["Deadline: 13 December 2026"],
+            ["Deadline: 14 December 2026"],
+        ]
+    )
     old = extract_pdf(old_bytes, document_id="original", filename="old.pdf")
     new = extract_pdf(new_bytes, document_id="revised", filename="new.pdf")
     result = compare_documents(old, new)
@@ -256,18 +304,24 @@ def test_same_page_contradictions_remain_evidence_linked_across_multiple_pages(
     pdf_bytes,
 ):
     original = extract_pdf(
-        pdf_bytes([
-            ["Deadline: 13 December 2026", "Deadline: 14 December 2026"],
-            ["Deadline: 18 December 2026", "Deadline: 19 December 2026"],
-        ]),
-        document_id="original", filename="old.pdf",
+        pdf_bytes(
+            [
+                ["Deadline: 13 December 2026", "Deadline: 14 December 2026"],
+                ["Deadline: 18 December 2026", "Deadline: 19 December 2026"],
+            ]
+        ),
+        document_id="original",
+        filename="old.pdf",
     )
     revised = extract_pdf(
-        pdf_bytes([
-            ["Deadline: 13 December 2026", "Deadline: 14 December 2026"],
-            ["Deadline: 18 December 2026", "Deadline: 19 December 2026"],
-        ]),
-        document_id="revised", filename="new.pdf",
+        pdf_bytes(
+            [
+                ["Deadline: 13 December 2026", "Deadline: 14 December 2026"],
+                ["Deadline: 18 December 2026", "Deadline: 19 December 2026"],
+            ]
+        ),
+        document_id="revised",
+        filename="new.pdf",
     )
     report = compare_documents(original, revised)
     contradictions = [f for f in report.findings if f.status == "contradiction"]
@@ -280,33 +334,36 @@ def test_same_page_contradictions_remain_evidence_linked_across_multiple_pages(
     assert not any("repeated deadline label on pages" in w for w in report.warnings)
 
 
-@pytest.mark.parametrize(("passage", "expected"), [
-    ("Coffee break is available", "general"),
-    ("Repayment details will be communicated later", "general"),
-    ("The application officer is offering a new programme", "general"),
-    ("Please review the certification offered", "general"),
-    ("Application fee: Rs. 500", "fee"),
-    ("Exam fees must be paid online", "fee"),
-    ("The payment deadline is 13 December 2026", "deadline"),
-    ("Eligibility: class 12", "eligibility"),
-    ("Eligible applicants should apply", "eligibility"),
-    ("Ineligible applicants may not register", "eligibility"),
-    ("अंतिम तिथि: 13 दिसंबर 2026", "deadline"),
-    ("आवेदन शुल्क: 250 रुपये", "fee"),
-    ("आवेदन शुल्क।", "fee"),
-    ("सभी के लिए पात्रता आवश्यक है", "eligibility"),
-    ("पात्रताहीन आवेदन मान्य नहीं", "general"),
-    ("Registration closes on 13 Dec 2026", "deadline"),
-    ("The final date for submission is 14 Dec 2026", "deadline"),
-    ("Last day to apply: 19 Dec 2026", "deadline"),
-    ("Gate closing time: 17:00", "time"),
-    ("Gate closes at 17:00", "time"),
-    ("Examination time: 18:00", "time"),
-    ("Eligibility cut-off date: 13 Dec 2026", "eligibility"),
-    ("The registration closure notice is available", "general"),
-    ("This application closesource reference is unrelated", "general"),
-    ("The gate closes atlantis exhibit", "general"),
-])
+@pytest.mark.parametrize(
+    ("passage", "expected"),
+    [
+        ("Coffee break is available", "general"),
+        ("Repayment details will be communicated later", "general"),
+        ("The application officer is offering a new programme", "general"),
+        ("Please review the certification offered", "general"),
+        ("Application fee: Rs. 500", "fee"),
+        ("Exam fees must be paid online", "fee"),
+        ("The payment deadline is 13 December 2026", "deadline"),
+        ("Eligibility: class 12", "eligibility"),
+        ("Eligible applicants should apply", "eligibility"),
+        ("Ineligible applicants may not register", "eligibility"),
+        ("अंतिम तिथि: 13 दिसंबर 2026", "deadline"),
+        ("आवेदन शुल्क: 250 रुपये", "fee"),
+        ("आवेदन शुल्क।", "fee"),
+        ("सभी के लिए पात्रता आवश्यक है", "eligibility"),
+        ("पात्रताहीन आवेदन मान्य नहीं", "general"),
+        ("Registration closes on 13 Dec 2026", "deadline"),
+        ("The final date for submission is 14 Dec 2026", "deadline"),
+        ("Last day to apply: 19 Dec 2026", "deadline"),
+        ("Gate closing time: 17:00", "time"),
+        ("Gate closes at 17:00", "time"),
+        ("Examination time: 18:00", "time"),
+        ("Eligibility cut-off date: 13 Dec 2026", "eligibility"),
+        ("The registration closure notice is available", "general"),
+        ("This application closesource reference is unrelated", "general"),
+        ("The gate closes atlantis exhibit", "general"),
+    ],
+)
 def test_category_matchers_use_token_boundaries(passage, expected):
     from noticebridge.compare import category_for
 
@@ -327,9 +384,7 @@ def test_unrelated_coffee_remarks_do_not_require_fee_verification(pdf_bytes):
 
 
 def test_real_fee_variants_remain_evidence_backed(pdf_bytes):
-    report = compare_documents(
-        *_pair(pdf_bytes, "Exam fees: Rs. 200", "Exam fees: Rs. 300")
-    )
+    report = compare_documents(*_pair(pdf_bytes, "Exam fees: Rs. 200", "Exam fees: Rs. 300"))
     assert len(report.findings) == 1
     finding = report.findings[0]
     assert finding.category == "fee"
@@ -338,11 +393,16 @@ def test_real_fee_variants_remain_evidence_backed(pdf_bytes):
     assert len(report.checklist) == 1
 
 
-
-@pytest.mark.parametrize("label", [
-    "Registration closes on", "Application closes on", "Last day to apply:",
-    "Final date for submission:", "Submission closes on",
-])
+@pytest.mark.parametrize(
+    "label",
+    [
+        "Registration closes on",
+        "Application closes on",
+        "Last day to apply:",
+        "Final date for submission:",
+        "Submission closes on",
+    ],
+)
 def test_english_closure_labels_support_evidence_linked_date_changes(pdf_bytes, label):
     old, new = f"{label} 13 Dec 2026", f"{label} 14 Dec 2026"
     report = compare_documents(*_pair(pdf_bytes, old, new))
@@ -356,10 +416,17 @@ def test_english_closure_labels_support_evidence_linked_date_changes(pdf_bytes, 
     assert report.checklist[0].finding_id == finding.id
 
 
-@pytest.mark.parametrize("label", [
-    "Gate closing time:", "Gate closes at", "Entry closes at",
-    "Exam starts at", "Examination time:", "Reporting starts at",
-])
+@pytest.mark.parametrize(
+    "label",
+    [
+        "Gate closing time:",
+        "Gate closes at",
+        "Entry closes at",
+        "Exam starts at",
+        "Examination time:",
+        "Reporting starts at",
+    ],
+)
 def test_english_schedule_labels_support_evidence_linked_clock_changes(pdf_bytes, label):
     old, new = f"{label} 17:00 IST", f"{label} 18:00 IST"
     report = compare_documents(*_pair(pdf_bytes, old, new))
@@ -374,10 +441,13 @@ def test_english_schedule_labels_support_evidence_linked_clock_changes(pdf_bytes
 
 
 def test_eligibility_cutoff_is_not_a_deadline_change(pdf_bytes):
-    report = compare_documents(*_pair(
-        pdf_bytes, "Eligibility cut-off date: 13 Dec 2026",
-        "Eligibility cut-off date: 14 Dec 2026",
-    ))
+    report = compare_documents(
+        *_pair(
+            pdf_bytes,
+            "Eligibility cut-off date: 13 Dec 2026",
+            "Eligibility cut-off date: 14 Dec 2026",
+        )
+    )
     (finding,) = report.findings
     assert finding.category == "eligibility"
     assert not finding.field_changes
@@ -385,24 +455,35 @@ def test_eligibility_cutoff_is_not_a_deadline_change(pdf_bytes):
 
 
 def test_gate_closing_time_keeps_shift_and_zone_scope(pdf_bytes):
-    report = compare_documents(*_pair(
-        pdf_bytes, "Gate closing time Shift 1: 17:00 IST",
-        "Gate closing time Shift 2: 18:00 UTC",
-    ))
+    report = compare_documents(
+        *_pair(
+            pdf_bytes,
+            "Gate closing time Shift 1: 17:00 IST",
+            "Gate closing time Shift 2: 18:00 UTC",
+        )
+    )
     assert report.findings
     assert all(f.category == "time" for f in report.findings)
     assert all(f.status != "confirmed_change" for f in report.findings)
     assert not any(delta.outcome == "changed" for f in report.findings for delta in f.field_changes)
 
 
-@pytest.mark.parametrize(("original", "revised", "category"), [
-    ("Application deadline: 13 December 2026 or 19 December 2026",
-     "Application deadline: 13 December 2026 or 20 December 2026", "deadline"),
-    ("Application fee: Rs. 300 or Rs. 450",
-     "Application fee: Rs. 300 or Rs. 500", "fee"),
-])
+@pytest.mark.parametrize(
+    ("original", "revised", "category"),
+    [
+        (
+            "Application deadline: 13 December 2026 or 19 December 2026",
+            "Application deadline: 13 December 2026 or 20 December 2026",
+            "deadline",
+        ),
+        ("Application fee: Rs. 300 or Rs. 450", "Application fee: Rs. 300 or Rs. 500", "fee"),
+    ],
+)
 def test_multiple_printed_values_do_not_confirm_which_value_changed(
-    pdf_bytes, original, revised, category,
+    pdf_bytes,
+    original,
+    revised,
+    category,
 ):
     report = compare_documents(*_pair(pdf_bytes, original, revised))
     assert len(report.findings) == 1
@@ -415,16 +496,19 @@ def test_multiple_printed_values_do_not_confirm_which_value_changed(
     assert not finding.authority_verified
 
 
-@pytest.mark.parametrize(("original", "revised"), [
-    ("13 December 2026", "19 December 2026"),
-    ("2026-12-13", "2026-12-19"),
-    ("Rs. 300", "Rs. 450"),
-    ("INR 300", "INR 450"),
-    ("17:00 IST", "18:00 IST"),
-    ("2026-12-13 at 17:00 IST", "2026-12-19 at 18:00 IST"),
-    ("09:00 to 10:00", "11:00 to 12:00"),
-    ("100", "200"),
-])
+@pytest.mark.parametrize(
+    ("original", "revised"),
+    [
+        ("13 December 2026", "19 December 2026"),
+        ("2026-12-13", "2026-12-19"),
+        ("Rs. 300", "Rs. 450"),
+        ("INR 300", "INR 450"),
+        ("17:00 IST", "18:00 IST"),
+        ("2026-12-13 at 17:00 IST", "2026-12-19 at 18:00 IST"),
+        ("09:00 to 10:00", "11:00 to 12:00"),
+        ("100", "200"),
+    ],
+)
 def test_bare_values_cannot_claim_confirmed_text_change(pdf_bytes, original, revised):
     from noticebridge.compare import has_descriptive_context
 
@@ -432,33 +516,40 @@ def test_bare_values_cannot_claim_confirmed_text_change(pdf_bytes, original, rev
     assert not has_descriptive_context(revised)
     report = compare_documents(*_pair(pdf_bytes, original, revised))
     assert not any(f.status == "confirmed_change" for f in report.findings)
-    assert not any(delta.outcome == "changed" for f in report.findings
-                   for delta in f.field_changes)
+    assert not any(delta.outcome == "changed" for f in report.findings for delta in f.field_changes)
 
 
-@pytest.mark.parametrize("text", [
-    "Application deadline: 13 December 2026",
-    "Paper 1 fee: INR 300",
-    "Exam starts at 17:00 IST",
-    "Room 100",
-])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Application deadline: 13 December 2026",
+        "Paper 1 fee: INR 300",
+        "Exam starts at 17:00 IST",
+        "Room 100",
+    ],
+)
 def test_descriptive_labels_remain_eligible_for_strong_matching(text):
     from noticebridge.compare import has_descriptive_context
 
     assert has_descriptive_context(text)
 
 
-@pytest.mark.parametrize(("old_value", "new_value"), [
-    ("USD 300", "USD 450"),
-    ("EUR 300", "EUR 450"),
-    ("GBP 300", "GBP 450"),
-    ("Rs. -300", "Rs. -450"),
-    ("INR -300", "INR -450"),
-    ("300 dollars", "450 dollars"),
-    ("300 rupees", "450 rupees"),
-])
+@pytest.mark.parametrize(
+    ("old_value", "new_value"),
+    [
+        ("USD 300", "USD 450"),
+        ("EUR 300", "EUR 450"),
+        ("GBP 300", "GBP 450"),
+        ("Rs. -300", "Rs. -450"),
+        ("INR -300", "INR -450"),
+        ("300 dollars", "450 dollars"),
+        ("300 rupees", "450 rupees"),
+    ],
+)
 def test_unlabeled_unsupported_currency_cells_are_review_only(
-    pdf_bytes, old_value, new_value,
+    pdf_bytes,
+    old_value,
+    new_value,
 ):
     from noticebridge.compare import has_descriptive_context
 
@@ -466,16 +557,20 @@ def test_unlabeled_unsupported_currency_cells_are_review_only(
     assert not has_descriptive_context(new_value)
     report = compare_documents(*_pair(pdf_bytes, old_value, new_value))
     assert all(f.status != "confirmed_change" for f in report.findings)
-    assert not any(delta.outcome == "changed"
-                   for finding in report.findings for delta in finding.field_changes)
+    assert not any(
+        delta.outcome == "changed" for finding in report.findings for delta in finding.field_changes
+    )
 
 
-@pytest.mark.parametrize("description", [
-    "Application fee: USD 300",
-    "Parking charge: EUR 300",
-    "Payment note: Rs. -300",
-    "Foreign-currency fee: GBP 200",
-])
+@pytest.mark.parametrize(
+    "description",
+    [
+        "Application fee: USD 300",
+        "Parking charge: EUR 300",
+        "Payment note: Rs. -300",
+        "Foreign-currency fee: GBP 200",
+    ],
+)
 def test_currency_inside_an_explicit_label_keeps_descriptive_context(description):
     from noticebridge.compare import has_descriptive_context
 

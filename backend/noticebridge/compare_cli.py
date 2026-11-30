@@ -75,7 +75,10 @@ def _publish_report(path: Path, content: bytes) -> None:
     temporary: Path | None = None
     try:
         with tempfile.NamedTemporaryFile(
-            mode="w+b", prefix=".noticebridge-", suffix=".tmp", dir=path.parent,
+            mode="w+b",
+            prefix=".noticebridge-",
+            suffix=".tmp",
+            dir=path.parent,
             delete=False,
         ) as stream:
             temporary = Path(stream.name)
@@ -102,19 +105,18 @@ def _summary(report: ComparisonReport, payload: bytes) -> dict:
     counts = Counter(finding.status for finding in report.findings)
     return {
         "format": "noticebridge-local-comparison-summary",
-        "source_fingerprints": {
-            document.id: document.sha256 for document in report.documents
-        },
+        "source_fingerprints": {document.id: document.sha256 for document in report.documents},
         "status_counts": {
-            status: counts[status] for status in (
-                "confirmed_change", "possible_change",
-                "contradiction", "missing_information",
+            status: counts[status]
+            for status in (
+                "confirmed_change",
+                "possible_change",
+                "contradiction",
+                "missing_information",
             )
         },
         "total_findings": len(report.findings),
-        "review_tasks": sum(
-            item.requires_human_verification for item in report.checklist
-        ),
+        "review_tasks": sum(item.requires_human_verification for item in report.checklist),
         "warning_count": len(report.warnings),
         "text_coverage": report.text_coverage,
         "semantic_assistance": report.semantic_assistance,
@@ -150,9 +152,14 @@ def compare_to_file(
     new_name = safe_filename(revised_path.name, fallback="revised.pdf")
     try:
         report = run_isolated_comparison(
-            original, revised, old_name=old_name, new_name=new_name,
-            enable_ocr=automatic_ocr, enable_semantic=False,
-            original_ocr_pages=first_pages, revised_ocr_pages=second_pages,
+            original,
+            revised,
+            old_name=old_name,
+            new_name=new_name,
+            enable_ocr=automatic_ocr,
+            enable_semantic=False,
+            original_ocr_pages=first_pages,
+            revised_ocr_pages=second_pages,
         )
     except InvalidDocument as exc:
         # Do not echo parser-controlled error details into shell logs.
@@ -183,29 +190,39 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("original", type=Path, help="Original local PDF path")
     parser.add_argument("revised", type=Path, help="Revised local PDF path")
     parser.add_argument(
-        "--output", required=True, type=Path,
+        "--output",
+        required=True,
+        type=Path,
         help="New .json path for the private evidence report (no overwrite)",
     )
     parser.add_argument(
-        "--automatic-ocr", action="store_true",
+        "--automatic-ocr",
+        action="store_true",
         help="Opt into English/Hindi OCR of pages without native text",
     )
     parser.add_argument(
-        "--original-ocr-pages", default="", metavar="PAGES",
+        "--original-ocr-pages",
+        default="",
+        metavar="PAGES",
         help="Optional original PDF OCR page selection, e.g. 1,3-5",
     )
     parser.add_argument(
-        "--revised-ocr-pages", default="", metavar="PAGES",
+        "--revised-ocr-pages",
+        default="",
+        metavar="PAGES",
         help="Optional revised PDF OCR page selection, e.g. 2,4-5",
     )
     parser.add_argument(
-        "--summary-json", action="store_true",
+        "--summary-json",
+        action="store_true",
         help="Print a quote-free machine-readable result summary",
     )
     args = parser.parse_args(argv)
     try:
         summary = compare_to_file(
-            args.original, args.revised, args.output,
+            args.original,
+            args.revised,
+            args.output,
             automatic_ocr=args.automatic_ocr,
             original_ocr_pages=args.original_ocr_pages,
             revised_ocr_pages=args.revised_ocr_pages,

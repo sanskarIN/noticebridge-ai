@@ -20,8 +20,10 @@ from typing import Any
 
 from .review_wire import ReviewWireError, private_read, private_write, safe_json_path
 from .revision_chain import (
-    RevisionChainError, analyze_revision_chain, blank_scope_map, prepare_chain,
-    validate_scope_map,
+    RevisionChainError,
+    analyze_revision_chain,
+    blank_scope_map,
+    prepare_chain,
 )
 
 MAX_CHAIN_REPORT_BYTES = 64 * 1024 * 1024
@@ -38,6 +40,7 @@ def _load_reports(paths: list[Path]) -> list[Any]:
         raise ChainCliError("Cannot repeat the same comparison report path")
     try:
         from .verify_report import _load_report
+
         return [_load_report(path) for path in paths]
     except (ImportError, OSError, ValueError, RecursionError) as exc:
         raise ChainCliError("Unable to load one or more canonical comparison reports") from exc
@@ -48,9 +51,11 @@ def _load_index(path: Path) -> dict[str, Any]:
         index = private_read(path)
     except (ReviewWireError, OSError) as exc:
         raise ChainCliError("Cannot open the private revision chain index") from exc
-    if type(index) is not dict or index.get("kind") != (
-        "noticebridge-private-revision-chain-index"
-    ) or type(index.get("chain_sha256")) is not str:
+    if (
+        type(index) is not dict
+        or index.get("kind") != ("noticebridge-private-revision-chain-index")
+        or type(index.get("chain_sha256")) is not str
+    ):
         raise ChainCliError("The revision chain index format is invalid")
     return index
 
@@ -72,13 +77,15 @@ def _summary(operation: str, result: dict[str, Any]) -> dict[str, Any]:
         "release_approved": False,
     }
     if operation == "audit":
-        summary.update({
-            "mapped_scopes": result["scope_count"],
-            "mapped_source_fields": result["mapped_source_fields"],
-            "unmapped_source_fields": result["unmapped_source_fields"],
-            "patterns": result["pattern_counts"],
-            "requires_human_review": True,
-        })
+        summary.update(
+            {
+                "mapped_scopes": result["scope_count"],
+                "mapped_source_fields": result["mapped_source_fields"],
+                "unmapped_source_fields": result["unmapped_source_fields"],
+                "patterns": result["pattern_counts"],
+                "requires_human_review": True,
+            }
+        )
     return summary
 
 
@@ -100,13 +107,17 @@ def blank_map_file(index_path: Path, output: Path) -> dict[str, Any]:
     except RevisionChainError as exc:
         raise ChainCliError("The source chain index cannot form a blank mapping") from exc
     _safe_write(output, mapping)
-    return {"operation": "blank-map", "chain_sha256": mapping["chain_sha256"],
-            "mapped_scopes": 0, "manual_mapping_required": True,
-            "authority_verified": False, "release_approved": False}
+    return {
+        "operation": "blank-map",
+        "chain_sha256": mapping["chain_sha256"],
+        "mapped_scopes": 0,
+        "manual_mapping_required": True,
+        "authority_verified": False,
+        "release_approved": False,
+    }
 
 
-def audit_files(reports: list[Path], mapping_path: Path,
-                output: Path) -> dict[str, Any]:
+def audit_files(reports: list[Path], mapping_path: Path, output: Path) -> dict[str, Any]:
     loaded = _load_reports(reports)
     try:
         mapping = private_read(mapping_path)
@@ -167,8 +178,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.summary_json:
         print(json.dumps(result, sort_keys=True, separators=(",", ":")))
     else:
-        print(f"{result['operation']}: verified {result.get('stage_count', 0)} "
-              "PDF-comparison stages; no issuer or release authority verified")
+        print(
+            f"{result['operation']}: verified {result.get('stage_count', 0)} "
+            "PDF-comparison stages; no issuer or release authority verified"
+        )
     return 0
 
 

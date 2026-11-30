@@ -45,23 +45,29 @@ def cases(packet):
 
 
 def material():
-    return {"relation": "material_change", "change_kind": "deadline",
-            "inspection": "both_pages_checked", "note": "Checked both documents"}
+    return {
+        "relation": "material_change",
+        "change_kind": "deadline",
+        "inspection": "both_pages_checked",
+        "note": "Checked both documents",
+    }
 
 
 def missing():
-    return {"relation": "insufficient_context", "change_kind": "unknown",
-            "inspection": "partially_checked", "note": "Only one PDF page referenced"}
+    return {
+        "relation": "insufficient_context",
+        "change_kind": "unknown",
+        "inspection": "partially_checked",
+        "note": "Only one PDF page referenced",
+    }
 
 
 def fully_labeled(journal, packet):
     single, paired = cases(packet)
     for item in single:
-        journal = append_event(journal, packet, action="decide", case_id=item,
-                               payload=missing())
+        journal = append_event(journal, packet, action="decide", case_id=item, payload=missing())
     for item in paired:
-        journal = append_event(journal, packet, action="decide", case_id=item,
-                               payload=material())
+        journal = append_event(journal, packet, action="decide", case_id=item, payload=material())
     return journal
 
 
@@ -90,8 +96,13 @@ def test_note_updates_existing_decision_but_not_source_evidence(journal, packet)
     _, paired = cases(packet)
     source = paired[0]
     edited = append_event(journal, packet, action="decide", case_id=source, payload=material())
-    edited = append_event(edited, packet, action="note", case_id=source,
-                          payload={"note": " Follow-up checked against both PDFs "})
+    edited = append_event(
+        edited,
+        packet,
+        action="note",
+        case_id=source,
+        payload={"note": " Follow-up checked against both PDFs "},
+    )
     form = replay_journal(edited, packet)
     assert next(row for row in form["decisions"] if row["case_id"] == source)["note"] == (
         "Follow-up checked against both PDFs"
@@ -112,8 +123,13 @@ def test_attest_requires_every_case_labeled(journal, packet):
 def test_mutating_after_attestation_revokes_it(journal, packet):
     _, paired = cases(packet)
     ready = append_event(fully_labeled(journal, packet), packet, action="attest")
-    edited = append_event(ready, packet, action="note", case_id=paired[0],
-                          payload={"note": "Rechecked with both source PDFs"})
+    edited = append_event(
+        ready,
+        packet,
+        action="note",
+        case_id=paired[0],
+        payload={"note": "Rechecked with both source PDFs"},
+    )
     assert replay_journal(edited, packet)["independence_attested"] is False
     with pytest.raises(JournalError, match="attestation"):
         complete_submission(edited, packet)
@@ -130,21 +146,36 @@ def test_revoke_attestation(journal, packet):
 
 def test_stale_optimistic_head_does_not_overwrite(journal, packet):
     _, paired = cases(packet)
-    changed = append_event(journal, packet, action="decide",
-                           case_id=paired[0], payload=material(), expected_head=journal["head_sha256"])
+    changed = append_event(
+        journal,
+        packet,
+        action="decide",
+        case_id=paired[0],
+        payload=material(),
+        expected_head=journal["head_sha256"],
+    )
     with pytest.raises(JournalError, match="changed"):
-        append_event(changed, packet, action="clear", case_id=paired[0],
-                     expected_head=journal["head_sha256"])
+        append_event(
+            changed, packet, action="clear", case_id=paired[0], expected_head=journal["head_sha256"]
+        )
 
 
-@pytest.mark.parametrize("key,value", [
-    ("kind", "fake"), ("schema_version", True),
-    ("authority_verified", True), ("reviewer_identity_authenticated", True),
-    ("journal_chain_is_a_signature", True), ("human_review_only", False),
-    ("packet_sha256", "f" * 64), ("genesis_sha256", "f" * 64),
-    ("head_sha256", "f" * 64), ("source_fingerprints", {}),
-    ("reviewer_pseudonym", "a"),
-])
+@pytest.mark.parametrize(
+    "key,value",
+    [
+        ("kind", "fake"),
+        ("schema_version", True),
+        ("authority_verified", True),
+        ("reviewer_identity_authenticated", True),
+        ("journal_chain_is_a_signature", True),
+        ("human_review_only", False),
+        ("packet_sha256", "f" * 64),
+        ("genesis_sha256", "f" * 64),
+        ("head_sha256", "f" * 64),
+        ("source_fingerprints", {}),
+        ("reviewer_pseudonym", "a"),
+    ],
+)
 def test_header_tampering_is_rejected(journal, packet, key, value):
     tampered = copy.deepcopy(journal)
     tampered[key] = value
@@ -152,12 +183,18 @@ def test_header_tampering_is_rejected(journal, packet, key, value):
         replay_journal(tampered, packet)
 
 
-@pytest.mark.parametrize("field,value", [
-    ("sequence", 2), ("sequence", True),
-    ("previous_sha256", "f" * 64), ("event_sha256", "f" * 64),
-    ("action", "authorize_issuer"), ("case_id", "case-" + "f" * 24),
-    ("payload", {}),
-])
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("sequence", 2),
+        ("sequence", True),
+        ("previous_sha256", "f" * 64),
+        ("event_sha256", "f" * 64),
+        ("action", "authorize_issuer"),
+        ("case_id", "case-" + "f" * 24),
+        ("payload", {}),
+    ],
+)
 def test_event_tampering_is_rejected(journal, packet, field, value):
     _, paired = cases(packet)
     edited = append_event(journal, packet, action="decide", case_id=paired[0], payload=material())
@@ -179,18 +216,26 @@ def test_duplicate_event_rejected(journal, packet):
 def test_missing_event_rejected(journal, packet):
     _, paired = cases(packet)
     edited = append_event(journal, packet, action="decide", case_id=paired[0], payload=material())
-    edited = append_event(edited, packet, action="note", case_id=paired[0],
-                          payload={"note": "Checked again"})
+    edited = append_event(
+        edited, packet, action="note", case_id=paired[0], payload={"note": "Checked again"}
+    )
     damaged = copy.deepcopy(edited)
     damaged["events"].pop(0)
     with pytest.raises(JournalError):
         replay_journal(damaged, packet)
 
 
-@pytest.mark.parametrize("bad", [
-    b'{"schema_version":1,"schema_version":1}', b'{"x":NaN}', b'{"x":1e999}',
-    b'not-json', b'\xff', b'',
-])
+@pytest.mark.parametrize(
+    "bad",
+    [
+        b'{"schema_version":1,"schema_version":1}',
+        b'{"x":NaN}',
+        b'{"x":1e999}',
+        b"not-json",
+        b"\xff",
+        b"",
+    ],
+)
 def test_invalid_wire_formats_rejected(journal, packet, bad):
     with pytest.raises(JournalError):
         parse_journal(bad, packet)

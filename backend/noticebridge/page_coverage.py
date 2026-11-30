@@ -11,7 +11,6 @@ position. It treats original/revised as upload roles only, not source rank.
 
 from __future__ import annotations
 
-import hashlib
 import re
 from collections import Counter, defaultdict
 from dataclasses import asdict, dataclass
@@ -76,66 +75,96 @@ def _indices(raw: object, count: int, name: str) -> set[int]:
 def _summary(document: Any, role: str) -> dict[str, Any]:
     _require(getattr(document, "id", None) == role, "Document roles are missing or reversed")
     hash_ = getattr(document, "sha256", None)
-    _require(type(hash_) is str and HEX64.fullmatch(hash_) is not None,
-             "Source document SHA-256 is malformed")
+    _require(
+        type(hash_) is str and HEX64.fullmatch(hash_) is not None,
+        "Source document SHA-256 is malformed",
+    )
     count = _integer(getattr(document, "page_count", None), "source page count", 1, MAX_PAGES)
-    pages_with_text = _integer(getattr(document, "pages_with_text", None),
-                               "text-covered page count", 0, count)
+    pages_with_text = _integer(
+        getattr(document, "pages_with_text", None), "text-covered page count", 0, count
+    )
     empty = _indices(getattr(document, "pages_without_text", None), count, "uncovered")
-    _require(pages_with_text == count - len(empty),
-             "Text coverage summary is inconsistent with uncovered page indices")
+    _require(
+        pages_with_text == count - len(empty),
+        "Text coverage summary is inconsistent with uncovered page indices",
+    )
     ocr = _indices(getattr(document, "ocr_pages", None), count, "OCR")
     selected = _indices(getattr(document, "ocr_override_pages", None), count, "selected OCR")
-    unchecked = _indices(getattr(document, "pages_with_unchecked_images", None), count,
-                         "unchecked image")
-    _require(not ocr.intersection(empty) and not unchecked.intersection(ocr | empty),
-             "OCR or image coverage overlaps uncovered pages")
-    _require(selected.issubset(ocr | empty),
-             "Selected OCR recovery is inconsistent with source coverage")
-    _require(_integer(getattr(document, "ocr_page_count", None), "OCR count", 0, 12) == len(ocr),
-             "Recorded OCR page count is inconsistent with OCR indices")
+    unchecked = _indices(
+        getattr(document, "pages_with_unchecked_images", None), count, "unchecked image"
+    )
+    _require(
+        not ocr.intersection(empty) and not unchecked.intersection(ocr | empty),
+        "OCR or image coverage overlaps uncovered pages",
+    )
+    _require(
+        selected.issubset(ocr | empty), "Selected OCR recovery is inconsistent with source coverage"
+    )
+    _require(
+        _integer(getattr(document, "ocr_page_count", None), "OCR count", 0, 12) == len(ocr),
+        "Recorded OCR page count is inconsistent with OCR indices",
+    )
     _integer(getattr(document, "line_count", None), "source line count", 0, 12000)
-    _require(type(getattr(document, "has_extractable_text", None)) is bool and
-             document.has_extractable_text == (document.line_count > 0),
-             "Source text flag conflicts with extracted line count")
-    return {"role": role, "sha": hash_, "count": count,
-            "empty": empty, "ocr": ocr, "selected": selected, "unchecked": unchecked,
-            "line_count": document.line_count}
+    _require(
+        type(getattr(document, "has_extractable_text", None)) is bool
+        and document.has_extractable_text == (document.line_count > 0),
+        "Source text flag conflicts with extracted line count",
+    )
+    return {
+        "role": role,
+        "sha": hash_,
+        "count": count,
+        "empty": empty,
+        "ocr": ocr,
+        "selected": selected,
+        "unchecked": unchecked,
+        "line_count": document.line_count,
+    }
 
 
 def _source_reference(raw: Any, *, expected: dict[str, dict], finding_id: str) -> tuple[str, int]:
     role = getattr(raw, "document_id", None)
     _require(role in ROLES, "Finding contains a source with an unknown document role")
-    page = _integer(getattr(raw, "page", None), "source evidence page", 1,
-                    expected[role]["count"])
-    _require(type(getattr(raw, "text", None)) is str and 0 < len(raw.text) <= 5000,
-             "Finding contains missing or oversized quoted evidence")
+    page = _integer(getattr(raw, "page", None), "source evidence page", 1, expected[role]["count"])
+    _require(
+        type(getattr(raw, "text", None)) is str and 0 < len(raw.text) <= 5000,
+        "Finding contains missing or oversized quoted evidence",
+    )
     method = getattr(raw, "extraction_method", None)
     _require(method in ("ocr", "native"), "Unrecognized source extraction method")
-    _require((page in expected[role]["ocr"]) == (method == "ocr"),
-             "Finding extraction method conflicts with per-page summary")
-    _require(page not in expected[role]["empty"],
-             "Finding references a page reported as having no text")
+    _require(
+        (page in expected[role]["ocr"]) == (method == "ocr"),
+        "Finding extraction method conflicts with per-page summary",
+    )
+    _require(
+        page not in expected[role]["empty"], "Finding references a page reported as having no text"
+    )
     return role, page
 
 
 def _finding_status(finding: Any) -> tuple[str, str, str]:
     id_ = getattr(finding, "id", None)
-    _require(type(id_) is str and FINDING_ID.fullmatch(id_) is not None,
-             "Invalid source finding identifier")
+    _require(
+        type(id_) is str and FINDING_ID.fullmatch(id_) is not None,
+        "Invalid source finding identifier",
+    )
     status = getattr(finding, "status", None)
     method = getattr(finding, "match_method", None)
     _require(status in STATUSES, "Invalid comparison finding status")
     _require(method in METHODS, "Invalid comparison finding pairing method")
-    _require(getattr(finding, "authority_verified", None) is False,
-             "A source finding cannot self-certify an issuing authority")
+    _require(
+        getattr(finding, "authority_verified", None) is False,
+        "A source finding cannot self-certify an issuing authority",
+    )
     return id_, status, method
 
 
 def _finding_associations(report: Any, documents: dict[str, dict]):
     findings = getattr(report, "findings", None)
-    _require(type(findings) is list and len(findings) <= MAX_FINDINGS,
-             "The source finding count exceeds the page atlas budget")
+    _require(
+        type(findings) is list and len(findings) <= MAX_FINDINGS,
+        "The source finding count exceeds the page atlas budget",
+    )
     grouped: dict[tuple[str, int], dict[str, tuple[str, str]]] = defaultdict(dict)
     seen = set()
     associations = 0
@@ -154,34 +183,46 @@ def _finding_associations(report: Any, documents: dict[str, dict]):
         for key in references:
             grouped[key][finding_id] = (status, method)
             associations += 1
-            _require(associations <= MAX_ASSOCIATIONS,
-                     "Page atlas evidence association budget exceeded")
+            _require(
+                associations <= MAX_ASSOCIATIONS, "Page atlas evidence association budget exceeded"
+            )
     return grouped, seen
 
 
 def _review_set(report: Any, finding_ids: set[str]) -> set[str]:
     tasks = getattr(report, "checklist", None)
-    _require(type(tasks) is list and len(tasks) <= MAX_FINDINGS,
-             "Review checklist is malformed or oversized")
+    _require(
+        type(tasks) is list and len(tasks) <= MAX_FINDINGS,
+        "Review checklist is malformed or oversized",
+    )
     result = set()
     for task in tasks:
         id_ = getattr(task, "finding_id", None)
-        _require(id_ in finding_ids and id_ not in result,
-                 "Review task is missing a unique source finding reference")
-        _require(type(getattr(task, "requires_human_verification", None)) is bool,
-                 "Invalid review-task verification flag")
+        _require(
+            id_ in finding_ids and id_ not in result,
+            "Review task is missing a unique source finding reference",
+        )
+        _require(
+            type(getattr(task, "requires_human_verification", None)) is bool,
+            "Invalid review-task verification flag",
+        )
         if task.requires_human_verification:
             result.add(id_)
     return result
 
 
-def _page(row: dict[str, Any], page: int,
-          findings: dict[str, tuple[str, str]], review_set: set[str]) -> PageSnapshot:
+def _page(
+    row: dict[str, Any], page: int, findings: dict[str, tuple[str, str]], review_set: set[str]
+) -> PageSnapshot:
     empty = page in row["empty"]
     ocr = page in row["ocr"]
     images = page in row["unchecked"]
-    state = "no_extractable_text" if empty else "ocr_text" if ocr else (
-        "native_text_with_unchecked_images" if images else "native_text_present"
+    state = (
+        "no_extractable_text"
+        if empty
+        else "ocr_text"
+        if ocr
+        else ("native_text_with_unchecked_images" if images else "native_text_present")
     )
     reasons = []
     score = 0
@@ -216,13 +257,19 @@ def _page(row: dict[str, Any], page: int,
         score += min(5, task_count)
         reasons.append("Human source-review tasks remain necessary")
     return PageSnapshot(
-        document_role=row["role"], source_sha256=row["sha"], page=page,
-        text_state=state, ocr_recovery_selected=page in row["selected"],
-        ocr_was_used=ocr, unchecked_image=images,
+        document_role=row["role"],
+        source_sha256=row["sha"],
+        page=page,
+        text_state=state,
+        ocr_recovery_selected=page in row["selected"],
+        ocr_was_used=ocr,
+        unchecked_image=images,
         finding_ids=tuple(sorted(findings)),
         finding_status_counts={key: status[key] for key in STATUSES},
-        human_review_tasks=task_count, text_not_found_warning=empty,
-        attention_score=score, attention_reasons=tuple(reasons),
+        human_review_tasks=task_count,
+        text_not_found_warning=empty,
+        attention_score=score,
+        attention_reasons=tuple(reasons),
     )
 
 
@@ -230,17 +277,22 @@ def build_page_atlas(report: Any, *, max_queue: int = 160) -> dict[str, Any]:
     """Create a review-first page atlas without representing completeness as proven."""
     _integer(max_queue, "review queue budget", 1, 160)
     docs = getattr(report, "documents", None)
-    _require(type(docs) is list and len(docs) == 2,
-             "Page atlas requires exactly two source document summaries")
+    _require(
+        type(docs) is list and len(docs) == 2,
+        "Page atlas requires exactly two source document summaries",
+    )
     documents = {role: _summary(doc, role) for role, doc in zip(ROLES, docs, strict=True)}
     evidence, seen = _finding_associations(report, documents)
     tasks = _review_set(report, seen)
     all_pages = [
         _page(documents[role], number, evidence.get((role, number), {}), tasks)
-        for role in ROLES for number in range(1, documents[role]["count"] + 1)
+        for role in ROLES
+        for number in range(1, documents[role]["count"] + 1)
     ]
-    order = sorted(all_pages, key=lambda item: (-item.attention_score,
-                                                ROLES.index(item.document_role), item.page))
+    order = sorted(
+        all_pages,
+        key=lambda item: (-item.attention_score, ROLES.index(item.document_role), item.page),
+    )
     selected = order[:max_queue]
     state_counts: Counter[str] = Counter(item.text_state for item in all_pages)
     total_unreviewed = sum(item.human_review_tasks for item in all_pages)
@@ -248,18 +300,27 @@ def build_page_atlas(report: Any, *, max_queue: int = 160) -> dict[str, Any]:
     return {
         "kind": "noticebridge-private-page-extraction-atlas",
         "schema_version": 1,
-        "documents": [{
-            "role": role, "sha256": documents[role]["sha"],
-            "page_count": documents[role]["count"],
-            "extracted_line_count": documents[role]["line_count"],
-        } for role in ROLES],
+        "documents": [
+            {
+                "role": role,
+                "sha256": documents[role]["sha"],
+                "page_count": documents[role]["count"],
+                "extracted_line_count": documents[role]["line_count"],
+            }
+            for role in ROLES
+        ],
         "summary": {
             "pages": len(all_pages),
             "pages_with_attention_signals": all_attention,
-            "page_states": {name: state_counts[name] for name in (
-                "no_extractable_text", "ocr_text",
-                "native_text_with_unchecked_images", "native_text_present",
-            )},
+            "page_states": {
+                name: state_counts[name]
+                for name in (
+                    "no_extractable_text",
+                    "ocr_text",
+                    "native_text_with_unchecked_images",
+                    "native_text_present",
+                )
+            },
             "pages_with_source_linked_findings": sum(bool(item.finding_ids) for item in all_pages),
             "source_review_task_page_associations": total_unreviewed,
             "page_queue_limit": max_queue,

@@ -10,12 +10,13 @@ from __future__ import annotations
 import base64
 import binascii
 import json
-import math
 import sys
 from typing import Any
 
 from .corpus_similarity import (
-    MAX_DOCUMENT_PAGES, MAX_SOURCE_BYTES, SignatureError,
+    MAX_DOCUMENT_PAGES,
+    MAX_SOURCE_BYTES,
+    SignatureError,
     native_pdf_signature,
 )
 
@@ -50,7 +51,10 @@ def _decode(raw: bytes) -> dict:
     except (ValueError, UnicodeError, MemoryError, RecursionError) as exc:
         raise InvalidCorpusRequest("Corpus worker input is not valid JSON") from exc
     if type(value) is not dict or value.keys() != {
-        "schema_version", "base64", "sha256", "page_count",
+        "schema_version",
+        "base64",
+        "sha256",
+        "page_count",
     }:
         raise InvalidCorpusRequest("Invalid corpus worker envelope")
     if type(value["schema_version"]) is not int or value["schema_version"] != 1:
@@ -73,10 +77,11 @@ def _run(raw: bytes) -> dict[str, Any]:
     if not 0 < len(content) <= MAX_SOURCE_BYTES:
         raise InvalidCorpusRequest("Invalid PDF worker source bytes")
     signature = native_pdf_signature(
-        content, sha256=request["sha256"], expected_pages=request["page_count"],
+        content,
+        sha256=request["sha256"],
+        expected_pages=request["page_count"],
     )
-    return {"schema_version": 1, "text_signature": signature,
-            "authority_verified": False}
+    return {"schema_version": 1, "text_signature": signature, "authority_verified": False}
 
 
 def _apply_limits() -> None:
@@ -84,6 +89,7 @@ def _apply_limits() -> None:
         return
     try:
         import resource
+
         resource.setrlimit(resource.RLIMIT_FSIZE, (MAX_RESULT_BYTES, MAX_RESULT_BYTES))
         resource.setrlimit(resource.RLIMIT_CPU, (40, 40))
     except (ImportError, AttributeError, ValueError, OSError):
@@ -96,12 +102,21 @@ def main() -> int:
     try:
         raw = sys.stdin.buffer.read(MAX_REQUEST_BYTES + 1)
         result = _run(raw)
-    except (InvalidCorpusRequest, SignatureError, RuntimeError, OSError,
-            ValueError, TypeError, MemoryError, OverflowError):
+    except (
+        InvalidCorpusRequest,
+        SignatureError,
+        RuntimeError,
+        OSError,
+        ValueError,
+        TypeError,
+        MemoryError,
+        OverflowError,
+    ):
         result = {"error": "unavailable"}
     try:
-        output = json.dumps(result, sort_keys=True, ensure_ascii=True,
-                            allow_nan=False, separators=(",", ":")).encode()
+        output = json.dumps(
+            result, sort_keys=True, ensure_ascii=True, allow_nan=False, separators=(",", ":")
+        ).encode()
     except (TypeError, ValueError, MemoryError):
         output = b'{"error":"unavailable"}'
     if len(output) > MAX_RESULT_BYTES:

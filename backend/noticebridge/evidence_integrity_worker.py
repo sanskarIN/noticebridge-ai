@@ -17,12 +17,20 @@ import sys
 from typing import Any
 
 from .evidence_integrity import (
-    MAX_DOCUMENT_PAGES, MAX_PDF_BYTES, MAX_QUOTE_BYTES, MAX_QUOTE_REFERENCES,
-    EvidenceIntegrityError, audit_summary, inspect_pdf_quotes, validate_reference,
+    MAX_DOCUMENT_PAGES,
+    MAX_PDF_BYTES,
+    MAX_QUOTE_BYTES,
+    MAX_QUOTE_REFERENCES,
+    EvidenceIntegrityError,
+    audit_summary,
+    inspect_pdf_quotes,
+    validate_reference,
 )
 from .review_wire import ReviewWireError, _check_depth
 
-MAX_REQUEST_BYTES = 2 * (4 * MAX_PDF_BYTES // 3 + 4096) + MAX_QUOTE_BYTES + 200 * MAX_QUOTE_REFERENCES
+MAX_REQUEST_BYTES = (
+    2 * (4 * MAX_PDF_BYTES // 3 + 4096) + MAX_QUOTE_BYTES + 200 * MAX_QUOTE_REFERENCES
+)
 MAX_RESULT_BYTES = 1024 * 1024
 
 
@@ -55,14 +63,21 @@ def _decode(raw: bytes) -> dict:
         raise InvalidEvidenceRequest("Evidence-audit input exceeds request budget")
     try:
         _check_depth(raw)
-        result = json.loads(raw, object_pairs_hook=_object_pairs,
-                            parse_constant=_nonfinite, parse_float=_finite_float)
+        result = json.loads(
+            raw,
+            object_pairs_hook=_object_pairs,
+            parse_constant=_nonfinite,
+            parse_float=_finite_float,
+        )
     except InvalidEvidenceRequest:
         raise
     except (ReviewWireError, UnicodeError, ValueError, RecursionError, MemoryError) as exc:
         raise InvalidEvidenceRequest("Evidence-audit input is not strict JSON") from exc
     if type(result) is not dict or result.keys() != {
-        "schema_version", "sources", "references", "skipped",
+        "schema_version",
+        "sources",
+        "references",
+        "skipped",
     }:
         raise InvalidEvidenceRequest("Invalid evidence-audit input envelope")
     if type(result["schema_version"]) is not int or result["schema_version"] != 1:
@@ -73,13 +88,21 @@ def _decode(raw: bytes) -> dict:
     for source in sources.values():
         if type(source) is not dict or source.keys() != {"sha256", "page_count", "base64"}:
             raise InvalidEvidenceRequest("Invalid evidence-audit source fields")
-        if type(source["sha256"]) is not str or len(source["sha256"]) != 64 or any(
-            char not in "0123456789abcdef" for char in source["sha256"]
+        if (
+            type(source["sha256"]) is not str
+            or len(source["sha256"]) != 64
+            or any(char not in "0123456789abcdef" for char in source["sha256"])
         ):
             raise InvalidEvidenceRequest("Invalid source fingerprint")
-        if type(source["page_count"]) is not int or not 1 <= source["page_count"] <= MAX_DOCUMENT_PAGES:
+        if (
+            type(source["page_count"]) is not int
+            or not 1 <= source["page_count"] <= MAX_DOCUMENT_PAGES
+        ):
             raise InvalidEvidenceRequest("Invalid source PDF page count")
-        if type(source["base64"]) is not str or len(source["base64"]) > 4 * MAX_PDF_BYTES // 3 + 4096:
+        if (
+            type(source["base64"]) is not str
+            or len(source["base64"]) > 4 * MAX_PDF_BYTES // 3 + 4096
+        ):
             raise InvalidEvidenceRequest("Invalid source PDF base64 size")
     references = result["references"]
     if type(references) is not list or len(references) > MAX_QUOTE_REFERENCES:
@@ -120,10 +143,15 @@ def _run(raw: bytes) -> dict[str, Any]:
     for role in ("original", "revised"):
         spec = source["sources"][role]
         items = [item for item in references if item.role == role]
-        result.extend(inspect_pdf_quotes(
-            content[role], role=role, expected_sha256=spec["sha256"],
-            page_count=spec["page_count"], references=items,
-        ))
+        result.extend(
+            inspect_pdf_quotes(
+                content[role],
+                role=role,
+                expected_sha256=spec["sha256"],
+                page_count=spec["page_count"],
+                references=items,
+            )
+        )
     positions = {item.reference_id: index for index, item in enumerate(references)}
     result.sort(key=lambda item: positions[item.reference_id])
     summary = audit_summary(
@@ -133,7 +161,8 @@ def _run(raw: bytes) -> dict[str, Any]:
         skipped=source["skipped"],
     )
     return {
-        "schema_version": 1, "kind": "noticebridge-independent-native-quote-audit",
+        "schema_version": 1,
+        "kind": "noticebridge-independent-native-quote-audit",
         "source_fingerprints": summary.source_fingerprints,
         "reference_count": summary.reference_count,
         "assessed_count": summary.assessed_count,
@@ -158,6 +187,7 @@ def _apply_limits() -> None:
         return
     try:
         import resource
+
         resource.setrlimit(resource.RLIMIT_FSIZE, (MAX_RESULT_BYTES, MAX_RESULT_BYTES))
         resource.setrlimit(resource.RLIMIT_CPU, (70, 70))
     except (ImportError, AttributeError, OSError, ValueError):
@@ -171,13 +201,20 @@ def main() -> int:
         raw = sys.stdin.buffer.read(MAX_REQUEST_BYTES + 1)
         result = _run(raw)
     except (
-        InvalidEvidenceRequest, EvidenceIntegrityError, ReviewWireError,
-        ValueError, RuntimeError, OSError, TypeError, MemoryError,
+        InvalidEvidenceRequest,
+        EvidenceIntegrityError,
+        ReviewWireError,
+        ValueError,
+        RuntimeError,
+        OSError,
+        TypeError,
+        MemoryError,
     ):
         result = {"error": "unavailable"}
     try:
-        content = json.dumps(result, sort_keys=True, separators=(",", ":"),
-                             ensure_ascii=True, allow_nan=False).encode("ascii")
+        content = json.dumps(
+            result, sort_keys=True, separators=(",", ":"), ensure_ascii=True, allow_nan=False
+        ).encode("ascii")
     except (UnicodeError, ValueError, TypeError, MemoryError):
         content = b'{"error":"unavailable"}'
     if len(content) > MAX_RESULT_BYTES:

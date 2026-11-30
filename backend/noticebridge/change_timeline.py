@@ -10,13 +10,12 @@ refuses to resolve conflicting/ambiguous interpretations by guessing.
 from __future__ import annotations
 
 import hashlib
-import json
 import re
 from collections import Counter
 from dataclasses import asdict, dataclass
-from datetime import date, timedelta
+from datetime import date
 from decimal import Decimal, InvalidOperation
-from typing import Any, Literal
+from typing import Any
 
 from .review_wire import ReviewWireError, canonical_digest, sha256_field
 
@@ -24,12 +23,21 @@ MAX_TIMELINE_FINDINGS = 12000
 MAX_TIMELINE_RECORDS = 24000
 MAX_REVIEW_NOTES = 24
 SOURCE_ROLES = ("original", "revised")
-STATUS_OPTIONS = frozenset({
-    "confirmed_change", "possible_change", "contradiction", "missing_information",
-})
-METHOD_OPTIONS = frozenset({
-    "deterministic", "explicit_amendment", "semantic_proposal",
-})
+STATUS_OPTIONS = frozenset(
+    {
+        "confirmed_change",
+        "possible_change",
+        "contradiction",
+        "missing_information",
+    }
+)
+METHOD_OPTIONS = frozenset(
+    {
+        "deterministic",
+        "explicit_amendment",
+        "semantic_proposal",
+    }
+)
 CHANGE_OUTCOMES = frozenset({"changed", "same_value", "uncertain"})
 VALUE_KINDS = frozenset({"date", "time", "amount"})
 REVIEW_CATEGORIES = frozenset({"deadline", "fee", "time", "eligibility", "instruction", "general"})
@@ -151,10 +159,14 @@ def _source(source: Any, role: str, manifest: dict[str, Any]) -> TimelineSource 
     if extraction not in ("ocr", "native"):
         raise TimelineError("Timeline source has unknown extraction method")
     quote = _str(getattr(source, "text", None), label="source quotation")
-    return TimelineSource(role=role, filename=filename, page=page,
-                          extraction=extraction,
-                          quote_sha256=hashlib.sha256(quote.encode("utf-8")).hexdigest(),
-                          source_sha256=summary.sha256)
+    return TimelineSource(
+        role=role,
+        filename=filename,
+        page=page,
+        extraction=extraction,
+        quote_sha256=hashlib.sha256(quote.encode("utf-8")).hexdigest(),
+        source_sha256=summary.sha256,
+    )
 
 
 def _value_change(change: Any) -> TimelineValue:
@@ -175,25 +187,34 @@ def _value_change(change: Any) -> TimelineValue:
     first_confidence = getattr(original, "confidence", None)
     last_confidence = getattr(revised, "confidence", None)
     if first_confidence not in ("parsed", "ambiguous", "invalid") or last_confidence not in (
-        "parsed", "ambiguous", "invalid",
+        "parsed",
+        "ambiguous",
+        "invalid",
     ):
         raise TimelineError("Timeline value confidence is invalid")
     syntactic = bool(
         first_confidence == last_confidence == "parsed"
-        and old_value is not None and new_value is not None
+        and old_value is not None
+        and new_value is not None
     )
     if outcome == "changed" and (not syntactic or old_value == new_value):
         raise TimelineError("A claimed changed value is not uniquely parsed")
     if outcome == "same_value" and (not syntactic or old_value != new_value):
         raise TimelineError("A same-value claim disagrees with its parsed values")
-    return TimelineValue(value_kind=kind, original_raw=old_raw, revised_raw=new_raw,
-                         original_canonical=old_value, revised_canonical=new_value,
-                         outcome=outcome, syntactically_parsed=syntactic)
+    return TimelineValue(
+        value_kind=kind,
+        original_raw=old_raw,
+        revised_raw=new_raw,
+        original_canonical=old_value,
+        revised_canonical=new_value,
+        outcome=outcome,
+        syntactically_parsed=syntactic,
+    )
 
 
-def _reasons(*, finding: Any, value: TimelineValue,
-             old: TimelineSource | None,
-             new: TimelineSource | None) -> tuple[str, ...]:
+def _reasons(
+    *, finding: Any, value: TimelineValue, old: TimelineSource | None, new: TimelineSource | None
+) -> tuple[str, ...]:
     result = ["The PDF order and text comparison do not authenticate issuing authority."]
     if old is None or new is None:
         result.append("At least one source PDF passage is absent from this finding.")
@@ -218,11 +239,15 @@ def _reasons(*, finding: Any, value: TimelineValue,
     if value.value_kind == "amount":
         result.append("An amount change may apply to only one fee class or payment stage.")
     if value.value_kind == "date":
-        result.append("A calendar date does not establish applicability, scope or an exact cutoff time.")
+        result.append(
+            "A calendar date does not establish applicability, scope or an exact cutoff time."
+        )
     return tuple(result[:MAX_REVIEW_NOTES])
 
 
-def _priority(finding: Any, value: TimelineValue, sources: tuple[TimelineSource | None, ...]) -> str:
+def _priority(
+    finding: Any, value: TimelineValue, sources: tuple[TimelineSource | None, ...]
+) -> str:
     if finding.status == "contradiction" or not value.syntactically_parsed:
         return "critical_review"
     if any(source is not None and source.extraction == "ocr" for source in sources):
@@ -246,9 +271,15 @@ def _day_delta(value: TimelineValue) -> int | None:
 
 def _manifest(report: Any) -> dict[str, Any]:
     docs = getattr(report, "documents", None)
-    if type(docs) is not list or len(docs) != 2 or [getattr(d, "id", None) for d in docs] != [
-        "original", "revised",
-    ]:
+    if (
+        type(docs) is not list
+        or len(docs) != 2
+        or [getattr(d, "id", None) for d in docs]
+        != [
+            "original",
+            "revised",
+        ]
+    ):
         raise TimelineError("A source-bound timeline requires exactly two ordered PDFs")
     for doc in docs:
         try:
@@ -262,9 +293,10 @@ def _manifest(report: Any) -> dict[str, Any]:
 
 
 def _validate_finding(finding: Any) -> None:
-    if getattr(finding, "status", None) not in STATUS_OPTIONS or getattr(
-        finding, "match_method", None
-    ) not in METHOD_OPTIONS:
+    if (
+        getattr(finding, "status", None) not in STATUS_OPTIONS
+        or getattr(finding, "match_method", None) not in METHOD_OPTIONS
+    ):
         raise TimelineError("The timeline finding contains an unknown review status")
     if getattr(finding, "category", None) not in REVIEW_CATEGORIES:
         raise TimelineError("The timeline finding contains an unknown category")
@@ -273,39 +305,54 @@ def _validate_finding(finding: Any) -> None:
         raise TimelineError("A source timeline must not assert publisher authentication")
 
 
-def _event(finding: Any, value: TimelineValue, manifest: dict[str, Any],
-           index: int) -> TimelineEvent:
+def _event(
+    finding: Any, value: TimelineValue, manifest: dict[str, Any], index: int
+) -> TimelineEvent:
     old = _source(getattr(finding, "original", None), "original", manifest)
     new = _source(getattr(finding, "revised", None), "revised", manifest)
     sources = old, new
     reasons = _reasons(finding=finding, value=value, old=old, new=new)
     event_type = {
-        "date": "date_delta_review", "amount": "fee_delta_review", "time": "time_delta_review",
+        "date": "date_delta_review",
+        "amount": "fee_delta_review",
+        "time": "time_delta_review",
     }[value.value_kind]
     if value.outcome == "same_value":
         event_type = "same_syntactic_value_review"
     if value.outcome == "uncertain":
         event_type = "uncertain_field_review"
     event_identity = {
-        "finding_id": finding.id, "value_index": index,
-        "kind": value.value_kind, "old": value.original_canonical,
-        "new": value.revised_canonical, "sources": [asdict(s) if s else None for s in sources],
+        "finding_id": finding.id,
+        "value_index": index,
+        "kind": value.value_kind,
+        "old": value.original_canonical,
+        "new": value.revised_canonical,
+        "sources": [asdict(s) if s else None for s in sources],
     }
     return TimelineEvent(
         event_id="timeline-" + canonical_digest(event_identity)[:24],
-        finding_id=finding.id, category=finding.category,
-        finding_status=finding.status, match_method=finding.match_method,
-        event_type=event_type, value=value, original_source=old,
-        revised_source=new, calendar_day_delta=_day_delta(value),
-        review_priority=_priority(finding, value, sources), review_reasons=reasons,
+        finding_id=finding.id,
+        category=finding.category,
+        finding_status=finding.status,
+        match_method=finding.match_method,
+        event_type=event_type,
+        value=value,
+        original_source=old,
+        revised_source=new,
+        calendar_day_delta=_day_delta(value),
+        review_priority=_priority(finding, value, sources),
+        review_reasons=reasons,
     )
 
 
-def timeline_from_report(report: Any, *, include_same_value: bool = False,
-                         max_events: int = MAX_TIMELINE_RECORDS) -> dict[str, Any]:
+def timeline_from_report(
+    report: Any, *, include_same_value: bool = False, max_events: int = MAX_TIMELINE_RECORDS
+) -> dict[str, Any]:
     """Generate only source-linked, explicitly unverified review candidates."""
-    if type(include_same_value) is not bool or type(max_events) is not int or not (
-        1 <= max_events <= MAX_TIMELINE_RECORDS
+    if (
+        type(include_same_value) is not bool
+        or type(max_events) is not int
+        or not (1 <= max_events <= MAX_TIMELINE_RECORDS)
     ):
         raise TimelineError("Invalid timeline option or review event budget")
     manifest = _manifest(report)
@@ -338,13 +385,21 @@ def timeline_from_report(report: Any, *, include_same_value: bool = False,
     priorities = Counter(event.review_priority for event in events)
     summary = TimelineSummary(
         source_fingerprints={role: manifest[role].sha256 for role in SOURCE_ROLES},
-        total_events=len(events), changed_dates=counts["date"],
-        changed_fees=counts["amount"], changed_times=counts["time"],
+        total_events=len(events),
+        changed_dates=counts["date"],
+        changed_fees=counts["amount"],
+        changed_times=counts["time"],
         uncertain_events=sum(e.value.outcome == "uncertain" for e in events),
-        matched_text_only=text_only, events_requiring_review=len(events),
-        review_priorities={key: priorities[key] for key in (
-            "critical_review", "high_review", "standard_review",
-        )},
+        matched_text_only=text_only,
+        events_requiring_review=len(events),
+        review_priorities={
+            key: priorities[key]
+            for key in (
+                "critical_review",
+                "high_review",
+                "standard_review",
+            )
+        },
     )
     return {
         "schema_version": 1,
@@ -363,8 +418,9 @@ def timeline_from_report(report: Any, *, include_same_value: bool = False,
     }
 
 
-def review_in_date_window(timeline: dict[str, Any], *, first: str,
-                          last: str) -> list[dict[str, Any]]:
+def review_in_date_window(
+    timeline: dict[str, Any], *, first: str, last: str
+) -> list[dict[str, Any]]:
     """Filter source review records; it never turns them into scheduled obligations."""
     if not _valid_canonical("date", first) or not _valid_canonical("date", last):
         raise TimelineError("Review window boundaries must be unambiguous ISO dates")
@@ -389,7 +445,11 @@ def sort_review_events(timeline: dict[str, Any]) -> list[dict[str, Any]]:
     priority = {"critical_review": 0, "high_review": 1, "standard_review": 2}
     if type(timeline) is not dict or type(timeline.get("events")) is not list:
         raise TimelineError("Invalid timeline for review ordering")
-    return sorted(timeline["events"], key=lambda event: (
-        priority.get(event["review_priority"], 9),
-        event["finding_id"], event["event_id"],
-    ))
+    return sorted(
+        timeline["events"],
+        key=lambda event: (
+            priority.get(event["review_priority"], 9),
+            event["finding_id"],
+            event["event_id"],
+        ),
+    )

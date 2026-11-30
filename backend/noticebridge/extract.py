@@ -69,7 +69,10 @@ class ExtractedDocument:
 
 
 def bbox_intersects_page(
-    bbox: tuple[float, float, float, float], width: float, height: float, rotation: int,
+    bbox: tuple[float, float, float, float],
+    width: float,
+    height: float,
+    rotation: int,
 ) -> bool:
     """Text boxes use unrotated coordinates, even when the page is rotated."""
     if rotation in (90, 270):
@@ -81,7 +84,8 @@ def bbox_intersects_page(
 def _within_ocr_pixel_budget(rect: fitz.Rect) -> bool:
     width, height = rect.width * OCR_DPI / 72, rect.height * OCR_DPI / 72
     return (
-        0 < width <= MAX_OCR_RENDER_PIXELS and 0 < height <= MAX_OCR_RENDER_PIXELS
+        0 < width <= MAX_OCR_RENDER_PIXELS
+        and 0 < height <= MAX_OCR_RENDER_PIXELS
         and math.ceil(width) * math.ceil(height) <= MAX_OCR_RENDER_PIXELS
     )
 
@@ -109,7 +113,11 @@ def _extract_ocr_dict(page: fitz.Page) -> dict:
 
 
 def extract_pdf(
-    contents: bytes, *, document_id: str, filename: str, enable_ocr: bool = False,
+    contents: bytes,
+    *,
+    document_id: str,
+    filename: str,
+    enable_ocr: bool = False,
     ocr_override_pages: tuple[int, ...] = (),
 ) -> ExtractedDocument:
     if not contents or len(contents) > MAX_UPLOAD_BYTES:
@@ -158,7 +166,8 @@ def extract_pdf(
             data = {} if forced_ocr else page.get_text("dict", flags=NATIVE_TEXT_FLAGS, sort=True)
             native_has_text = any(
                 span.get("text", "").strip()
-                for block in data.get("blocks", []) if block.get("type") == 0
+                for block in data.get("blocks", [])
+                if block.get("type") == 0
                 for line in block.get("lines", [])
                 for span in line.get("spans", [])
             )
@@ -205,8 +214,10 @@ def extract_pdf(
                         raise InvalidDocument("PDF contains too much extractable text")
                     box = tuple(round(float(c), 2) for c in (rawline.get("bbox") or ()))
                     if (
-                        len(box) != 4 or not all(math.isfinite(c) for c in box)
-                        or box[0] >= box[2] or box[1] >= box[3]
+                        len(box) != 4
+                        or not all(math.isfinite(c) for c in box)
+                        or box[0] >= box[2]
+                        or box[1] >= box[3]
                         or not bbox_intersects_page(box, width, height, rotation)
                     ):
                         skipped_boxes += 1
@@ -232,7 +243,9 @@ def extract_pdf(
                 pages_with_unchecked_images.append(page_number)
             if method == "native" and not skipped_boxes and page_lines >= 2:
                 lines[page_start:] = join_ruled_value_rows(
-                    page, lines[page_start:], max_quote_length=MAX_LINE_CHARACTERS,
+                    page,
+                    lines[page_start:],
+                    max_quote_length=MAX_LINE_CHARACTERS,
                     warnings=warnings,
                 )
             if skipped_boxes:
@@ -244,7 +257,8 @@ def extract_pdf(
                 pages_without_text.append(page_number)
                 explanation = (
                     "comparison may be incomplete"
-                    if enable_ocr or forced_ocr else "OCR not enabled"
+                    if enable_ocr or forced_ocr
+                    else "OCR not enabled"
                 )
                 warnings.append(
                     f"{document_id}: page {page_number} has no extractable text; {explanation}"

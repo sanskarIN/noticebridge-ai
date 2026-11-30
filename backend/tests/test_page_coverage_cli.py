@@ -7,16 +7,18 @@ import sys
 import types
 
 import pytest
+from test_page_coverage import document, evidence, finding, report
 
 from noticebridge import page_coverage_cli as cli
-from test_page_coverage import document, evidence, finding, report, task
 
 
 @pytest.fixture
 def inputs(tmp_path, monkeypatch):
-    source = report(old=document("original", empty=[2], unchecked=[3]),
-                    new=document("revised", ocr=[1]),
-                    findings=[finding(b=evidence("revised", 1, method="ocr"))])
+    source = report(
+        old=document("original", empty=[2], unchecked=[3]),
+        new=document("revised", ocr=[1]),
+        findings=[finding(b=evidence("revised", 1, method="ocr"))],
+    )
     path = tmp_path / "private-comparison.json"
     path.write_text('{"source":"Private fictional deadline quote"}', encoding="utf-8")
     verify = types.ModuleType("noticebridge.verify_report")
@@ -93,8 +95,10 @@ def test_source_quote_never_appears_in_failure_message(inputs, tmp_path, capsys)
 
 def test_import_error_remains_redacted(inputs, tmp_path, monkeypatch, capsys):
     source, _ = inputs
+
     def failed(_):
         raise ValueError("Sensitive private source quoted by lower trust parser")
+
     monkeypatch.setattr(sys.modules["noticebridge.verify_report"], "_load_report", failed)
     assert cli.main([str(source), "--output", str(tmp_path / "never.json")]) == 1
     assert "Sensitive private" not in capsys.readouterr().err
@@ -112,7 +116,9 @@ def test_ocr_uncertainty_survives_quote_free_export(inputs, tmp_path):
     result = tmp_path / "atlas.json"
     cli.export_page_atlas(source, result)
     data = json.loads(result.read_text())
-    entry = next(item for item in data["queue"] if item["document_role"] == "revised" and item["page"] == 1)
+    entry = next(
+        item for item in data["queue"] if item["document_role"] == "revised" and item["page"] == 1
+    )
     assert entry["ocr_was_used"] is True
     assert entry["text_state"] == "ocr_text"
     assert entry["verified_official_source"] is False
@@ -120,17 +126,24 @@ def test_ocr_uncertainty_survives_quote_free_export(inputs, tmp_path):
 
 def test_missing_source_file_is_a_load_error_not_a_success(inputs, tmp_path, monkeypatch):
     source, _ = inputs
-    monkeypatch.setattr(sys.modules["noticebridge.verify_report"], "_load_report",
-                        lambda _: (_ for _ in ()).throw(OSError("private path")))
+    monkeypatch.setattr(
+        sys.modules["noticebridge.verify_report"],
+        "_load_report",
+        lambda _: (_ for _ in ()).throw(OSError("private path")),
+    )
     with pytest.raises(cli.PageAtlasCliError):
         cli.export_page_atlas(source, tmp_path / "never.json")
 
 
 def test_cli_never_sends_data_over_network(monkeypatch, inputs, tmp_path):
     import socket
+
     source, _ = inputs
-    monkeypatch.setattr(socket, "create_connection", lambda *args, **kwargs:
-                        pytest.fail("Unexpected outbound socket connection"))
+    monkeypatch.setattr(
+        socket,
+        "create_connection",
+        lambda *args, **kwargs: pytest.fail("Unexpected outbound socket connection"),
+    )
     cli.export_page_atlas(source, tmp_path / "atlas.json")
 
 

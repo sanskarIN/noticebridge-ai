@@ -9,70 +9,97 @@ from types import SimpleNamespace
 import pytest
 
 from noticebridge.revision_chain import (
-    RevisionChainError, analyze_revision_chain, blank_scope_map,
-    prepare_chain, validate_scope_map,
+    RevisionChainError,
+    analyze_revision_chain,
+    blank_scope_map,
+    prepare_chain,
+    validate_scope_map,
 )
 
 
 def summary(role: str, fingerprint: str, *, page_count: int = 1):
     return SimpleNamespace(
-        id=role, sha256=fingerprint, page_count=page_count,
+        id=role,
+        sha256=fingerprint,
+        page_count=page_count,
         filename=f"{role}.pdf",
     )
 
 
 def quote(role: str, text: str):
     return SimpleNamespace(
-        document_id=role, filename=f"{role}.pdf", page=1,
-        text=text, extraction_method="native",
+        document_id=role,
+        filename=f"{role}.pdf",
+        page=1,
+        text=text,
+        extraction_method="native",
     )
 
 
-def value(old: str, revised: str, *, kind: str = "date", outcome: str = "changed",
-          confidence: str = "parsed"):
+def value(
+    old: str,
+    revised: str,
+    *,
+    kind: str = "date",
+    outcome: str = "changed",
+    confidence: str = "parsed",
+):
     return SimpleNamespace(
-        kind=kind, outcome=outcome,
+        kind=kind,
+        outcome=outcome,
         original=SimpleNamespace(raw=old, canonical=old, confidence=confidence),
         revised=SimpleNamespace(raw=revised, canonical=revised, confidence=confidence),
     )
 
 
-def stage(index: int, old: str, new: str, *, kind: str = "date",
-          method: str = "deterministic", extraction: str = "native",
-          outcome: str = "changed"):
+def stage(
+    index: int,
+    old: str,
+    new: str,
+    *,
+    kind: str = "date",
+    method: str = "deterministic",
+    extraction: str = "native",
+    outcome: str = "changed",
+):
     a = hashlib.sha256(f"notice-source-{index}".encode()).hexdigest()
     b = hashlib.sha256(f"notice-source-{index + 1}".encode()).hexdigest()
     old_quote = quote("original", "Prior original source quote for fictional exam")
     new_quote = quote("revised", "Next revised source quote for fictional exam")
     old_quote.extraction_method = extraction
     entry = SimpleNamespace(
-        id="f1", category={"date": "deadline", "amount": "fee", "time": "time"}[kind],
+        id="f1",
+        category={"date": "deadline", "amount": "fee", "time": "time"}[kind],
         status="confirmed_change" if method == "deterministic" else "possible_change",
-        match_method=method, original=old_quote, revised=new_quote,
+        match_method=method,
+        original=old_quote,
+        revised=new_quote,
         field_changes=[value(old, new, kind=kind, outcome=outcome)],
         authority_verified=False,
     )
-    return SimpleNamespace(documents=[summary("original", a), summary("revised", b)],
-                           findings=[entry])
+    return SimpleNamespace(
+        documents=[summary("original", a), summary("revised", b)], findings=[entry]
+    )
 
 
 def series():
-    return [stage(0, "2026-12-20", "2026-12-25"),
-            stage(1, "2026-12-25", "2026-12-20")]
+    return [stage(0, "2026-12-20", "2026-12-25"), stage(1, "2026-12-25", "2026-12-20")]
 
 
 def mapping(reports=None, *, kind="date"):
     reports = reports or series()
     packet = blank_scope_map(prepare_chain(reports))
-    packet["scopes"] = [{
-        "scope_id": "registration.deadline",
-        "occurrences": [
-            {"stage": index, "finding_id": "f1", "value_index": 0, "value_kind": kind}
-            for index in range(len(reports))
-        ],
-        "manually_mapped": True,
-        "note": "Human reviewer manually aligned the same printed requirement scope",
-    }]
+    packet["scopes"] = [
+        {
+            "scope_id": "registration.deadline",
+            "occurrences": [
+                {"stage": index, "finding_id": "f1", "value_index": 0, "value_kind": kind}
+                for index in range(len(reports))
+            ],
+            "manually_mapped": True,
+            "note": "Human reviewer manually aligned the same printed requirement scope",
+        }
+    ]
     return packet
 
 
@@ -121,8 +148,7 @@ def test_identical_first_and_last_printed_dates_flag_reversion_candidate_only():
 
 
 def test_unbroken_forward_date_changes_are_not_marked_as_policy_reversal():
-    reports = [stage(0, "2026-12-20", "2026-12-25"),
-               stage(1, "2026-12-25", "2027-01-05")]
+    reports = [stage(0, "2026-12-20", "2026-12-25"), stage(1, "2026-12-25", "2027-01-05")]
     analysis = analyze_revision_chain(reports, mapping(reports))
     record = analysis["scopes"][0]
     assert record["pattern"] == "changed_printed_value"
@@ -131,8 +157,10 @@ def test_unbroken_forward_date_changes_are_not_marked_as_policy_reversal():
 
 
 def test_unbroken_fee_changes_use_exact_decimal_arithmetic():
-    reports = [stage(0, "INR 100.00", "INR 150.00", kind="amount"),
-               stage(1, "INR 150.00", "INR 130.00", kind="amount")]
+    reports = [
+        stage(0, "INR 100.00", "INR 150.00", kind="amount"),
+        stage(1, "INR 150.00", "INR 130.00", kind="amount"),
+    ]
     record = analyze_revision_chain(reports, mapping(reports, kind="amount"))["scopes"][0]
     assert record["value_kind"] == "amount"
     assert record["net_printed_delta"]["printed_inr_delta"] == "30.00"
@@ -140,16 +168,14 @@ def test_unbroken_fee_changes_use_exact_decimal_arithmetic():
 
 
 def test_time_revisions_never_claim_known_timezone_or_day():
-    reports = [stage(0, "09:30", "10:00", kind="time"),
-               stage(1, "10:00", "12:00", kind="time")]
+    reports = [stage(0, "09:30", "10:00", kind="time"), stage(1, "10:00", "12:00", kind="time")]
     record = analyze_revision_chain(reports, mapping(reports, kind="time"))["scopes"][0]
     assert record["net_printed_delta"]["clock_time_zone_known"] is False
     assert record["net_printed_delta"]["calendar_day_delta"] is None
 
 
 def test_inconsistent_printed_transition_is_not_connected_by_position():
-    reports = [stage(0, "2026-12-20", "2026-12-25"),
-               stage(1, "2026-12-30", "2027-01-05")]
+    reports = [stage(0, "2026-12-20", "2026-12-25"), stage(1, "2026-12-30", "2027-01-05")]
     record = analyze_revision_chain(reports, mapping(reports))["scopes"][0]
     assert record["net_printed_delta"] is None
     assert record["pattern"] == "unresolved"
@@ -157,9 +183,11 @@ def test_inconsistent_printed_transition_is_not_connected_by_position():
 
 
 def test_gaps_in_manually_mapped_history_prevent_false_net_change():
-    reports = [stage(0, "2026-12-20", "2026-12-25"),
-               stage(1, "2026-12-25", "2026-12-27"),
-               stage(2, "2026-12-27", "2026-12-20")]
+    reports = [
+        stage(0, "2026-12-20", "2026-12-25"),
+        stage(1, "2026-12-25", "2026-12-27"),
+        stage(2, "2026-12-27", "2026-12-20"),
+    ]
     scope = mapping(reports)
     scope["scopes"][0]["occurrences"].pop(1)
     record = analyze_revision_chain(reports, scope)["scopes"][0]
@@ -169,33 +197,38 @@ def test_gaps_in_manually_mapped_history_prevent_false_net_change():
 
 
 def test_semantic_pairing_remains_a_review_caveat():
-    reports = [stage(0, "2026-12-20", "2026-12-25", method="semantic_proposal"),
-               stage(1, "2026-12-25", "2026-12-20")]
+    reports = [
+        stage(0, "2026-12-20", "2026-12-25", method="semantic_proposal"),
+        stage(1, "2026-12-25", "2026-12-20"),
+    ]
     record = analyze_revision_chain(reports, mapping(reports))["scopes"][0]
     assert record["net_printed_delta"] is None
     assert any("semantic" in warning for warning in record["uncertainty_reasons"])
 
 
 def test_machine_ocr_pairing_requires_visual_review_in_the_chain():
-    reports = [stage(0, "2026-12-20", "2026-12-25", extraction="ocr"),
-               stage(1, "2026-12-25", "2026-12-20")]
+    reports = [
+        stage(0, "2026-12-20", "2026-12-25", extraction="ocr"),
+        stage(1, "2026-12-25", "2026-12-20"),
+    ]
     record = analyze_revision_chain(reports, mapping(reports))["scopes"][0]
     assert record["net_printed_delta"] is None
     assert any("OCR" in reason for reason in record["uncertainty_reasons"])
 
 
 def test_repeated_prior_canonical_value_is_an_oscillation_candidate():
-    reports = [stage(0, "2026-12-20", "2026-12-25"),
-               stage(1, "2026-12-25", "2026-12-20"),
-               stage(2, "2026-12-20", "2027-01-01")]
+    reports = [
+        stage(0, "2026-12-20", "2026-12-25"),
+        stage(1, "2026-12-25", "2026-12-20"),
+        stage(2, "2026-12-20", "2027-01-01"),
+    ]
     record = analyze_revision_chain(reports, mapping(reports))["scopes"][0]
     assert record["pattern"] == "oscillating_printed_value_candidate"
     assert record["net_printed_delta"]["calendar_day_delta"] == 12
 
 
 def test_hash_continuity_is_required_before_any_scope_trend():
-    reports = [stage(0, "2026-12-20", "2026-12-25"),
-               stage(4, "2026-12-25", "2027-01-01")]
+    reports = [stage(0, "2026-12-20", "2026-12-25"), stage(4, "2026-12-25", "2027-01-01")]
     with pytest.raises(RevisionChainError, match="hashes"):
         prepare_chain(reports)
 
@@ -224,24 +257,27 @@ def test_first_and_last_pdf_are_not_claimed_to_be_official_or_current():
         assert scope["human_source_review_required"]
 
 
-@pytest.mark.parametrize(("change", "match"), [
-    (lambda p: p.update(kind="official-revision-map"), "version"),
-    (lambda p: p.update(schema_version=True), "version"),
-    (lambda p: p.update(chain_sha256="a" * 64), "different"),
-    (lambda p: p.update(human_mapping_is_authenticated=True), "identity"),
-    (lambda p: p.update(issuer_authority_verified=True), "identity"),
-    (lambda p: p.update(mapping_indicates_official_rule=True), "identity"),
-    (lambda p: p["scopes"][0].update(manually_mapped=False), "intentionally"),
-    (lambda p: p["scopes"][0].update(scope_id="../../escape"), "unique"),
-    (lambda p: p["scopes"][0].update(note="x"), "note"),
-    (lambda p: p["scopes"][0]["occurrences"].reverse(), "increasing"),
-    (lambda p: p["scopes"][0]["occurrences"][0].update(stage=True), "stage"),
-    (lambda p: p["scopes"][0]["occurrences"][0].update(stage=9), "stage"),
-    (lambda p: p["scopes"][0]["occurrences"][0].update(finding_id="../../f1"), "finding"),
-    (lambda p: p["scopes"][0]["occurrences"][0].update(value_index=-1), "index"),
-    (lambda p: p["scopes"][0]["occurrences"][0].update(value_index=True), "index"),
-    (lambda p: p["scopes"][0]["occurrences"][0].update(value_kind="secret"), "kind"),
-])
+@pytest.mark.parametrize(
+    ("change", "match"),
+    [
+        (lambda p: p.update(kind="official-revision-map"), "version"),
+        (lambda p: p.update(schema_version=True), "version"),
+        (lambda p: p.update(chain_sha256="a" * 64), "different"),
+        (lambda p: p.update(human_mapping_is_authenticated=True), "identity"),
+        (lambda p: p.update(issuer_authority_verified=True), "identity"),
+        (lambda p: p.update(mapping_indicates_official_rule=True), "identity"),
+        (lambda p: p["scopes"][0].update(manually_mapped=False), "intentionally"),
+        (lambda p: p["scopes"][0].update(scope_id="../../escape"), "unique"),
+        (lambda p: p["scopes"][0].update(note="x"), "note"),
+        (lambda p: p["scopes"][0]["occurrences"].reverse(), "increasing"),
+        (lambda p: p["scopes"][0]["occurrences"][0].update(stage=True), "stage"),
+        (lambda p: p["scopes"][0]["occurrences"][0].update(stage=9), "stage"),
+        (lambda p: p["scopes"][0]["occurrences"][0].update(finding_id="../../f1"), "finding"),
+        (lambda p: p["scopes"][0]["occurrences"][0].update(value_index=-1), "index"),
+        (lambda p: p["scopes"][0]["occurrences"][0].update(value_index=True), "index"),
+        (lambda p: p["scopes"][0]["occurrences"][0].update(value_kind="secret"), "kind"),
+    ],
+)
 def test_invalid_explicit_scope_mapping_rejected(change, match):
     source = series()
     packet = mapping(source)
@@ -296,18 +332,25 @@ def test_a_single_stage_may_be_indexed_but_cannot_support_cross_revision_trend()
     source = [stage(0, "2026-12-20", "2026-12-25")]
     packet = blank_scope_map(prepare_chain(source))
     assert analyze_revision_chain(source, packet)["scope_count"] == 0
-    packet["scopes"] = [{
-        "scope_id": "one.scope", "manually_mapped": True,
-        "note": "One source pair cannot support a cross-report trend",
-        "occurrences": [{"stage": 0, "finding_id": "f1", "value_index": 0, "value_kind": "date"}],
-    }]
+    packet["scopes"] = [
+        {
+            "scope_id": "one.scope",
+            "manually_mapped": True,
+            "note": "One source pair cannot support a cross-report trend",
+            "occurrences": [
+                {"stage": 0, "finding_id": "f1", "value_index": 0, "value_kind": "date"}
+            ],
+        }
+    ]
     with pytest.raises(RevisionChainError, match="at least two"):
         analyze_revision_chain(source, packet)
 
 
 def test_unchanged_report_fields_are_preserved_but_not_called_official():
-    reports = [stage(0, "2026-12-20", "2026-12-20", outcome="same_value"),
-               stage(1, "2026-12-20", "2026-12-20", outcome="same_value")]
+    reports = [
+        stage(0, "2026-12-20", "2026-12-20", outcome="same_value"),
+        stage(1, "2026-12-20", "2026-12-20", outcome="same_value"),
+    ]
     scope = analyze_revision_chain(reports, mapping(reports))["scopes"][0]
     assert scope["pattern"] == "unchanged_printed_value"
     assert scope["net_printed_delta"]["same_syntactic_value"] is True
@@ -325,6 +368,7 @@ def test_the_mapping_report_never_copies_full_pdf_quotes_or_reviewer_notes():
     source = series()
     scope = analyze_revision_chain(source, mapping(source))
     import json
+
     output = json.dumps(scope)
     assert "Prior original source quote" not in output
     assert "Human reviewer manually aligned" not in output

@@ -16,9 +16,16 @@ from typing import Any, Iterable
 
 from .corpus_process import CorpusWorkerError, isolated_signature
 from .corpus_registry import (
-    MAX_PDF_BYTES, CorpusRegistry, SourceRecord, append_source,
-    corpus_digest, freeze_registry, load_registry, make_source,
-    new_registry, validate_registry,
+    MAX_PDF_BYTES,
+    CorpusRegistry,
+    SourceRecord,
+    append_source,
+    corpus_digest,
+    freeze_registry,
+    load_registry,
+    make_source,
+    new_registry,
+    validate_registry,
 )
 from .review_wire import ReviewWireError, private_read, private_write, require
 
@@ -53,7 +60,9 @@ def read_source_bytes(path: Path) -> bytes:
     return data
 
 
-def fingerprint_source(path: Path, *, page_count: int, index_text: bool = True) -> SourceFingerprint:
+def fingerprint_source(
+    path: Path, *, page_count: int, index_text: bool = True
+) -> SourceFingerprint:
     """Verify the registered page count using the isolated native PDF worker.
 
     Even for no-text indexing, validate the source using the process. Avoid
@@ -67,7 +76,9 @@ def fingerprint_source(path: Path, *, page_count: int, index_text: bool = True) 
     except CorpusWorkerError as exc:
         raise CorpusStoreError("Local PDF could not be indexed or its page count differs") from exc
     return SourceFingerprint(
-        sha256=sha256, size=len(data), page_count=page_count,
+        sha256=sha256,
+        size=len(data),
+        page_count=page_count,
         text_signature=signature if index_text else None,
     )
 
@@ -116,26 +127,44 @@ def add_local_source(
     # Validate metadata with a placeholder fingerprint before expensive parsing.
     # The returned object is discarded; the real file hash is computed below.
     make_source(
-        issuer_id=issuer_id, event_family=event_family, notice_role=notice_role,
-        cohort=cohort, sha256="0" * 64, pdf_bytes=1, page_count=page_count,
-        source_filename=path.name, source_url=source_url, retrieved_on=retrieved_on,
-        published_on=published_on, rights=rights, permission_note=permission_note,
+        issuer_id=issuer_id,
+        event_family=event_family,
+        notice_role=notice_role,
+        cohort=cohort,
+        sha256="0" * 64,
+        pdf_bytes=1,
+        page_count=page_count,
+        source_filename=path.name,
+        source_url=source_url,
+        retrieved_on=retrieved_on,
+        published_on=published_on,
+        rights=rights,
+        permission_note=permission_note,
     )
     source = fingerprint_source(path, page_count=page_count, index_text=index_text)
     record = make_source(
-        issuer_id=issuer_id, event_family=event_family, notice_role=notice_role,
-        cohort=cohort, sha256=source.sha256, pdf_bytes=source.size,
-        page_count=source.page_count, source_filename=path.name,
-        source_url=source_url, retrieved_on=retrieved_on,
-        published_on=published_on, rights=rights, permission_note=permission_note,
+        issuer_id=issuer_id,
+        event_family=event_family,
+        notice_role=notice_role,
+        cohort=cohort,
+        sha256=source.sha256,
+        pdf_bytes=source.size,
+        page_count=source.page_count,
+        source_filename=path.name,
+        source_url=source_url,
+        retrieved_on=retrieved_on,
+        published_on=published_on,
+        rights=rights,
+        permission_note=permission_note,
         text_signature=source.text_signature,
     )
     updated = append_source(registry, record)
     return updated, record
 
 
-def append_batch(registry: CorpusRegistry, specs: Iterable[dict[str, Any]],
-                 *, base_directory: Path) -> tuple[CorpusRegistry, tuple[SourceRecord, ...]]:
+def append_batch(
+    registry: CorpusRegistry, specs: Iterable[dict[str, Any]], *, base_directory: Path
+) -> tuple[CorpusRegistry, tuple[SourceRecord, ...]]:
     """Build an all-or-nothing batch. No output is published on error.
 
     Caller chooses local source files through the manifest; no URL is fetched.
@@ -150,19 +179,37 @@ def append_batch(registry: CorpusRegistry, specs: Iterable[dict[str, Any]],
     for entry in specs:
         require(type(entry) is dict, "Invalid source batch entry")
         required = {
-            "path", "page_count", "issuer_id", "event_family", "notice_role",
-            "cohort", "source_url", "retrieved_on", "published_on",
-            "rights", "permission_note", "index_text",
+            "path",
+            "page_count",
+            "issuer_id",
+            "event_family",
+            "notice_role",
+            "cohort",
+            "source_url",
+            "retrieved_on",
+            "published_on",
+            "rights",
+            "permission_note",
+            "index_text",
         }
         require(entry.keys() == required, "Invalid corpus batch source fields")
         relative = entry["path"]
-        require(type(relative) is str and relative and len(relative) <= 300 and
-                "\\" not in relative and "\x00" not in relative,
-                "Invalid source-relative path")
+        require(
+            type(relative) is str
+            and relative
+            and len(relative) <= 300
+            and "\\" not in relative
+            and "\x00" not in relative,
+            "Invalid source-relative path",
+        )
         part = Path(relative)
-        require(not part.is_absolute() and ".." not in part.parts and
-                len(part.parts) <= 8 and part.suffix.casefold() == ".pdf",
-                "Source path escapes the local batch directory")
+        require(
+            not part.is_absolute()
+            and ".." not in part.parts
+            and len(part.parts) <= 8
+            and part.suffix.casefold() == ".pdf",
+            "Source path escapes the local batch directory",
+        )
         require(type(entry["index_text"]) is bool, "Invalid text-index flag")
         try:
             path = (base_directory / part).resolve(strict=True)
@@ -171,12 +218,19 @@ def append_batch(registry: CorpusRegistry, specs: Iterable[dict[str, Any]],
         except (OSError, ValueError) as exc:
             raise CorpusStoreError("Source path resolves outside manifest directory") from exc
         result, record = add_local_source(
-            result, path=path, page_count=entry["page_count"],
-            issuer_id=entry["issuer_id"], event_family=entry["event_family"],
-            notice_role=entry["notice_role"], cohort=entry["cohort"],
-            source_url=entry["source_url"], retrieved_on=entry["retrieved_on"],
-            published_on=entry["published_on"], rights=entry["rights"],
-            permission_note=entry["permission_note"], index_text=entry["index_text"],
+            result,
+            path=path,
+            page_count=entry["page_count"],
+            issuer_id=entry["issuer_id"],
+            event_family=entry["event_family"],
+            notice_role=entry["notice_role"],
+            cohort=entry["cohort"],
+            source_url=entry["source_url"],
+            retrieved_on=entry["retrieved_on"],
+            published_on=entry["published_on"],
+            rights=entry["rights"],
+            permission_note=entry["permission_note"],
+            index_text=entry["index_text"],
         )
         records.append(record)
     return result, tuple(records)

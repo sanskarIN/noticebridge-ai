@@ -57,12 +57,16 @@ def main() -> int:
         old_pages = validate_ocr_pages(request.get("original_ocr_pages", []))
         new_pages = validate_ocr_pages(request.get("revised_ocr_pages", []))
         old_document = extract_pdf(
-            original, document_id="original", filename=old_name,
+            original,
+            document_id="original",
+            filename=old_name,
             enable_ocr=request["enable_ocr"],
             ocr_override_pages=old_pages,
         )
         new_document = extract_pdf(
-            revised, document_id="revised", filename=new_name,
+            revised,
+            document_id="revised",
+            filename=new_name,
             enable_ocr=request["enable_ocr"],
             ocr_override_pages=new_pages,
         )
@@ -77,9 +81,7 @@ def main() -> int:
             {"error": "invalid_document", "message": "Malformed comparison request"}
         ).encode("utf-8")
     except InvalidDocument as exc:
-        response = json.dumps(
-            {"error": "invalid_document", "message": str(exc)}
-        ).encode("utf-8")
+        response = json.dumps({"error": "invalid_document", "message": str(exc)}).encode("utf-8")
     sys.stdout.buffer.write(response)
     return 0
 

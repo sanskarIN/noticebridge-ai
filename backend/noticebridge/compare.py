@@ -60,9 +60,10 @@ def has_competing_values(text: str, category: str) -> bool:
         return True
     if category == "fee" and len(amount_tokens(text)) > 1:
         return True
-    return category in ("deadline", "time") and sum(
-        token["clock"] is not None for token in CLOCK_TOKEN.finditer(text)
-    ) > 1
+    return (
+        category in ("deadline", "time")
+        and sum(token["clock"] is not None for token in CLOCK_TOKEN.finditer(text)) > 1
+    )
 
 
 def anchor(text: str, category: str, *, mask_clock: bool = True) -> str:
@@ -70,7 +71,7 @@ def anchor(text: str, category: str, *, mask_clock: bool = True) -> str:
     if mask_clock and category in ("deadline", "time"):
         clock = single_clock_token(text)
         if clock is not None:
-            text = text[:clock.start()] + " [time] " + text[clock.end():]
+            text = text[: clock.start()] + " [time] " + text[clock.end() :]
     value = normalize(text)
     if category == "deadline":
         value = DATE_TOKEN.sub(" [date] ", value)
@@ -183,7 +184,10 @@ def compare_documents(old: ExtractedDocument, new: ExtractedDocument) -> Compari
     # Pass three: global best-first fuzzy assignment instead of greedy old-line
     # ordering. Token posting lists cap candidate work for large documents.
     proposals, fuzzy_matching_limited = fuzzy_proposals(
-        old_keys, new_keys, unmatched_old, unmatched_new,
+        old_keys,
+        new_keys,
+        unmatched_old,
+        unmatched_new,
     )
     for score, oi, ni in sorted(proposals, key=lambda p: (-p[0], p[1], p[2])):
         if oi not in unmatched_old or ni not in unmatched_new:
@@ -197,18 +201,26 @@ def compare_documents(old: ExtractedDocument, new: ExtractedDocument) -> Compari
         if oi in amendments:
             ni, change = amendments[oi]
             summary_en, summary_hi = SUMMARY_MESSAGES["explicit_amendment"]
-            findings.append(Finding(
-                id=f"f{len(findings)+1}", status="possible_change", category=category,
-                summary_en=summary_en, summary_hi=summary_hi, original=original.evidence,
-                revised=new.lines[ni].evidence, similarity=0, match_method="explicit_amendment",
-                field_changes=[change],
-            ))
+            findings.append(
+                Finding(
+                    id=f"f{len(findings) + 1}",
+                    status="possible_change",
+                    category=category,
+                    summary_en=summary_en,
+                    summary_hi=summary_hi,
+                    original=original.evidence,
+                    revised=new.lines[ni].evidence,
+                    similarity=0,
+                    match_method="explicit_amendment",
+                    field_changes=[change],
+                )
+            )
             continue
         if oi not in match_for_old:
             # Missing line is not automatically a canceled requirement.
             findings.append(
                 Finding(
-                    id=f"f{len(findings)+1}",
+                    id=f"f{len(findings) + 1}",
                     status="missing_information",
                     category=category,
                     summary_en=SUMMARY_MESSAGES["missing_original"][0],
@@ -226,14 +238,14 @@ def compare_documents(old: ExtractedDocument, new: ExtractedDocument) -> Compari
         # text with a unique exact context anchor can support confirmation.
         strong = (
             unique_context
-            and not original.review_only and not revised.review_only
+            and not original.review_only
+            and not revised.review_only
             and not has_competing_values(original.text, category)
             and not has_competing_values(revised.text, category)
             and (
                 category != "general"
                 or (
-                    has_descriptive_context(original.text)
-                    and has_descriptive_context(revised.text)
+                    has_descriptive_context(original.text) and has_descriptive_context(revised.text)
                 )
             )
             and original.evidence.extraction_method == "native"
@@ -242,7 +254,7 @@ def compare_documents(old: ExtractedDocument, new: ExtractedDocument) -> Compari
         status = "confirmed_change" if strong else "possible_change"
         findings.append(
             Finding(
-                id=f"f{len(findings)+1}",
+                id=f"f{len(findings) + 1}",
                 status=status,
                 category=category,
                 summary_en=SUMMARY_MESSAGES[status][0],
@@ -251,7 +263,10 @@ def compare_documents(old: ExtractedDocument, new: ExtractedDocument) -> Compari
                 revised=revised.evidence,
                 similarity=round(score, 3),
                 field_changes=field_changes(
-                    original.text, revised.text, category=category, pairing_confirmed=strong,
+                    original.text,
+                    revised.text,
+                    category=category,
+                    pairing_confirmed=strong,
                 ),
             )
         )
@@ -260,7 +275,7 @@ def compare_documents(old: ExtractedDocument, new: ExtractedDocument) -> Compari
         revised = new.lines[ni]
         findings.append(
             Finding(
-                id=f"f{len(findings)+1}",
+                id=f"f{len(findings) + 1}",
                 status="missing_information",
                 category=new_keys[ni][0],
                 summary_en=SUMMARY_MESSAGES["missing_revised"][0],
@@ -278,10 +293,7 @@ def compare_documents(old: ExtractedDocument, new: ExtractedDocument) -> Compari
         grouped: dict[str, list[tuple[str, Evidence]]] = defaultdict(list)
         cross_page_warnings = 0
         for line, (category, _) in zip(document.lines, keys, strict=True):
-            if (
-                category != "deadline"
-                or line.evidence.extraction_method != "native"
-            ):
+            if category != "deadline" or line.evidence.extraction_method != "native":
                 continue
             dates = date_tokens(line.text)
             if len(dates) == 1 and dates[0].canonical is not None:
@@ -300,20 +312,20 @@ def compare_documents(old: ExtractedDocument, new: ExtractedDocument) -> Compari
                     continue
                 has_same_page_conflict = True
                 first_value, first_evidence = page_records[0]
-                different = next(
-                    (ev for value, ev in page_records if value != first_value), None
-                )
+                different = next((ev for value, ev in page_records if value != first_value), None)
                 if different is None:
                     continue
-                findings.append(Finding(
-                    id=f"f{len(findings)+1}",
-                    status="contradiction",
-                    category="deadline",
-                    summary_en=SUMMARY_MESSAGES["contradiction"][0],
-                    summary_hi=SUMMARY_MESSAGES["contradiction"][1],
-                    supporting_evidence=[first_evidence, different],
-                    similarity=1.0,
-                ))
+                findings.append(
+                    Finding(
+                        id=f"f{len(findings) + 1}",
+                        status="contradiction",
+                        category="deadline",
+                        summary_en=SUMMARY_MESSAGES["contradiction"][0],
+                        summary_hi=SUMMARY_MESSAGES["contradiction"][1],
+                        supporting_evidence=[first_evidence, different],
+                        similarity=1.0,
+                    )
+                )
             if len(by_page) > 1 and not has_same_page_conflict:
                 cross_page_warnings += 1
                 if cross_page_warnings <= MAX_CROSS_PAGE_DETAILS:

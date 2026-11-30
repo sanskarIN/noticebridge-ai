@@ -23,10 +23,16 @@ from pathlib import Path
 from typing import Any
 
 from .document_search import (
-    MAX_QUERY_CHARS, MAX_QUERIES, MAX_SOURCE_BYTES, DocumentSearchError, SearchAnswer,
+    MAX_QUERIES,
+    MAX_QUERY_CHARS,
+    MAX_SOURCE_BYTES,
+    DocumentSearchError,
+    SearchAnswer,
 )
 from .document_search_process import (
-    SearchWorkerError, SearchWorkerTimedOut, run_isolated_document_search,
+    SearchWorkerError,
+    SearchWorkerTimedOut,
+    run_isolated_document_search,
 )
 
 MAX_REPORT_BYTES = 64 * 1024 * 1024
@@ -60,6 +66,7 @@ def _read_report(path: Path):
     except OSError as exc:
         raise DocumentSearchCliError("Could not inspect the saved comparison.") from exc
     from .verify_report import ReplayError, _load_report
+
     try:
         result = _load_report(path)
     except ReplayError as exc:
@@ -94,7 +101,9 @@ def _read_questions(path: Path) -> list[str]:
         raise DocumentSearchCliError("The question file must be at most 64 KiB.")
     try:
         value = json.loads(
-            raw, object_pairs_hook=_unique_members, parse_constant=_reject_constant,
+            raw,
+            object_pairs_hook=_unique_members,
+            parse_constant=_reject_constant,
         )
     except DocumentSearchCliError:
         raise
@@ -108,14 +117,20 @@ def _read_questions(path: Path) -> list[str]:
 def _check_questions(questions: object) -> list[str]:
     if type(questions) is not list or not 1 <= len(questions) <= MAX_QUERIES:
         raise DocumentSearchCliError("Provide between 1 and 20 questions.")
-    if any(type(item) is not str or not item.strip() or len(item) > MAX_QUERY_CHARS
-           for item in questions):
+    if any(
+        type(item) is not str or not item.strip() or len(item) > MAX_QUERY_CHARS
+        for item in questions
+    ):
         raise DocumentSearchCliError("Each question must be 1 to 500 characters.")
     return [item.strip() for item in questions]
 
 
 def _quote_free_summary(
-    answers: list[SearchAnswer], original: bytes, revised: bytes, *, exported: bytes | None,
+    answers: list[SearchAnswer],
+    original: bytes,
+    revised: bytes,
+    *,
+    exported: bytes | None,
 ) -> dict[str, Any]:
     status = Counter(answer.status for answer in answers)
     roles = Counter(hit.document_id for answer in answers for hit in answer.hits)
@@ -146,7 +161,9 @@ def _quote_free_summary(
 
 
 def _private_payload(
-    answers: list[SearchAnswer], original: bytes, revised: bytes,
+    answers: list[SearchAnswer],
+    original: bytes,
+    revised: bytes,
 ) -> bytes:
     output = {
         "schema_version": 1,
@@ -168,6 +185,7 @@ def _save_no_replace(path: Path, content: bytes) -> None:
     if not 0 < len(content) <= MAX_OUTPUT_BYTES:
         raise DocumentSearchCliError("Private source excerpt export exceeds the 2 MiB limit.")
     from .compare_cli import CliError, _publish_report
+
     try:
         _publish_report(path, content)
     except CliError as exc:
@@ -177,8 +195,13 @@ def _save_no_replace(path: Path, content: bytes) -> None:
 
 
 def execute(
-    report, original: bytes, revised: bytes, questions: list[str], *,
-    output: Path | None = None, json_stdout: bool = False,
+    report,
+    original: bytes,
+    revised: bytes,
+    questions: list[str],
+    *,
+    output: Path | None = None,
+    json_stdout: bool = False,
 ) -> list[SearchAnswer]:
     """Compare saved hashes, run isolated native search and print quote-free results."""
     questions = _check_questions(questions)
@@ -187,10 +210,15 @@ def execute(
         raise DocumentSearchCliError("The report does not contain the expected two PDF roles.")
     try:
         answers = run_isolated_document_search(
-            original, revised, original_sha256=first.sha256,
-            revised_sha256=second.sha256, original_filename=first.filename,
-            revised_filename=second.filename, original_pages=first.page_count,
-            revised_pages=second.page_count, questions=questions,
+            original,
+            revised,
+            original_sha256=first.sha256,
+            revised_sha256=second.sha256,
+            original_filename=first.filename,
+            revised_filename=second.filename,
+            original_pages=first.page_count,
+            revised_pages=second.page_count,
+            questions=questions,
         )
     except DocumentSearchError as exc:
         raise DocumentSearchCliError(
@@ -223,17 +251,24 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("revised", type=Path, help="Exact revised PDF")
     selection = parser.add_mutually_exclusive_group(required=True)
     selection.add_argument(
-        "--question", action="append", help="Question (repeat up to 20 times)",
+        "--question",
+        action="append",
+        help="Question (repeat up to 20 times)",
     )
     selection.add_argument(
-        "--questions-file", type=Path,
+        "--questions-file",
+        type=Path,
         help='Private JSON with a {"questions": ["...", "..."]} array',
     )
     parser.add_argument(
-        "--output", type=Path, help="New private JSON excerpt file (never overwrite)",
+        "--output",
+        type=Path,
+        help="New private JSON excerpt file (never overwrite)",
     )
     parser.add_argument(
-        "--summary-json", action="store_true", help="Print quote-free JSON counters",
+        "--summary-json",
+        action="store_true",
+        help="Print quote-free JSON counters",
     )
     args = parser.parse_args(argv)
     try:
@@ -243,7 +278,11 @@ def main(argv: list[str] | None = None) -> int:
         original = _read_source(args.original, "original")
         revised = _read_source(args.revised, "revised")
         execute(
-            report, original, revised, questions, output=args.output,
+            report,
+            original,
+            revised,
+            questions,
+            output=args.output,
             json_stdout=args.summary_json,
         )
     except DocumentSearchCliError as exc:

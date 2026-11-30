@@ -28,28 +28,69 @@ DATE_CLOCK_SEPARATOR = re.compile(r"(?:\s+(?:at\s+)?|,\s*)", re.IGNORECASE)
 Interval = tuple[float, float]
 Box = tuple[float, float, float, float]
 Row = tuple[Box, ...]
-REVISION_SUBJECTS = frozenset({
-    "activity", "activities", "event", "events", "requirement", "particulars",
-    "description", "schedule", "details",
-})
-EARLIER_DATE_HEADERS = frozenset({
-    "earlier date", "earlier dates", "original date", "original dates",
-    "existing date", "existing dates", "previous date", "previous dates",
-})
-REVISED_DATE_HEADERS = frozenset({
-    "revised date", "revised dates", "extended date", "extended dates",
-    "updated date", "updated dates", "new date", "new dates",
-})
+REVISION_SUBJECTS = frozenset(
+    {
+        "activity",
+        "activities",
+        "event",
+        "events",
+        "requirement",
+        "particulars",
+        "description",
+        "schedule",
+        "details",
+    }
+)
+EARLIER_DATE_HEADERS = frozenset(
+    {
+        "earlier date",
+        "earlier dates",
+        "original date",
+        "original dates",
+        "existing date",
+        "existing dates",
+        "previous date",
+        "previous dates",
+    }
+)
+REVISED_DATE_HEADERS = frozenset(
+    {
+        "revised date",
+        "revised dates",
+        "extended date",
+        "extended dates",
+        "updated date",
+        "updated dates",
+        "new date",
+        "new dates",
+    }
+)
 
 # Require paired, explicitly typed earlier/revised headers. A generic "old/new"
 # grid is not enough to infer which amount or clock a notice is revising.
 REVISION_HEADERS = {
     "date": (EARLIER_DATE_HEADERS, REVISED_DATE_HEADERS),
     "fee": (
-        frozenset({"earlier fee", "original fee", "existing fee", "previous fee",
-                   "earlier amount", "previous amount"}),
-        frozenset({"revised fee", "updated fee", "new fee", "revised amount",
-                   "updated amount", "new amount"}),
+        frozenset(
+            {
+                "earlier fee",
+                "original fee",
+                "existing fee",
+                "previous fee",
+                "earlier amount",
+                "previous amount",
+            }
+        ),
+        frozenset(
+            {
+                "revised fee",
+                "updated fee",
+                "new fee",
+                "revised amount",
+                "updated amount",
+                "new amount",
+            }
+        ),
     ),
     "time": (
         frozenset({"earlier time", "original time", "existing time", "previous time"}),
@@ -58,14 +99,29 @@ REVISION_HEADERS = {
     # A combined date and closing clock is not interchangeable with either
     # a date-only or time-only cell. Require explicit combined headings.
     "date-and-time": (
-        frozenset({"earlier date/time", "original date/time",
-                   "earlier date and time", "original date and time"}),
-        frozenset({"revised date/time", "updated date/time",
-                   "revised date and time", "updated date and time"}),
+        frozenset(
+            {
+                "earlier date/time",
+                "original date/time",
+                "earlier date and time",
+                "original date and time",
+            }
+        ),
+        frozenset(
+            {
+                "revised date/time",
+                "updated date/time",
+                "revised date and time",
+                "updated date and time",
+            }
+        ),
     ),
 }
 REVISION_CATEGORIES = {
-    "date": "deadline", "fee": "fee", "time": "time", "date-and-time": "deadline",
+    "date": "deadline",
+    "fee": "fee",
+    "time": "time",
+    "date-and-time": "deadline",
 }
 REVIEW_TABLE_KINDS = ("date", "fee", "time", "date-and-time")
 
@@ -89,9 +145,10 @@ def _ruled_rows(page: fitz.Page, *, column_count: int = 2) -> set[Row]:
         paths = page.get_cdrawings()
     except (RuntimeError, ValueError):
         return set()
-    if len(paths) > MAX_DRAWING_ITEMS or sum(
-        len(path["items"]) for path in paths
-    ) > MAX_DRAWING_ITEMS:
+    if (
+        len(paths) > MAX_DRAWING_ITEMS
+        or sum(len(path["items"]) for path in paths) > MAX_DRAWING_ITEMS
+    ):
         return set()
 
     horizontal: dict[float, list[Interval]] = defaultdict(list)
@@ -119,8 +176,7 @@ def _ruled_rows(page: fitz.Page, *, column_count: int = 2) -> set[Row]:
                 add_stroke(item[1], item[2])
             elif item[0] == "re":
                 left, top, right, bottom = item[1]
-                corners = [(left, top), (right, top), (right, bottom), (left, bottom),
-                           (left, top)]
+                corners = [(left, top), (right, top), (right, bottom), (left, bottom), (left, top)]
                 for start, end in pairwise(corners):
                     add_stroke(start, end)
 
@@ -138,26 +194,25 @@ def _ruled_rows(page: fitz.Page, *, column_count: int = 2) -> set[Row]:
             # Any interior cross-rule indicates a divided or ambiguous cell.
             if any(
                 a < right and left < b
-                for y, spans in horizontal.items() if top < y < bottom
+                for y, spans in horizontal.items()
+                if top < y < bottom
                 for a, b in spans
             ):
                 previous = None
                 continue
             columns = [
-                (x, spans) for x, spans in vertical.items() if left <= x <= right
-                and any(a < bottom and top < b for a, b in spans)
+                (x, spans)
+                for x, spans in vertical.items()
+                if left <= x <= right and any(a < bottom and top < b for a, b in spans)
             ]
             if (
                 len(columns) != column_count + 1
                 or (columns[0][0], columns[-1][0]) != (left, right)
-                or any(not any(a <= top and bottom <= b for a, b in spans)
-                       for _, spans in columns)
+                or any(not any(a <= top and bottom <= b for a, b in spans) for _, spans in columns)
             ):
                 previous = None
                 continue
-            row = tuple(
-                (a[0], top, b[0], bottom) for a, b in pairwise(columns)
-            )
+            row = tuple((a[0], top, b[0], bottom) for a, b in pairwise(columns))
             # Adjacent rows must have identical column boundaries.
             if previous is not None and tuple(cell[2] for cell in previous) == tuple(
                 cell[2] for cell in row
@@ -168,10 +223,7 @@ def _ruled_rows(page: fitz.Page, *, column_count: int = 2) -> set[Row]:
 
 
 def _contains(cell: Box, quote: Box) -> bool:
-    return (
-        cell[0] <= quote[0] < quote[2] <= cell[2]
-        and cell[1] <= quote[1] < quote[3] <= cell[3]
-    )
+    return cell[0] <= quote[0] < quote[2] <= cell[2] and cell[1] <= quote[1] < quote[3] <= cell[3]
 
 
 def _schedule_value(text: str) -> bool:
@@ -181,16 +233,16 @@ def _schedule_value(text: str) -> bool:
     standalone table value. Preserve unsupported cells as individual lines.
     """
     clock = single_clock_token(text)
-    if clock is None or CLOCK_ZONE.fullmatch(text[clock.end():]) is None:
+    if clock is None or CLOCK_ZONE.fullmatch(text[clock.end() :]) is None:
         return False
-    prefix = text[:clock.start()]
+    prefix = text[: clock.start()]
     if not prefix.strip():
         return True
     date_match = DATE_TOKEN.match(prefix)
     return bool(
         date_match
         and parse_date(date_match[0]).canonical is not None
-        and DATE_CLOCK_SEPARATOR.fullmatch(prefix[date_match.end():])
+        and DATE_CLOCK_SEPARATOR.fullmatch(prefix[date_match.end() :])
     )
 
 
@@ -199,8 +251,10 @@ def _cell_lines(row: Row, lines: list[ExtractedLine]) -> tuple[int, ...] | None:
     candidates = [
         (index, box)
         for index, line in enumerate(lines)
-        if (box := line.evidence.bbox)[0] < row[-1][2] and row[0][0] < box[2]
-        and box[1] < row[0][3] and row[0][1] < box[3]
+        if (box := line.evidence.bbox)[0] < row[-1][2]
+        and row[0][0] < box[2]
+        and box[1] < row[0][3]
+        and row[0][1] < box[3]
     ]
     if len(candidates) != len(row):
         return None
@@ -228,14 +282,15 @@ def _revision_cell_matches(text: str, kind: str) -> bool:
         parsed = amount_tokens(text)
         return (
             AMOUNT_TOKEN.fullmatch(text) is not None
-            and len(parsed) == 1 and parsed[0].canonical is not None
+            and len(parsed) == 1
+            and parsed[0].canonical is not None
         )
     if kind == "time":
         token = single_clock_token(text)
         return bool(
             token is not None
-            and not text[:token.start()].strip()
-            and CLOCK_ZONE.fullmatch(text[token.end():]) is not None
+            and not text[: token.start()].strip()
+            and CLOCK_ZONE.fullmatch(text[token.end() :]) is not None
             and parse_clock(token).canonical is not None
         )
     if kind == "date-and-time":
@@ -250,7 +305,8 @@ def _revision_cell_matches(text: str, kind: str) -> bool:
 
 
 def _revision_value_rows(
-    page: fitz.Page, lines: list[ExtractedLine],
+    page: fitz.Page,
+    lines: list[ExtractedLine],
 ) -> list[tuple[tuple[int, ...], str]]:
     """Group native earlier/revised rows for review, never infer authority.
 
@@ -281,7 +337,8 @@ def _revision_value_rows(
                 continue
             if (
                 category_for(label) != REVISION_CATEGORIES[active_kind]
-                or DATE_TOKEN.search(label) or AMOUNT_TOKEN.search(label)
+                or DATE_TOKEN.search(label)
+                or AMOUNT_TOKEN.search(label)
                 or CLOCK_TOKEN.search(label)
                 or not _revision_cell_matches(earlier, active_kind)
                 or not _revision_cell_matches(revised, active_kind)
@@ -293,18 +350,23 @@ def _revision_value_rows(
 
 
 def join_ruled_value_rows(
-    page: fitz.Page, lines: list[ExtractedLine], *, max_quote_length: int,
+    page: fitz.Page,
+    lines: list[ExtractedLine],
+    *,
+    max_quote_length: int,
     warnings: list[str] | None = None,
 ) -> list[ExtractedLine]:
     """Reuse bounded native quotes only when their boxes fit a proven ruled grid."""
     if not 2 <= len(lines) <= MAX_PAGE_LINES:
         return lines
     ordinary_values = {
-        index for index, line in enumerate(lines)
+        index
+        for index, line in enumerate(lines)
         if DATE_TOKEN.fullmatch(line.text) or AMOUNT_TOKEN.fullmatch(line.text)
     }
     schedules = {
-        index for index, line in enumerate(lines)
+        index
+        for index, line in enumerate(lines)
         if index not in ordinary_values and _schedule_value(line.text)
     }
     values = ordinary_values | schedules
@@ -315,8 +377,10 @@ def join_ruled_value_rows(
         in_row = [
             (index, box)
             for index, line in enumerate(lines)
-            if (box := line.evidence.bbox)[0] < right[2] and left[0] < box[2]
-            and box[1] < left[3] and left[1] < box[3]
+            if (box := line.evidence.bbox)[0] < right[2]
+            and left[0] < box[2]
+            and box[1] < left[3]
+            and left[1] < box[3]
         ]
         if len(in_row) != 2:
             continue
@@ -340,7 +404,8 @@ def join_ruled_value_rows(
             pairs.append((first, second))
 
     triples = [
-        (indices, kind) for indices, kind in _revision_value_rows(page, lines)
+        (indices, kind)
+        for indices, kind in _revision_value_rows(page, lines)
         if sum(len(lines[index].text) for index in indices) + 2 <= max_quote_length
     ]
     groups = [(pair, None) for pair in pairs] + triples
@@ -356,15 +421,23 @@ def join_ruled_value_rows(
         members = [lines[index] for index in group]
         boxes = [member.evidence.bbox for member in members]
         text = " ".join(member.text for member in members)
-        evidence = members[0].evidence.model_copy(update={
-            "text": text,
-            "bbox": (min(box[0] for box in boxes), min(box[1] for box in boxes),
-                     max(box[2] for box in boxes), max(box[3] for box in boxes)),
-        })
+        evidence = members[0].evidence.model_copy(
+            update={
+                "text": text,
+                "bbox": (
+                    min(box[0] for box in boxes),
+                    min(box[1] for box in boxes),
+                    max(box[2] for box in boxes),
+                    max(box[3] for box in boxes),
+                ),
+            }
+        )
         # Typed earlier/revised cells remain review-only. Neither column's
         # printed value is promoted to a governing amendment.
         replacements[min(group)] = ExtractedLine(
-            text=text, evidence=evidence, review_only=kind is not None,
+            text=text,
+            evidence=evidence,
+            review_only=kind is not None,
         )
         consumed.update(set(group) - {min(group)})
         if kind is not None:
@@ -378,5 +451,6 @@ def join_ruled_value_rows(
                     f"{kind} table; both printed values are retained, "
                     "verify the column headings"
                 )
-    return [replacements.get(index, line) for index, line in enumerate(lines)
-            if index not in consumed]
+    return [
+        replacements.get(index, line) for index, line in enumerate(lines) if index not in consumed
+    ]

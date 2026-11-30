@@ -26,8 +26,14 @@ from .corpus_process import CorpusWorkerError
 from .corpus_registry import audit_registry, corpus_digest
 from .corpus_similarity import near_duplicate_pairs
 from .corpus_store import (
-    CorpusStoreError, add_local_source, append_batch, freeze_and_write,
-    initialize_registry, read_registry, verify_source, write_registry,
+    CorpusStoreError,
+    add_local_source,
+    append_batch,
+    freeze_and_write,
+    initialize_registry,
+    read_registry,
+    verify_source,
+    write_registry,
 )
 from .review_wire import ReviewWireError, private_read
 
@@ -40,16 +46,29 @@ def initialize(output: Path) -> dict:
 def add(args: argparse.Namespace) -> dict:
     before = read_registry(args.registry)
     updated, record = add_local_source(
-        before, path=args.source, page_count=args.pages, issuer_id=args.issuer,
-        event_family=args.event_family, notice_role=args.role, cohort=args.cohort,
-        source_url=args.source_url, retrieved_on=args.retrieved,
-        published_on=args.published, rights=args.rights,
-        permission_note=args.permission_note, index_text=not args.no_text_index,
+        before,
+        path=args.source,
+        page_count=args.pages,
+        issuer_id=args.issuer,
+        event_family=args.event_family,
+        notice_role=args.role,
+        cohort=args.cohort,
+        source_url=args.source_url,
+        retrieved_on=args.retrieved,
+        published_on=args.published,
+        rights=args.rights,
+        permission_note=args.permission_note,
+        index_text=not args.no_text_index,
     )
     signature = write_registry(args.output, updated)
-    return {"action": "add", "registry_sha256": signature,
-            "source_id": record.source_id, "sources": len(updated.sources),
-            "cohort": record.cohort, "source_authenticity_verified": False}
+    return {
+        "action": "add",
+        "registry_sha256": signature,
+        "source_id": record.source_id,
+        "sources": len(updated.sources),
+        "cohort": record.cohort,
+        "source_authenticity_verified": False,
+    }
 
 
 def batch(args: argparse.Namespace) -> dict:
@@ -57,21 +76,33 @@ def batch(args: argparse.Namespace) -> dict:
     raw = private_read(args.manifest)
     if type(raw) is not dict or raw.keys() != {"kind", "schema_version", "sources"}:
         raise CorpusStoreError("Invalid source batch manifest")
-    if raw["kind"] != "noticebridge-local-corpus-batch" or type(raw["schema_version"]) is not int or raw["schema_version"] != 1:
+    if (
+        raw["kind"] != "noticebridge-local-corpus-batch"
+        or type(raw["schema_version"]) is not int
+        or raw["schema_version"] != 1
+    ):
         raise CorpusStoreError("Unsupported source batch manifest")
     updated, sources = append_batch(registry, raw["sources"], base_directory=args.manifest.parent)
     signature = write_registry(args.output, updated)
-    return {"action": "batch", "registry_sha256": signature,
-            "sources_added": len(sources), "sources": len(updated.sources),
-            "source_authenticity_verified": False}
+    return {
+        "action": "batch",
+        "registry_sha256": signature,
+        "sources_added": len(sources),
+        "sources": len(updated.sources),
+        "source_authenticity_verified": False,
+    }
 
 
 def freeze(args: argparse.Namespace) -> dict:
     registry = read_registry(args.registry)
     signature = freeze_and_write(registry, args.output)
-    return {"action": "freeze", "registry_sha256": signature,
-            "sources": len(registry.sources), "immutable": True,
-            "release_approved": False}
+    return {
+        "action": "freeze",
+        "registry_sha256": signature,
+        "sources": len(registry.sources),
+        "immutable": True,
+        "release_approved": False,
+    }
 
 
 def audit(args: argparse.Namespace) -> dict:
@@ -87,9 +118,13 @@ def audit(args: argparse.Namespace) -> dict:
 def duplicates(args: argparse.Namespace) -> dict:
     registry = read_registry(args.registry)
     pairs = near_duplicate_pairs(registry.sources)
-    return {"action": "near-duplicates", "pairs": [vars(pair) for pair in pairs],
-            "candidate_pairs": len(pairs), "source_authenticity_verified": False,
-            "semantics_verified": False}
+    return {
+        "action": "near-duplicates",
+        "pairs": [vars(pair) for pair in pairs],
+        "candidate_pairs": len(pairs),
+        "source_authenticity_verified": False,
+        "semantics_verified": False,
+    }
 
 
 def verify(args: argparse.Namespace) -> dict:
@@ -115,14 +150,20 @@ def _parser() -> argparse.ArgumentParser:
     command.add_argument("--issuer", required=True)
     command.add_argument("--event-family", required=True)
     command.add_argument("--role", choices=("original", "revised", "standalone"), required=True)
-    command.add_argument("--cohort", choices=("development", "holdout", "fictional_demo"), required=True)
+    command.add_argument(
+        "--cohort", choices=("development", "holdout", "fictional_demo"), required=True
+    )
     command.add_argument("--source-url")
     command.add_argument("--retrieved", required=True)
     command.add_argument("--published")
-    command.add_argument("--rights", choices=("permission_safe", "link_only", "unknown"), default="unknown")
+    command.add_argument(
+        "--rights", choices=("permission_safe", "link_only", "unknown"), default="unknown"
+    )
     command.add_argument("--permission-note", default="")
     command.add_argument("--no-text-index", action="store_true")
-    command = actions.add_parser("batch", help="Append all local sources in a private batch manifest")
+    command = actions.add_parser(
+        "batch", help="Append all local sources in a private batch manifest"
+    )
     command.add_argument("--registry", type=Path, required=True)
     command.add_argument("--manifest", type=Path, required=True)
     command.add_argument("--output", type=Path, required=True)

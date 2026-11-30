@@ -47,7 +47,11 @@ def test_all_matrix_cases_have_unique_truthful_ids_and_bounded_types():
     assert 20 <= len(SCENARIOS) <= MAX_CASES
     assert len({case.id for case in SCENARIOS}) == len(SCENARIOS)
     assert {case.layout for case in SCENARIOS} == {
-        "rules", "rectangles", "fills", "borderless", "broken",
+        "rules",
+        "rectangles",
+        "fills",
+        "borderless",
+        "broken",
     }
     assert {case.rotation for case in SCENARIOS} == {0, 90, 180, 270}
     assert set(HEADERS) == {"date", "fee", "time", "date-and-time"}
@@ -64,14 +68,23 @@ def test_supported_rows_and_fallbacks_are_independently_balanced():
     assert counted["date-and-time"] >= 3
 
 
-@pytest.mark.parametrize("case_id", [
-    "date_rotation_90", "date_rotation_180", "date_rotation_270",
-    "fee_rectangles", "combined_rectangles",
-])
+@pytest.mark.parametrize(
+    "case_id",
+    [
+        "date_rotation_90",
+        "date_rotation_180",
+        "date_rotation_270",
+        "fee_rectangles",
+        "combined_rectangles",
+    ],
+)
 def test_table_geometry_survives_native_pdf_rendering(case_id):
     case = next(case for case in SCENARIOS if case.id == case_id)
     content = render_pdf(
-        case.header, case.original_row, layout=case.layout, rotation=case.rotation,
+        case.header,
+        case.original_row,
+        layout=case.layout,
+        rotation=case.rotation,
     )
     assert content.startswith(b"%PDF-")
     with fitz.open(stream=content, filetype="pdf") as pdf:
@@ -86,8 +99,13 @@ def test_table_geometry_survives_native_pdf_rendering(case_id):
 @pytest.mark.parametrize("layout", ["fills", "borderless"])
 def test_unsupported_unstroked_grids_remain_unjoined(layout):
     case = scenario(
-        f"unruled_{layout}", "date", "2026-12-13",
-        "2026-12-19", "2026-12-20", layout=layout, should_join=False,
+        f"unruled_{layout}",
+        "date",
+        "2026-12-13",
+        "2026-12-19",
+        "2026-12-20",
+        layout=layout,
+        should_join=False,
     )
     result = check_case(case)
     assert result["pass"]
@@ -95,17 +113,20 @@ def test_unsupported_unstroked_grids_remain_unjoined(layout):
     assert result["findings_by_status"].get("confirmed_change", 0) == 0
 
 
-@pytest.mark.parametrize("mutator", [
-    lambda case: replace(case, id=""),
-    lambda case: replace(case, id="contains space"),
-    lambda case: replace(case, id="non_ascii_ह"),
-    lambda case: replace(case, layout="unsupported"),
-    lambda case: replace(case, rotation=15),
-    lambda case: replace(case, expected_kind="unsupported"),
-    lambda case: replace(case, header=("Activity", "Earlier date")),
-    lambda case: replace(case, original_row=("Application deadline",)),
-    lambda case: replace(case, revised_row=("Application deadline",)),
-])
+@pytest.mark.parametrize(
+    "mutator",
+    [
+        lambda case: replace(case, id=""),
+        lambda case: replace(case, id="contains space"),
+        lambda case: replace(case, id="non_ascii_ह"),
+        lambda case: replace(case, layout="unsupported"),
+        lambda case: replace(case, rotation=15),
+        lambda case: replace(case, expected_kind="unsupported"),
+        lambda case: replace(case, header=("Activity", "Earlier date")),
+        lambda case: replace(case, original_row=("Application deadline",)),
+        lambda case: replace(case, revised_row=("Application deadline",)),
+    ],
+)
 def test_bad_synthetic_case_definitions_fail_closed(mutator):
     invalid = mutator(SCENARIOS[0])
     with pytest.raises(ValueError):
@@ -189,11 +210,21 @@ def test_cli_rejects_unknown_case_before_running(capsys):
 def test_cli_subprocess_runs_without_cloud_or_local_pdf_dependencies():
     root = Path(__file__).resolve().parents[2]
     command = [
-        sys.executable, str(root / "backend/benchmarks/native_table_matrix.py"),
-        "--json", "--case", "date_iso", "--case", "combined_iso",
+        sys.executable,
+        str(root / "backend/benchmarks/native_table_matrix.py"),
+        "--json",
+        "--case",
+        "date_iso",
+        "--case",
+        "combined_iso",
     ]
     result = subprocess.run(
-        command, cwd=root, capture_output=True, text=True, timeout=30, check=True,
+        command,
+        cwd=root,
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=True,
     )
     payload = json.loads(result.stdout)
     assert payload["synthetic_cases"] == payload["passing_cases"] == 2
@@ -203,7 +234,11 @@ def test_cli_subprocess_runs_without_cloud_or_local_pdf_dependencies():
 
 def test_table_audit_never_promotes_unsupported_currency_values():
     case = scenario(
-        "unsupported_currency", "fee", "USD 300", "USD 450", "USD 500",
+        "unsupported_currency",
+        "fee",
+        "USD 300",
+        "USD 450",
+        "USD 500",
         should_join=False,
     )
     result = check_case(case)
@@ -253,11 +288,14 @@ def test_multirow_scenarios_cover_header_changes_and_interrupted_inheritance():
     assert all(len(case.original_rows) == len(case.revised_rows) for case in SEQUENCES)
 
 
-@pytest.mark.parametrize("name", [
-    "invalid_value_breaks_header_inheritance",
-    "unrelated_row_breaks_header_inheritance",
-    "repeated_header_restores_inheritance",
-])
+@pytest.mark.parametrize(
+    "name",
+    [
+        "invalid_value_breaks_header_inheritance",
+        "unrelated_row_breaks_header_inheritance",
+        "repeated_header_restores_inheritance",
+    ],
+)
 def test_interrupted_rows_are_not_silently_repaired_by_order(name):
     case = next(item for item in SEQUENCES if item.id == name)
     result = check_sequence(case)
@@ -284,22 +322,25 @@ def test_generator_rejects_out_of_budget_multirow_documents(count):
         render_rows_pdf(rows, layout="rules", rotation=0)
 
 
-@pytest.mark.parametrize("mutation", [
-    lambda case: replace(case, id=""),
-    lambda case: replace(case, id="non_ascii_तारीख"),
-    lambda case: replace(case, id="bad spacing"),
-    lambda case: replace(case, original_rows=(HEADERS["date"],)),
-    lambda case: replace(case, revised_rows=(HEADERS["date"],)),
-    lambda case: replace(case, joined_indices=(0,)),
-    lambda case: replace(case, joined_indices=(999,)),
-    lambda case: replace(case, joined_indices=(2, 1)),
-    lambda case: replace(case, joined_indices=(1, 1)),
-    lambda case: replace(case, warning_kinds=("date", "date")),
-    lambda case: replace(case, warning_kinds=("unsupported",)),
-    lambda case: replace(case, layout="hidden"),
-    lambda case: replace(case, rotation=45),
-    lambda case: replace(case, original_rows=(HEADERS["date"], ("bad",))),
-])
+@pytest.mark.parametrize(
+    "mutation",
+    [
+        lambda case: replace(case, id=""),
+        lambda case: replace(case, id="non_ascii_तारीख"),
+        lambda case: replace(case, id="bad spacing"),
+        lambda case: replace(case, original_rows=(HEADERS["date"],)),
+        lambda case: replace(case, revised_rows=(HEADERS["date"],)),
+        lambda case: replace(case, joined_indices=(0,)),
+        lambda case: replace(case, joined_indices=(999,)),
+        lambda case: replace(case, joined_indices=(2, 1)),
+        lambda case: replace(case, joined_indices=(1, 1)),
+        lambda case: replace(case, warning_kinds=("date", "date")),
+        lambda case: replace(case, warning_kinds=("unsupported",)),
+        lambda case: replace(case, layout="hidden"),
+        lambda case: replace(case, rotation=45),
+        lambda case: replace(case, original_rows=(HEADERS["date"], ("bad",))),
+    ],
+)
 def test_bad_multirow_case_definitions_are_rejected(mutation):
     with pytest.raises(ValueError):
         validate_sequences((mutation(SEQUENCES[0]),))
@@ -359,10 +400,12 @@ def test_cli_can_select_only_a_multirow_case(capsys):
 
 
 def test_cli_can_combine_selected_single_and_multirow_cases(capsys):
-    assert main(["--json", "--case", "date_iso",
-                 "--sequence", "unruled_rows_remain_independent"]) == 0
+    assert (
+        main(["--json", "--case", "date_iso", "--sequence", "unruled_rows_remain_independent"]) == 0
+    )
     payload = json.loads(capsys.readouterr().out)
     assert payload["synthetic_cases"] == payload["passing_cases"] == 2
     assert [item["id"] for item in payload["cases"]] == [
-        "date_iso", "unruled_rows_remain_independent",
+        "date_iso",
+        "unruled_rows_remain_independent",
     ]

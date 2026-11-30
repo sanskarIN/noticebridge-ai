@@ -41,8 +41,7 @@ SUMMARY_MESSAGES = {
     "semantic_proposal": (
         "Local AI proposes that these passages may be related. "
         "Neither the pairing nor the official authority is verified.",
-        "स्थानीय AI ने इन अंशों का संभावित संबंध सुझाया है। "
-        "यह मिलान और आधिकारिकता सत्यापित नहीं हैं।",
+        "स्थानीय AI ने इन अंशों का संभावित संबंध सुझाया है। यह मिलान और आधिकारिकता सत्यापित नहीं हैं।",
     ),
 }
 

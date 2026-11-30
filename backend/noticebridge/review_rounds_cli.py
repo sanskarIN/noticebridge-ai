@@ -27,13 +27,19 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from .review_rounds import (
-    ReviewRoundsError, assess_round_submissions, derived_coordinator_key,
-    make_rounds, verify_rounds,
-)
 from .review_packets import validate_packet, validate_submission
+from .review_rounds import (
+    ReviewRoundsError,
+    assess_round_submissions,
+    derived_coordinator_key,
+    make_rounds,
+    verify_rounds,
+)
 from .review_wire import (
-    ReviewWireError, canonical_digest, private_read, private_write,
+    ReviewWireError,
+    canonical_digest,
+    private_read,
+    private_write,
 )
 
 
@@ -59,15 +65,21 @@ def _write(path: Path, payload: object) -> None:
     try:
         private_write(path, payload)
     except ReviewWireError as exc:
-        raise ReviewRoundsCliError("Cannot create private output without overwriting a file") from exc
+        raise ReviewRoundsCliError(
+            "Cannot create private output without overwriting a file"
+        ) from exc
 
 
 def _plan(path: Path, packet: dict) -> tuple[dict, list[dict]]:
     raw = _load(path)
     if type(raw) is not dict:
         raise ReviewRoundsCliError("The review-round plan is invalid")
-    rounds = make_rounds(packet, raw.get("reviewer_pseudonyms", []),
-                         max_cases=raw.get("max_cases_per_round"), seed=raw.get("seed"))[1]
+    rounds = make_rounds(
+        packet,
+        raw.get("reviewer_pseudonyms", []),
+        max_cases=raw.get("max_cases_per_round"),
+        seed=raw.get("seed"),
+    )[1]
     verify_rounds(raw, packet, rounds)
     return raw, rounds
 
@@ -75,12 +87,17 @@ def _plan(path: Path, packet: dict) -> tuple[dict, list[dict]]:
 def _args(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     common = argparse.ArgumentParser(add_help=False)
-    common.add_argument("--packet", type=Path, required=True,
-                        help="Locally retained complete blinded packet")
+    common.add_argument(
+        "--packet", type=Path, required=True, help="Locally retained complete blinded packet"
+    )
     cmds = parser.add_subparsers(dest="command", required=True)
     plan = cmds.add_parser("plan", parents=[common], help="Make a private assignment plan")
-    plan.add_argument("--reviewer", action="append", required=True,
-                      help="Distinct reviewer pseudonym, repeat for each reviewer")
+    plan.add_argument(
+        "--reviewer",
+        action="append",
+        required=True,
+        help="Distinct reviewer pseudonym, repeat for each reviewer",
+    )
     plan.add_argument("--max-cases", type=int, default=20)
     plan.add_argument("--seed", default="review-round-1")
     plan.add_argument("--output", required=True, type=Path)
@@ -88,18 +105,31 @@ def _args(argv: list[str] | None) -> argparse.Namespace:
         sub = cmds.add_parser(name, parents=[common], help=f"Offline {name} command")
         sub.add_argument("--plan", type=Path, required=True)
         if name in ("packet", "key"):
-            sub.add_argument("--round", required=True,
-                             help="Exact round identifier printed in the private plan")
+            sub.add_argument(
+                "--round", required=True, help="Exact round identifier printed in the private plan"
+            )
             sub.add_argument("--output", required=True, type=Path)
         if name == "key":
-            sub.add_argument("--coordinator", required=True, type=Path,
-                             help="Private original coordinator key; never give to reviewers")
+            sub.add_argument(
+                "--coordinator",
+                required=True,
+                type=Path,
+                help="Private original coordinator key; never give to reviewers",
+            )
         if name in ("verify", "assess"):
-            sub.add_argument("--rounds-dir", type=Path, required=True,
-                             help="Private directory containing round-0001.json files")
+            sub.add_argument(
+                "--rounds-dir",
+                type=Path,
+                required=True,
+                help="Private directory containing round-0001.json files",
+            )
         if name == "assess":
-            sub.add_argument("--reviews-dir", type=Path, required=True,
-                             help="Private directory with round-0001-first/second.json files")
+            sub.add_argument(
+                "--reviews-dir",
+                type=Path,
+                required=True,
+                help="Private directory with round-0001-first/second.json files",
+            )
             sub.add_argument("--output", required=True, type=Path)
     return parser.parse_args(argv)
 
@@ -136,8 +166,7 @@ def command(argv: list[str] | None = None) -> dict[str, Any]:
     args = _args(argv)
     packet = _source(args.packet)
     if args.command == "plan":
-        plan, _ = make_rounds(packet, args.reviewer, max_cases=args.max_cases,
-                              seed=args.seed)
+        plan, _ = make_rounds(packet, args.reviewer, max_cases=args.max_cases, seed=args.seed)
         _write(args.output, plan)
         return _public_summary(plan)
     plan, generated = _plan(args.plan, packet)
@@ -146,17 +175,23 @@ def command(argv: list[str] | None = None) -> dict[str, Any]:
         index = _round_index(plan, args.round)
         derived = generated[index]
         _write(args.output, derived)
-        return {**summary, "round_id": args.round,
-                "derived_packet_sha256": canonical_digest(derived),
-                "round_case_count": len(derived["cases"])}
+        return {
+            **summary,
+            "round_id": args.round,
+            "derived_packet_sha256": canonical_digest(derived),
+            "round_case_count": len(derived["cases"]),
+        }
     if args.command == "key":
         index = _round_index(plan, args.round)
         root_key = _load(args.coordinator)
         derived = derived_coordinator_key(root_key, packet, generated[index])
         _write(args.output, derived)
-        return {**summary, "round_id": args.round,
-                "coordinator_key_sha256": canonical_digest(derived),
-                "key_is_private": True}
+        return {
+            **summary,
+            "round_id": args.round,
+            "coordinator_key_sha256": canonical_digest(derived),
+            "key_is_private": True,
+        }
     rounds = _load_rounds(args.rounds_dir, plan, packet)
     if args.command == "verify":
         return {**summary, "blinded_round_packets_verified": len(rounds)}

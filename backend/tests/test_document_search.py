@@ -8,8 +8,16 @@ import pymupdf
 import pytest
 
 from noticebridge.document_search import (
-    MAX_QUERY_CHARS, DocumentSearchError, _chunks, _normalize, _requested_roles,
-    _tokenize, build_index, extract_document, search_documents, search_pdf_pair,
+    MAX_QUERY_CHARS,
+    DocumentSearchError,
+    _chunks,
+    _normalize,
+    _requested_roles,
+    _tokenize,
+    build_index,
+    extract_document,
+    search_documents,
+    search_pdf_pair,
 )
 
 
@@ -31,26 +39,42 @@ def digest(data):
 @pytest.fixture
 def sources():
     return (
-        make_pdf([
-            ["Registration deadline for science candidates: 10 June 2026.",
-             "Examination fee for applicants is INR 200."],
-            ["Applicants must submit original proof of residence."],
-        ]),
-        make_pdf([
-            ["Registration deadline for science candidates: 20 June 2026.",
-             "Examination fee for applicants is INR 250."],
-            ["Applicants may submit original proof of residence."],
-        ]),
+        make_pdf(
+            [
+                [
+                    "Registration deadline for science candidates: 10 June 2026.",
+                    "Examination fee for applicants is INR 200.",
+                ],
+                ["Applicants must submit original proof of residence."],
+            ]
+        ),
+        make_pdf(
+            [
+                [
+                    "Registration deadline for science candidates: 20 June 2026.",
+                    "Examination fee for applicants is INR 250.",
+                ],
+                ["Applicants may submit original proof of residence."],
+            ]
+        ),
     )
 
 
 def corpus(sources):
     old, new = sources
     first = extract_document(
-        old, role="original", sha256=digest(old), filename="original.pdf", expected_pages=2,
+        old,
+        role="original",
+        sha256=digest(old),
+        filename="original.pdf",
+        expected_pages=2,
     )
     second = extract_document(
-        new, role="revised", sha256=digest(new), filename="revised.pdf", expected_pages=2,
+        new,
+        role="revised",
+        sha256=digest(new),
+        filename="revised.pdf",
+        expected_pages=2,
     )
     return build_index(first, second)
 
@@ -184,7 +208,11 @@ def test_disallowed_role_is_rejected_before_opening_pdf(sources):
     old = sources[0]
     with pytest.raises(DocumentSearchError, match="Unknown source"):
         extract_document(
-            old, role="extra", sha256=digest(old), filename="x.pdf", expected_pages=2,
+            old,
+            role="extra",
+            sha256=digest(old),
+            filename="x.pdf",
+            expected_pages=2,
         )
 
 
@@ -192,16 +220,22 @@ def test_changed_sha256_fails_closed_before_parsing(sources):
     old = sources[0]
     with pytest.raises(DocumentSearchError, match="fingerprint"):
         extract_document(
-            old, role="original", sha256="a" * 64,
-            filename="original.pdf", expected_pages=2,
+            old,
+            role="original",
+            sha256="a" * 64,
+            filename="original.pdf",
+            expected_pages=2,
         )
 
 
 def test_empty_data_is_rejected(sources):
     with pytest.raises(DocumentSearchError, match="nonempty"):
         extract_document(
-            b"", role="original", sha256=digest(b""),
-            filename="original.pdf", expected_pages=2,
+            b"",
+            role="original",
+            sha256=digest(b""),
+            filename="original.pdf",
+            expected_pages=2,
         )
 
 
@@ -209,8 +243,11 @@ def test_bytes_without_pdf_signature_are_rejected(sources):
     data = b"ordinary text not a PDF"
     with pytest.raises(DocumentSearchError, match="recognized PDF"):
         extract_document(
-            data, role="original", sha256=digest(data),
-            filename="original.pdf", expected_pages=2,
+            data,
+            role="original",
+            sha256=digest(data),
+            filename="original.pdf",
+            expected_pages=2,
         )
 
 
@@ -218,8 +255,11 @@ def test_report_page_count_mismatch_is_rejected(sources):
     data = sources[0]
     with pytest.raises(DocumentSearchError, match="page count differs"):
         extract_document(
-            data, role="original", sha256=digest(data),
-            filename="original.pdf", expected_pages=1,
+            data,
+            role="original",
+            sha256=digest(data),
+            filename="original.pdf",
+            expected_pages=1,
         )
 
 
@@ -228,8 +268,11 @@ def test_invalid_report_page_count_is_rejected(sources, expected):
     data = sources[0]
     with pytest.raises(DocumentSearchError, match="page count is not supported"):
         extract_document(
-            data, role="original", sha256=digest(data),
-            filename="original.pdf", expected_pages=expected,
+            data,
+            role="original",
+            sha256=digest(data),
+            filename="original.pdf",
+            expected_pages=expected,
         )
 
 
@@ -237,23 +280,30 @@ def test_password_protected_pdf_is_rejected_without_secret_leak():
     pdf = pymupdf.open()
     pdf.new_page().insert_text((40, 50), "Sensitive notice contents")
     data = pdf.tobytes(
-        encryption=pymupdf.PDF_ENCRYPT_AES_256, owner_pw="owner", user_pw="private",
+        encryption=pymupdf.PDF_ENCRYPT_AES_256,
+        owner_pw="owner",
+        user_pw="private",
     )
     pdf.close()
     with pytest.raises(DocumentSearchError, match="Password-protected") as error:
         extract_document(
-            data, role="original", sha256=digest(data),
-            filename="original.pdf", expected_pages=1,
+            data,
+            role="original",
+            sha256=digest(data),
+            filename="original.pdf",
+            expected_pages=1,
         )
     assert "Sensitive" not in str(error.value)
 
 
 def test_image_only_pdf_produces_uncovered_page_warning():
     data = make_pdf([[], ["Application fee INR 250"]])
-    first = extract_document(data, role="original", sha256=digest(data),
-                             filename="first.pdf", expected_pages=2)
-    second = extract_document(data, role="revised", sha256=digest(data),
-                              filename="second.pdf", expected_pages=2)
+    first = extract_document(
+        data, role="original", sha256=digest(data), filename="first.pdf", expected_pages=2
+    )
+    second = extract_document(
+        data, role="revised", sha256=digest(data), filename="second.pdf", expected_pages=2
+    )
     assert first.pages_without_text == (1,)
     answer = search_documents(build_index(first, second), "application fee")
     assert answer.uncovered_pages["original"] == [1]
@@ -262,10 +312,12 @@ def test_image_only_pdf_produces_uncovered_page_warning():
 
 def test_pdf_pages_with_no_text_do_not_generate_invented_quotes():
     data = make_pdf([[]])
-    first = extract_document(data, role="original", sha256=digest(data),
-                             filename="first.pdf", expected_pages=1)
-    second = extract_document(data, role="revised", sha256=digest(data),
-                              filename="second.pdf", expected_pages=1)
+    first = extract_document(
+        data, role="original", sha256=digest(data), filename="first.pdf", expected_pages=1
+    )
+    second = extract_document(
+        data, role="revised", sha256=digest(data), filename="second.pdf", expected_pages=1
+    )
     answer = search_documents(build_index(first, second), "registration deadline")
     assert answer.status == "no_evidence"
     assert answer.hits == ()
@@ -290,15 +342,18 @@ def test_normalization_and_token_aliases_are_deterministic():
     assert _tokenize("unknown unknown unknown") == ("unknown",)
 
 
-@pytest.mark.parametrize(("question", "roles"), [
-    ("original deadline", ("original",)),
-    ("earlier document fee", ("original",)),
-    ("updated deadline", ("revised",)),
-    ("latest fee", ("revised",)),
-    ("compare registration", ("original", "revised")),
-    ("both sources", ("original", "revised")),
-    ("deadline", ("original", "revised")),
-])
+@pytest.mark.parametrize(
+    ("question", "roles"),
+    [
+        ("original deadline", ("original",)),
+        ("earlier document fee", ("original",)),
+        ("updated deadline", ("revised",)),
+        ("latest fee", ("revised",)),
+        ("compare registration", ("original", "revised")),
+        ("both sources", ("original", "revised")),
+        ("deadline", ("original", "revised")),
+    ],
+)
 def test_role_detection_is_explicit(question, roles):
     assert _requested_roles(question) == roles
 
@@ -306,9 +361,14 @@ def test_role_detection_is_explicit(question, roles):
 def test_pair_search_reuses_exact_bytes_for_all_questions(sources):
     old, new = sources
     answers = search_pdf_pair(
-        old, new, original_sha256=digest(old), revised_sha256=digest(new),
-        original_filename="original.pdf", revised_filename="revised.pdf",
-        original_pages=2, revised_pages=2,
+        old,
+        new,
+        original_sha256=digest(old),
+        revised_sha256=digest(new),
+        original_filename="original.pdf",
+        revised_filename="revised.pdf",
+        original_pages=2,
+        revised_pages=2,
         questions=["Registration deadline", "Application fee", "residence proof"],
     )
     assert len(answers) == 3
@@ -316,14 +376,20 @@ def test_pair_search_reuses_exact_bytes_for_all_questions(sources):
     assert all(answer.searched_pages == 4 for answer in answers)
 
 
-@pytest.mark.parametrize("questions", [[], [""], [" "] , ["x"] * 21, [42], "deadline"])
+@pytest.mark.parametrize("questions", [[], [""], [" "], ["x"] * 21, [42], "deadline"])
 def test_pair_search_rejects_invalid_question_set_before_pdf_parse(sources, questions):
     old, new = sources
     with pytest.raises(DocumentSearchError):
         search_pdf_pair(
-            old, new, original_sha256=digest(old), revised_sha256=digest(new),
-            original_filename="original.pdf", revised_filename="revised.pdf",
-            original_pages=2, revised_pages=2, questions=questions,
+            old,
+            new,
+            original_sha256=digest(old),
+            revised_sha256=digest(new),
+            original_filename="original.pdf",
+            revised_filename="revised.pdf",
+            original_pages=2,
+            revised_pages=2,
+            questions=questions,
         )
 
 

@@ -85,8 +85,7 @@ def _packet(path: Path) -> dict:
 
 def _journal(path: Path, packet: dict) -> dict:
     try:
-        return parse_journal(_input(path, limit=MAX_JOURNAL_BYTES,
-                                    label="journal"), packet)
+        return parse_journal(_input(path, limit=MAX_JOURNAL_BYTES, label="journal"), packet)
     except JournalError as exc:
         raise JournalCliError("The review journal cannot be verified against its packet") from exc
 
@@ -97,7 +96,9 @@ def _write(path: Path, payload: dict) -> str:
     try:
         return private_write(path, payload, limit=MAX_IMPORT_BYTES)
     except (ReviewWireError, OSError) as exc:
-        raise JournalCliError("Private output could not be created without overwriting a file") from exc
+        raise JournalCliError(
+            "Private output could not be created without overwriting a file"
+        ) from exc
 
 
 def _summary(journal: dict, packet: dict) -> dict[str, Any]:
@@ -113,8 +114,9 @@ def _summary(journal: dict, packet: dict) -> dict[str, Any]:
 def _args(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     common = argparse.ArgumentParser(add_help=False)
-    common.add_argument("--packet", type=Path, required=True,
-                        help="Locally retained blinded review packet JSON")
+    common.add_argument(
+        "--packet", type=Path, required=True, help="Locally retained blinded review packet JSON"
+    )
     actions = parser.add_subparsers(dest="command", required=True)
     init = actions.add_parser("init", parents=[common], help="Start a new unlabelled journal")
     init.add_argument("--reviewer", required=True, help="Local reviewer pseudonym")
@@ -134,8 +136,11 @@ def _args(argv: list[str] | None) -> argparse.Namespace:
         if action == "note":
             sub.add_argument("--note", required=True)
         if action == "submit":
-            sub.add_argument("--confirm-human-review", action="store_true",
-                             help="Confirm that a person independently inspected source PDFs")
+            sub.add_argument(
+                "--confirm-human-review",
+                action="store_true",
+                help="Confirm that a person independently inspected source PDFs",
+            )
     merge = actions.add_parser("merge", parents=[common], help="Merge disjoint offline forks")
     for label in ("base", "first", "second"):
         merge.add_argument("--" + label, type=Path, required=True)
@@ -152,8 +157,10 @@ def command(argv: list[str] | None = None) -> dict[str, Any]:
         return _summary(result, packet)
     if args.command == "merge":
         result = merge_disjoint_journals(
-            _journal(args.base, packet), _journal(args.first, packet),
-            _journal(args.second, packet), packet,
+            _journal(args.base, packet),
+            _journal(args.first, packet),
+            _journal(args.second, packet),
+            packet,
         )
         _write(args.output, result)
         return _summary(result, packet)
@@ -167,19 +174,23 @@ def command(argv: list[str] | None = None) -> dict[str, Any]:
         submission = complete_submission(journal, packet)
         _write(args.output, submission)
         summary = _summary(journal, packet)
-        return {**summary, "submission_sha256": canonical_digest(submission),
-                "submission_complete": True}
+        return {
+            **summary,
+            "submission_sha256": canonical_digest(submission),
+            "submission_complete": True,
+        }
     payload: dict[str, Any] = {}
     case: str | None = getattr(args, "case", None)
     if args.command == "decide":
         payload = {
-            "relation": args.relation, "change_kind": args.change_kind,
-            "inspection": args.inspection, "note": args.note,
+            "relation": args.relation,
+            "change_kind": args.change_kind,
+            "inspection": args.inspection,
+            "note": args.note,
         }
     elif args.command == "note":
         payload = {"note": args.note}
-    result = append_event(journal, packet, action=args.command,
-                          case_id=case, payload=payload)
+    result = append_event(journal, packet, action=args.command, case_id=case, payload=payload)
     _write(args.output, result)
     return _summary(result, packet)
 

@@ -4,6 +4,7 @@ Create with --confirm-permission only after checking source redistribution
 rights. None of these commands uploads PDFs, invokes AI, or verifies an issuer.
 A reviewer receives the packet and source PDFs, never the coordinator key.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -13,8 +14,14 @@ import sys
 from pathlib import Path
 
 from .review_handoff import (
-    MAX_ARCHIVE_BYTES, MAX_PACKET_BYTES, MAX_PDF_BYTES, HandoffError,
-    create_handoff, handoff_summary, open_handoff, read_regular_private,
+    MAX_ARCHIVE_BYTES,
+    MAX_PACKET_BYTES,
+    MAX_PDF_BYTES,
+    HandoffError,
+    create_handoff,
+    handoff_summary,
+    open_handoff,
+    read_regular_private,
     write_private_archive,
 )
 from .review_wire import ReviewWireError, strict_json
@@ -26,8 +33,9 @@ class HandoffCliError(ValueError):
 
 def _load_packet(path: Path) -> dict:
     try:
-        value = strict_json(read_regular_private(path, cap=MAX_PACKET_BYTES),
-                            limit=MAX_PACKET_BYTES)
+        value = strict_json(
+            read_regular_private(path, cap=MAX_PACKET_BYTES), limit=MAX_PACKET_BYTES
+        )
     except ReviewWireError as exc:
         raise HandoffCliError("Blinded packet must contain bounded strict JSON") from exc
     if type(value) is not dict:
@@ -35,8 +43,14 @@ def _load_packet(path: Path) -> dict:
     return value
 
 
-def pack(packet_path: Path, original_path: Path, revised_path: Path,
-         destination: Path, *, confirm_permission: bool) -> dict:
+def pack(
+    packet_path: Path,
+    original_path: Path,
+    revised_path: Path,
+    destination: Path,
+    *,
+    confirm_permission: bool,
+) -> dict:
     """Package the supplied PDF bytes only after explicit export confirmation."""
     if confirm_permission is not True:
         raise HandoffCliError("Confirm permission to distribute both private PDF sources")
@@ -65,6 +79,7 @@ def unpack(path: Path, destination: Path) -> dict:
     if not destination.parent.is_dir() or destination.exists() or destination.is_symlink():
         raise HandoffCliError("Extract destination must be a new local directory")
     from .review_wire import canonical_bytes
+
     entries = {
         "packet.json": canonical_bytes(packet) + b"\n",
         "original.pdf": pdfs["original"],
@@ -110,8 +125,11 @@ def main(argv: list[str] | None = None) -> int:
     packing.add_argument("original", type=Path)
     packing.add_argument("revised", type=Path)
     packing.add_argument("--output", type=Path, required=True)
-    packing.add_argument("--confirm-permission", action="store_true",
-                         help="I checked permission to send these exact source PDFs")
+    packing.add_argument(
+        "--confirm-permission",
+        action="store_true",
+        help="I checked permission to send these exact source PDFs",
+    )
     inspection = sub.add_parser("inspect", help="Verify a ZIP and show quote-free summary")
     inspection.add_argument("archive", type=Path)
     extraction = sub.add_parser("unpack", help="Extract a verified ZIP into a new local directory")
@@ -120,8 +138,13 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         if args.command == "pack":
-            summary = pack(args.packet, args.original, args.revised, args.output,
-                           confirm_permission=args.confirm_permission)
+            summary = pack(
+                args.packet,
+                args.original,
+                args.revised,
+                args.output,
+                confirm_permission=args.confirm_permission,
+            )
         elif args.command == "inspect":
             summary = inspect(args.archive)
         else:

@@ -4,19 +4,33 @@ from __future__ import annotations
 
 import copy
 import dataclasses
-import math
 
 import pytest
-
-from noticebridge.release_gate import (
-    CANDIDATE_KIND, PLAN_KIND, REPORT_KIND, RELEASE_GATES, REQUIRED_CI_JOBS,
-    ReleaseGateError, Thresholds, assess, blank_candidate, default_thresholds,
-    load_plan, make_plan, plan_digest, score_pair_labels, thresholds_from_wire,
-    validate_candidate,
-)
-from noticebridge.corpus_registry import new_registry
 from release_fixtures import (
-    corpus_with_pair, human_reviews, inputs, relaxed_thresholds,
+    corpus_with_pair,
+    human_reviews,
+    inputs,
+    relaxed_thresholds,
+)
+
+from noticebridge.corpus_registry import new_registry
+from noticebridge.release_gate import (
+    CANDIDATE_KIND,
+    PLAN_KIND,
+    RELEASE_GATES,
+    REPORT_KIND,
+    REQUIRED_CI_JOBS,
+    ReleaseGateError,
+    Thresholds,
+    assess,
+    blank_candidate,
+    default_thresholds,
+    load_plan,
+    make_plan,
+    plan_digest,
+    score_pair_labels,
+    thresholds_from_wire,
+    validate_candidate,
 )
 
 
@@ -78,8 +92,11 @@ def test_plan_cannot_be_declared_for_mutable_corpus():
 
 def test_plan_pins_exact_registry_snapshot_and_candidate_reference():
     registry = corpus_with_pair()
-    plan = make_plan(registry, candidate_reference="v0.1.0-local-candidate",
-                     note="Prototype acceptance plan before held-out evaluation")
+    plan = make_plan(
+        registry,
+        candidate_reference="v0.1.0-local-candidate",
+        note="Prototype acceptance plan before held-out evaluation",
+    )
     assert plan.kind == PLAN_KIND
     assert plan.operator_predeclared
     assert plan.approved_for_release is False
@@ -110,14 +127,24 @@ def test_plan_must_use_original_frozen_corpus_version():
         assess(plan, different, candidate, reviews)
 
 
-@pytest.mark.parametrize("field,value", [
-    ("kind", "other"), ("schema_version", 2), ("schema_version", True),
-    ("schema_version", "1"), ("operator_predeclared", False),
-    ("operator_predeclared", 1), ("approved_for_release", True),
-    ("approved_for_release", None), ("corpus_sha256", "sha"),
-    ("candidate_reference", ""), ("candidate_reference", " "),
-    ("candidate_reference", "x" * 151), ("note", "x" * 801),
-])
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("kind", "other"),
+        ("schema_version", 2),
+        ("schema_version", True),
+        ("schema_version", "1"),
+        ("operator_predeclared", False),
+        ("operator_predeclared", 1),
+        ("approved_for_release", True),
+        ("approved_for_release", None),
+        ("corpus_sha256", "sha"),
+        ("candidate_reference", ""),
+        ("candidate_reference", " "),
+        ("candidate_reference", "x" * 151),
+        ("note", "x" * 801),
+    ],
+)
 def test_invalid_plan_schema_rejected(field, value):
     plan = make_plan(corpus_with_pair(), candidate_reference="sample")
     raw = plan.to_dict()
@@ -137,31 +164,34 @@ def test_plan_rejects_extra_or_missing_fields():
         load_plan(raw)
 
 
-@pytest.mark.parametrize("field,value", [
-    ("min_heldout_event_families", -1),
-    ("min_heldout_event_families", 1201),
-    ("min_heldout_event_families", True),
-    ("min_heldout_issuers", 201),
-    ("min_independently_reviewed_cases", "10"),
-    ("max_unresolved_human_cases", -1),
-    ("max_cross_cohort_near_duplicate_pairs", True),
-    ("max_unsupported_confirmed_changes", 200001),
-    ("max_wrong_source_pages", -1),
-    ("min_confirmed_pair_precision", float("nan")),
-    ("min_confirmed_pair_precision", float("inf")),
-    ("min_confirmed_pair_precision", -1),
-    ("min_confirmed_pair_precision", 1.1),
-    ("min_material_change_recall", -0.01),
-    ("min_question_precision", None),
-    ("min_question_recall", "0.8"),
-    ("min_question_citation_precision", True),
-    ("min_source_search_precision", 1.2),
-    ("min_source_search_recall", -0.01),
-    ("require_four_ci_jobs", 1),
-    ("require_manual_windows_smoke", "yes"),
-    ("require_threat_model_review", 0),
-    ("require_demo_permissions", None),
-])
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("min_heldout_event_families", -1),
+        ("min_heldout_event_families", 1201),
+        ("min_heldout_event_families", True),
+        ("min_heldout_issuers", 201),
+        ("min_independently_reviewed_cases", "10"),
+        ("max_unresolved_human_cases", -1),
+        ("max_cross_cohort_near_duplicate_pairs", True),
+        ("max_unsupported_confirmed_changes", 200001),
+        ("max_wrong_source_pages", -1),
+        ("min_confirmed_pair_precision", float("nan")),
+        ("min_confirmed_pair_precision", float("inf")),
+        ("min_confirmed_pair_precision", -1),
+        ("min_confirmed_pair_precision", 1.1),
+        ("min_material_change_recall", -0.01),
+        ("min_question_precision", None),
+        ("min_question_recall", "0.8"),
+        ("min_question_citation_precision", True),
+        ("min_source_search_precision", 1.2),
+        ("min_source_search_recall", -0.01),
+        ("require_four_ci_jobs", 1),
+        ("require_manual_windows_smoke", "yes"),
+        ("require_threat_model_review", 0),
+        ("require_demo_permissions", None),
+    ],
+)
 def test_threshold_types_and_range_checked_before_scoring(field, value):
     raw = default_thresholds().to_dict()
     raw[field] = value
@@ -203,19 +233,24 @@ def test_imported_candidate_cannot_be_reused_after_plan_change():
         validate_candidate(candidate, plan=altered_plan)
 
 
-@pytest.mark.parametrize("field,value", [
-    ("kind", "official-release"), ("schema_version", 2),
-    ("schema_version", True), ("plan_sha256", "a" * 64),
-    ("corpus_sha256", "a" * 64),
-    ("candidate_reference", "different"),
-    ("evidence_self_attested", False),
-    ("evidence_self_attested", 1),
-    ("engineer_release_approved", True),
-    ("engineer_release_approved", "false"),
-    ("manual_windows_smoke", "passed"),
-    ("threat_model_manually_reviewed", 1),
-    ("demo_reuse_permissions_checked", None),
-])
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("kind", "official-release"),
+        ("schema_version", 2),
+        ("schema_version", True),
+        ("plan_sha256", "a" * 64),
+        ("corpus_sha256", "a" * 64),
+        ("candidate_reference", "different"),
+        ("evidence_self_attested", False),
+        ("evidence_self_attested", 1),
+        ("engineer_release_approved", True),
+        ("engineer_release_approved", "false"),
+        ("manual_windows_smoke", "passed"),
+        ("threat_model_manually_reviewed", 1),
+        ("demo_reuse_permissions_checked", None),
+    ],
+)
 def test_tampered_candidate_fields_fail_closed(field, value):
     registry, plan, candidate, reviews = inputs()
     candidate[field] = value
@@ -234,12 +269,15 @@ def test_candidate_rejects_extra_fields_and_dropped_ci_job():
         validate_candidate(candidate, plan=plan)
 
 
-@pytest.mark.parametrize("field,value", [
-    ("linux_backend", "queued"),
-    ("windows_backend", "success"),
-    ("frontend_build", True),
-    ("chromium_browser", 1),
-])
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("linux_backend", "queued"),
+        ("windows_backend", "success"),
+        ("frontend_build", True),
+        ("chromium_browser", 1),
+    ],
+)
 def test_unrecognized_ci_states_cannot_pass_as_green(field, value):
     registry, plan, candidate, _ = inputs()
     candidate["ci_jobs"][field] = value
@@ -249,7 +287,8 @@ def test_unrecognized_ci_states_cannot_pass_as_green(field, value):
 
 def test_failing_required_ci_job_blocks_engineering_gates():
     registry, plan, candidate, reviews = inputs(
-        thresholds=dataclasses.replace(relaxed_thresholds(), require_four_ci_jobs=True))
+        thresholds=dataclasses.replace(relaxed_thresholds(), require_four_ci_jobs=True)
+    )
     for job in REQUIRED_CI_JOBS:
         candidate["ci_jobs"][job] = "passed"
     assert assess(plan, registry, candidate, reviews)["passed_engineering_gates"]
@@ -260,14 +299,18 @@ def test_failing_required_ci_job_blocks_engineering_gates():
 
 
 def test_manual_windows_threat_and_demo_checks_are_independent():
-    flags = dataclasses.replace(relaxed_thresholds(),
-                                require_manual_windows_smoke=True,
-                                require_threat_model_review=True,
-                                require_demo_permissions=True)
+    flags = dataclasses.replace(
+        relaxed_thresholds(),
+        require_manual_windows_smoke=True,
+        require_threat_model_review=True,
+        require_demo_permissions=True,
+    )
     reg, plan, candidate, reviews = inputs(thresholds=flags)
     first = assess(plan, reg, candidate, reviews)
-    assert all(item in first["failed_gates"] for item in (
-        "manual_windows_smoke_test", "threat_model_review", "demo_permissions"))
+    assert all(
+        item in first["failed_gates"]
+        for item in ("manual_windows_smoke_test", "threat_model_review", "demo_permissions")
+    )
     candidate["manual_windows_smoke"] = True
     second = assess(plan, reg, candidate, reviews)
     assert "manual_windows_smoke_test" not in second["failed_gates"]
@@ -358,9 +401,9 @@ def test_empty_review_set_fails_minimum_sample_gate():
 
 
 def test_actual_q_and_a_scores_below_threshold_block_gate():
-    thresholds = dataclasses.replace(relaxed_thresholds(),
-                                     min_question_precision=0.95,
-                                     min_question_recall=0.9)
+    thresholds = dataclasses.replace(
+        relaxed_thresholds(), min_question_precision=0.95, min_question_recall=0.9
+    )
     reg, plan, candidate, reviews = inputs(thresholds=thresholds)
     candidate["question_evaluation"]["exact_id_precision"] = 0.9
     result = assess(plan, reg, candidate, reviews)
@@ -370,7 +413,9 @@ def test_actual_q_and_a_scores_below_threshold_block_gate():
 
 def test_missing_q_and_a_evaluation_never_passes_zero_threshold():
     reg, plan, candidate, reviews = inputs()
-    candidate["question_evaluation"] = blank_candidate(plan=plan, registry=reg)["question_evaluation"]
+    candidate["question_evaluation"] = blank_candidate(plan=plan, registry=reg)[
+        "question_evaluation"
+    ]
     result = assess(plan, reg, candidate, reviews)
     assert "question_answering_precision" in result["failed_gates"]
     assert "question_answering_recall" in result["failed_gates"]
@@ -385,7 +430,9 @@ def test_authority_violation_always_blocks_citation_gate():
 
 def test_source_page_retrieval_gate_must_have_actual_scoring():
     reg, plan, candidate, reviews = inputs()
-    candidate["source_search_evaluation"] = blank_candidate(plan=plan, registry=reg)["source_search_evaluation"]
+    candidate["source_search_evaluation"] = blank_candidate(plan=plan, registry=reg)[
+        "source_search_evaluation"
+    ]
     result = assess(plan, reg, candidate, reviews)
     assert "local_source_search_precision" in result["failed_gates"]
     assert "local_source_search_recall" in result["failed_gates"]
@@ -394,7 +441,9 @@ def test_source_page_retrieval_gate_must_have_actual_scoring():
 def test_wrong_page_citation_budget_is_enforced():
     reg, plan, candidate, reviews = inputs()
     candidate["source_search_evaluation"]["wrong_page_citations"] = 11
-    assert "local_source_search_wrong_pages" in assess(plan, reg, candidate, reviews)["failed_gates"]
+    assert (
+        "local_source_search_wrong_pages" in assess(plan, reg, candidate, reviews)["failed_gates"]
+    )
 
 
 def test_candidate_does_not_allow_false_scores_without_measured_flag():

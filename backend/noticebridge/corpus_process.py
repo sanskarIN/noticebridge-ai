@@ -34,6 +34,7 @@ class CorpusWorkerTimeout(CorpusWorkerError):
 def _decode_worker(raw: bytes, *, sha256: str, page_count: int) -> dict:
     if not 0 < len(raw) <= MAX_RESULT_BYTES:
         raise CorpusWorkerError("Corpus worker response was empty or exceeded limits")
+
     def unique(pairs: list[tuple[str, object]]) -> dict:
         result = {}
         for key, value in pairs:
@@ -41,8 +42,10 @@ def _decode_worker(raw: bytes, *, sha256: str, page_count: int) -> dict:
                 raise CorpusWorkerError("Corpus worker response contained duplicate fields")
             result[key] = value
         return result
+
     def reject_number(_: str) -> None:
         raise CorpusWorkerError("Corpus worker response contained nonfinite numbers")
+
     try:
         result = json.loads(raw, object_pairs_hook=unique, parse_constant=reject_number)
     except CorpusWorkerError:
@@ -51,15 +54,22 @@ def _decode_worker(raw: bytes, *, sha256: str, page_count: int) -> dict:
         raise CorpusWorkerError("Corpus worker returned invalid JSON") from exc
     if result == {"error": "unavailable"}:
         raise CorpusWorkerError("Corpus PDF worker could not produce a native-text signature")
-    if type(result) is not dict or result.keys() != {
-        "schema_version", "text_signature", "authority_verified",
-    } or type(result["schema_version"]) is not int or result["schema_version"] != 1:
+    if (
+        type(result) is not dict
+        or result.keys()
+        != {
+            "schema_version",
+            "text_signature",
+            "authority_verified",
+        }
+        or type(result["schema_version"]) is not int
+        or result["schema_version"] != 1
+    ):
         raise CorpusWorkerError("Corpus worker returned an unexpected response schema")
     if result["authority_verified"] is not False:
         raise CorpusWorkerError("Corpus worker made an unsupported authority claim")
     try:
-        return validate_signature(result["text_signature"], sha256=sha256,
-                                  page_count=page_count)
+        return validate_signature(result["text_signature"], sha256=sha256, page_count=page_count)
     except (SignatureError, ValueError) as exc:
         raise CorpusWorkerError("Corpus worker returned invalid source metadata") from exc
 
@@ -71,18 +81,24 @@ def isolated_signature(pdf_bytes: bytes, *, page_count: int) -> dict[str, Any]:
     if type(page_count) is not int or not 1 <= page_count <= 80:
         raise CorpusWorkerError("Source PDF page count must be between 1 and 80")
     sha256 = hashlib.sha256(pdf_bytes).hexdigest()
-    payload = json.dumps({
-        "schema_version": 1,
-        "base64": base64.b64encode(pdf_bytes).decode("ascii"),
-        "sha256": sha256,
-        "page_count": page_count,
-    }, separators=(",", ":")).encode("utf-8")
+    payload = json.dumps(
+        {
+            "schema_version": 1,
+            "base64": base64.b64encode(pdf_bytes).decode("ascii"),
+            "sha256": sha256,
+            "page_count": page_count,
+        },
+        separators=(",", ":"),
+    ).encode("utf-8")
     try:
         with tempfile.TemporaryFile(mode="w+b") as output:
             process = subprocess.Popen(
                 [sys.executable, "-m", "noticebridge.corpus_worker_entry"],
-                stdin=subprocess.PIPE, stdout=output, stderr=subprocess.DEVNULL,
-                env=_worker_environment(), start_new_session=os.name == "posix",
+                stdin=subprocess.PIPE,
+                stdout=output,
+                stderr=subprocess.DEVNULL,
+                env=_worker_environment(),
+                start_new_session=os.name == "posix",
             )
             job = _windows_job(process)
             try:

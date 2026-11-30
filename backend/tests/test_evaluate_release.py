@@ -36,12 +36,18 @@ def _save(path, payload):
 def corpus(tmp_path, pdf_bytes):
     def case(case_id, issuer):
         pair = {
-            "original_page": 1, "original_text": QUOTE,
-            "revised_page": 1, "revised_text": "Application deadline: 13 December 2026",
+            "original_page": 1,
+            "original_text": QUOTE,
+            "revised_page": 1,
+            "revised_text": "Application deadline: 13 December 2026",
         }
         data = {
-            "id": case_id, "source_kind": "public_notice", "label_method": "independent_human",
-            "review_complete": True, "expected_pairs": [pair], "issuer_group": issuer,
+            "id": case_id,
+            "source_kind": "public_notice",
+            "label_method": "independent_human",
+            "review_complete": True,
+            "expected_pairs": [pair],
+            "issuer_group": issuer,
             "event_group": case_id,
         }
         for role in ("original", "revised"):
@@ -54,9 +60,13 @@ def corpus(tmp_path, pdf_bytes):
 
     cases = [case("case-1", "issuer-1"), case("case-2", "issuer-2")]
     return {
-        "development": _save(tmp_path / "development.json", {
-            "version": 2, "cases": [case("development", "issuer-dev")],
-        }),
+        "development": _save(
+            tmp_path / "development.json",
+            {
+                "version": 2,
+                "cases": [case("development", "issuer-dev")],
+            },
+        ),
         "heldout": tmp_path / "heldout.json",
         "review-a": _save(tmp_path / "a.json", {"version": 2, "cases": cases}),
         "review-b": _save(tmp_path / "b.json", {"version": 2, "cases": cases}),
@@ -68,8 +78,11 @@ def corpus(tmp_path, pdf_bytes):
 
 def _reconcile(corpus, **options):
     _, resolved = reconcile_reviews(
-        corpus["review-a"], corpus["review-b"], reviewer_a=corpus["reviewer-a"],
-        reviewer_b=corpus["reviewer-b"], **options,
+        corpus["review-a"],
+        corpus["review-b"],
+        reviewer_a=corpus["reviewer-a"],
+        reviewer_b=corpus["reviewer-b"],
+        **options,
     )
     assert resolved is not None
     _save(corpus["heldout"], resolved)
@@ -102,7 +115,10 @@ def test_freeze_and_score_real_worker_with_no_quote_output(corpus, capsys):
     assert report["evaluation"]["manifest_sha256"] == report["plan"]["heldout_manifest_sha256"]
     assert report["evaluation"]["ocr_enabled"] is False
     assert report["checks"]["min_precision"] == {
-        "numerator": 2, "denominator": 2, "threshold": 1, "passed": True,
+        "numerator": 2,
+        "denominator": 2,
+        "threshold": 1,
+        "passed": True,
     }
     assert all(check["passed"] for check in report["checks"].values())
 
@@ -156,7 +172,8 @@ def test_split_rules_block_freeze(corpus, capsys, overlap):
         case.update(original=heldout["revised"], original_sha256=heldout["revised_sha256"])
     elif overlap == "declared_event":
         case.update(
-            issuer_group=heldout["issuer_group"].upper(), event_group=heldout["event_group"],
+            issuer_group=heldout["issuer_group"].upper(),
+            event_group=heldout["event_group"],
         )
     elif overlap == "missing_group":
         del case["issuer_group"], case["event_group"]
@@ -171,13 +188,19 @@ def test_split_rules_block_freeze(corpus, capsys, overlap):
     assert not corpus["plan"].exists()
 
 
-@pytest.mark.parametrize(("changes", "message"), [
-    ({"source_kind": "fictional"}, "public_notice or consented"),
-    ({"expected_pairs": []}, "positive pair"),
-    ({"issuer_group": "same-issuer"}, "below min_issuer_groups"),
-])
+@pytest.mark.parametrize(
+    ("changes", "message"),
+    [
+        ({"source_kind": "fictional"}, "public_notice or consented"),
+        ({"expected_pairs": []}, "positive pair"),
+        ({"issuer_group": "same-issuer"}, "below min_issuer_groups"),
+    ],
+)
 def test_corpus_requires_eligible_declarations_and_measurable_diversity(
-    corpus, capsys, changes, message,
+    corpus,
+    capsys,
+    changes,
+    message,
 ):
     for role in ("review-a", "review-b"):
         path = corpus[role]
@@ -197,9 +220,13 @@ def test_adjudicated_labels_are_scored_and_report_gate_failures(corpus, capsys):
     alternate = json.loads(corpus["review-b"].read_bytes())
     alternate["cases"][0]["expected_pairs"] = []
     _save(corpus["review-b"], alternate)
-    decision = _save(corpus["plan"].with_name("adjudication.json"), {
-        "version": 2, "cases": [alternate["cases"][0]],
-    })
+    decision = _save(
+        corpus["plan"].with_name("adjudication.json"),
+        {
+            "version": 2,
+            "cases": [alternate["cases"][0]],
+        },
+    )
     _reconcile(corpus, adjudication_path=decision, adjudicator="reviewer-c")
     options = {"adjudication": decision, "adjudicator": "reviewer-c"}
     digest = _freeze(corpus, capsys, **options)
@@ -218,17 +245,26 @@ def test_manifest_binding_is_checked_before_opening_pdfs(corpus, monkeypatch):
         evaluate_labeled.evaluate_labeled(corpus["heldout"], expected_manifest_sha256="0" * 64)
 
 
-@pytest.mark.parametrize(("true_positive", "false_positive", "threshold"), [
-    (89999, 10001, 0.9),  # A displayed 0.9000 would incorrectly pass.
-    (0, 0, 0),          # Undefined precision still fails a zero minimum.
-])
+@pytest.mark.parametrize(
+    ("true_positive", "false_positive", "threshold"),
+    [
+        (89999, 10001, 0.9),  # A displayed 0.9000 would incorrectly pass.
+        (0, 0, 0),  # Undefined precision still fails a zero minimum.
+    ],
+)
 def test_uses_raw_pair_counts_and_checks_each_coverage_limit(
-    tmp_path, monkeypatch, true_positive, false_positive, threshold,
+    tmp_path,
+    monkeypatch,
+    true_positive,
+    false_positive,
+    threshold,
 ):
     result = {
         "pair_counts": {
-            "true_positive": true_positive, "false_positive": false_positive,
-            "false_negative": 1, "unsupported_confirmed_changes": 0,
+            "true_positive": true_positive,
+            "false_positive": false_positive,
+            "false_negative": 1,
+            "unsupported_confirmed_changes": 0,
         },
         "incomplete_case_count": 1,
         "unchecked_image_case_count": 1,
@@ -246,10 +282,17 @@ def test_uses_raw_pair_counts_and_checks_each_coverage_limit(
         assert report["checks"][key] == {"observed": 1, "threshold": 0, "passed": False}
 
 
-@pytest.mark.parametrize(("key", "invalid"), [
-    ("min_cases", True), ("min_issuer_groups", 0), ("min_precision", float("nan")),
-    ("min_recall", 1.01), ("max_incomplete_cases", -1), ("enable_ocr", 1),
-])
+@pytest.mark.parametrize(
+    ("key", "invalid"),
+    [
+        ("min_cases", True),
+        ("min_issuer_groups", 0),
+        ("min_precision", float("nan")),
+        ("min_recall", 1.01),
+        ("max_incomplete_cases", -1),
+        ("enable_ocr", 1),
+    ],
+)
 def test_policy_rejects_invalid_types_and_ranges(key, invalid):
     with pytest.raises(ValueError, match=key):
         evaluate_release._validate_policy({**POLICY, key: invalid})

@@ -11,32 +11,63 @@ import pytest
 from noticebridge.page_coverage import CoverageAtlasError, build_page_atlas
 
 
-def document(role: str, *, pages: int = 3, empty=None, ocr=None, selected=None,
-             unchecked=None, lines: int = 4):
+def document(
+    role: str,
+    *,
+    pages: int = 3,
+    empty=None,
+    ocr=None,
+    selected=None,
+    unchecked=None,
+    lines: int = 4,
+):
     empty = empty or []
     ocr = ocr or []
     selected = selected or []
     unchecked = unchecked or []
     return SimpleNamespace(
-        id=role, sha256=hashlib.sha256(f"{role}-fictional".encode()).hexdigest(),
-        page_count=pages, line_count=lines, has_extractable_text=lines > 0,
-        pages_with_text=pages - len(empty), pages_without_text=empty,
-        ocr_pages=ocr, ocr_page_count=len(ocr), ocr_override_pages=selected,
+        id=role,
+        sha256=hashlib.sha256(f"{role}-fictional".encode()).hexdigest(),
+        page_count=pages,
+        line_count=lines,
+        has_extractable_text=lines > 0,
+        pages_with_text=pages - len(empty),
+        pages_without_text=empty,
+        ocr_pages=ocr,
+        ocr_page_count=len(ocr),
+        ocr_override_pages=selected,
         pages_with_unchecked_images=unchecked,
     )
 
 
 def evidence(role: str, page: int, *, method="native"):
-    return SimpleNamespace(document_id=role, filename=f"{role}.pdf", page=page,
-                           text="Private fictional eligibility passage", extraction_method=method)
+    return SimpleNamespace(
+        document_id=role,
+        filename=f"{role}.pdf",
+        page=page,
+        text="Private fictional eligibility passage",
+        extraction_method=method,
+    )
 
 
-def finding(id_="f1", status="possible_change", method="deterministic",
-            a=None, b=None, support=None, authority=False):
-    return SimpleNamespace(id=id_, status=status, match_method=method,
-                           original=a or evidence("original", 1),
-                           revised=b or evidence("revised", 1),
-                           supporting_evidence=support or [], authority_verified=authority)
+def finding(
+    id_="f1",
+    status="possible_change",
+    method="deterministic",
+    a=None,
+    b=None,
+    support=None,
+    authority=False,
+):
+    return SimpleNamespace(
+        id=id_,
+        status=status,
+        match_method=method,
+        original=a or evidence("original", 1),
+        revised=b or evidence("revised", 1),
+        supporting_evidence=support or [],
+        authority_verified=authority,
+    )
 
 
 def task(id_="f1", *, required=True):
@@ -85,8 +116,10 @@ def test_uncovered_pages_have_highest_urgent_review_priority():
 
 
 def test_ocr_page_is_not_promoted_to_native_source_or_verified():
-    data = report(old=document("original", pages=3, ocr=[1]),
-                  findings=[finding(a=evidence("original", 1, method="ocr"))])
+    data = report(
+        old=document("original", pages=3, ocr=[1]),
+        findings=[finding(a=evidence("original", 1, method="ocr"))],
+    )
     atlas = build_page_atlas(data)
     record = next(x for x in atlas["queue"] if x["document_role"] == "original" and x["page"] == 1)
     assert record["text_state"] == "ocr_text"
@@ -106,8 +139,11 @@ def test_unchecked_image_page_is_visible_even_with_native_text():
 
 def test_empty_selected_ocr_page_increases_attention():
     data = report(old=document("original", empty=[3], selected=[3]))
-    entry = next(x for x in build_page_atlas(data)["queue"]
-                 if x["document_role"] == "original" and x["page"] == 3)
+    entry = next(
+        x
+        for x in build_page_atlas(data)["queue"]
+        if x["document_role"] == "original" and x["page"] == 3
+    )
     assert entry["ocr_recovery_selected"] is True
     assert entry["ocr_was_used"] is False
     assert entry["attention_score"] >= 13
@@ -156,8 +192,7 @@ def test_multiple_evidence_quotes_on_one_page_count_one_finding_per_page():
 
 
 def test_multiple_findings_on_page_are_counted_separately():
-    data = report(findings=[finding(id_="f1"), finding(id_="f2")],
-                  tasks=[task("f1"), task("f2")])
+    data = report(findings=[finding(id_="f1"), finding(id_="f2")], tasks=[task("f1"), task("f2")])
     atlas = build_page_atlas(data)
     row = atlas["queue"][0]
     assert row["finding_ids"] == ["f1", "f2"]
@@ -181,13 +216,18 @@ def test_queue_budget_truncates_without_lying_about_uninspected_pages():
 def test_priority_order_breaks_ties_by_source_role_and_page_number():
     atlas = build_page_atlas(report(findings=[], tasks=[]))
     assert [(p["document_role"], p["page"]) for p in atlas["queue"]] == [
-        ("original", 1), ("original", 2), ("original", 3),
-        ("revised", 1), ("revised", 2), ("revised", 3),
+        ("original", 1),
+        ("original", 2),
+        ("original", 3),
+        ("revised", 1),
+        ("revised", 2),
+        ("revised", 3),
     ]
 
 
 def test_report_text_never_copied_into_page_atlas_json():
     import json
+
     sensitive = "Private applicant ABC document deadline"
     data = report()
     data.findings[0].original.text = sensitive
@@ -308,15 +348,17 @@ def test_partial_coverage_is_not_considered_evidence_of_deleted_requirements():
 
 
 def test_zero_text_pages_cannot_include_an_evidence_quote():
-    data = report(old=document("original", pages=1, empty=[1], lines=0),
-                  new=document("revised", pages=1))
+    data = report(
+        old=document("original", pages=1, empty=[1], lines=0), new=document("revised", pages=1)
+    )
     with pytest.raises(CoverageAtlasError, match="no text"):
         build_page_atlas(data)
 
 
 def test_large_page_count_can_be_indexed_without_materializing_quote_bytes():
-    data = report(old=document("original", pages=80), new=document("revised", pages=80),
-                  findings=[], tasks=[])
+    data = report(
+        old=document("original", pages=80), new=document("revised", pages=80), findings=[], tasks=[]
+    )
     atlas = build_page_atlas(data)
     assert atlas["summary"]["pages"] == 160
     assert atlas["summary"]["omitted_pages"] == 0

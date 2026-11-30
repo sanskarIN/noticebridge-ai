@@ -19,8 +19,11 @@ import sys
 from pathlib import Path
 
 from .evidence_manifest import (
-    ARTIFACT_ROLES, EvidenceManifestError, create_manifest,
-    validate_manifest, verify_manifest,
+    ARTIFACT_ROLES,
+    EvidenceManifestError,
+    create_manifest,
+    validate_manifest,
+    verify_manifest,
 )
 from .review_wire import ReviewWireError, private_read, private_write
 
@@ -48,7 +51,9 @@ def create_file(entries: list[tuple[str, Path]], output: Path) -> dict:
         result = create_manifest(entries)
         private_write(output, result, limit=32 * 1024 * 1024)
     except (EvidenceManifestError, ReviewWireError, OSError) as exc:
-        raise InventoryCliError("Inventory creation failed; check private source files and output path") from exc
+        raise InventoryCliError(
+            "Inventory creation failed; check private source files and output path"
+        ) from exc
     return _summary("create", result)
 
 
@@ -57,10 +62,17 @@ def verify_file(entries: list[tuple[str, Path]], manifest: Path) -> dict:
         raw = private_read(manifest)
         result = verify_manifest(raw, entries)
     except (EvidenceManifestError, ReviewWireError, OSError) as exc:
-        raise InventoryCliError("Saved inventory is invalid or local source bytes no longer match") from exc
-    return {"operation": "verify", "manifest_sha256": result["manifest_sha256"],
-            "entry_count": result["entry_count"], "hashes_rechecked": True,
-            "issuer_identity_verified": False, "release_approved": False}
+        raise InventoryCliError(
+            "Saved inventory is invalid or local source bytes no longer match"
+        ) from exc
+    return {
+        "operation": "verify",
+        "manifest_sha256": result["manifest_sha256"],
+        "entry_count": result["entry_count"],
+        "hashes_rechecked": True,
+        "issuer_identity_verified": False,
+        "release_approved": False,
+    }
 
 
 def check_file(manifest: Path) -> dict:
@@ -68,20 +80,24 @@ def check_file(manifest: Path) -> dict:
     try:
         result = validate_manifest(private_read(manifest))
     except (EvidenceManifestError, ReviewWireError, OSError) as exc:
-        raise InventoryCliError("Saved inventory is malformed or contradicts its source records") from exc
+        raise InventoryCliError(
+            "Saved inventory is malformed or contradicts its source records"
+        ) from exc
     response = _summary("check", result)
     response["hashes_rechecked"] = False
     return response
 
 
 def _summary(action: str, result: dict) -> dict:
-    return {"operation": action,
-            "manifest_sha256": result["manifest_sha256"],
-            "entry_count": result["entry_count"],
-            "source_links_checked": result["relationships"]["source_links_checked"],
-            "hashes_rechecked": action == "create",
-            "issuer_identity_verified": False,
-            "release_approved": False}
+    return {
+        "operation": action,
+        "manifest_sha256": result["manifest_sha256"],
+        "entry_count": result["entry_count"],
+        "source_links_checked": result["relationships"]["source_links_checked"],
+        "hashes_rechecked": action == "create",
+        "issuer_identity_verified": False,
+        "release_approved": False,
+    }
 
 
 def _parser():
@@ -116,8 +132,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.summary_json:
         print(json.dumps(result, sort_keys=True, separators=(",", ":")))
     else:
-        print(f"Inventory {result['operation']}: {result['entry_count']} byte-bound artifacts; "
-              "issuer identity and release approval remain unverified")
+        print(
+            f"Inventory {result['operation']}: {result['entry_count']} byte-bound artifacts; "
+            "issuer identity and release approval remain unverified"
+        )
     return 0
 
 

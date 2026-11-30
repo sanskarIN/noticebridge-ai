@@ -19,62 +19,127 @@ from noticebridge.chat_queries import (
 
 
 def _doc(role="original", **changes):
-    item = dict(id=role, filename=f"{role}.pdf", sha256=("a" if role == "original" else "b") * 64,
-                page_count=3, line_count=20, has_extractable_text=True,
-                ocr_page_count=0, ocr_pages=[], pages_with_text=3,
-                pages_without_text=[], pages_with_unchecked_images=[])
+    item = dict(
+        id=role,
+        filename=f"{role}.pdf",
+        sha256=("a" if role == "original" else "b") * 64,
+        page_count=3,
+        line_count=20,
+        has_extractable_text=True,
+        ocr_page_count=0,
+        ocr_pages=[],
+        pages_with_text=3,
+        pages_without_text=[],
+        pages_with_unchecked_images=[],
+    )
     item.update(changes)
     return NS(**item)
 
 
 def _evidence(role, text, page=1, **changes):
-    item = dict(document_id=role, filename=f"{role}.pdf", page=page, text=text,
-                bbox=(10.0, 20.0, 420.0, 35.0), page_width=612.0,
-                page_height=792.0, page_rotation=0, extraction_method="native")
+    item = dict(
+        document_id=role,
+        filename=f"{role}.pdf",
+        page=page,
+        text=text,
+        bbox=(10.0, 20.0, 420.0, 35.0),
+        page_width=612.0,
+        page_height=792.0,
+        page_rotation=0,
+        extraction_method="native",
+    )
     item.update(changes)
     return NS(**item)
 
 
 def _change(kind, old, new, outcome="changed"):
-    return NS(kind=kind, original=NS(kind=kind, raw=old, canonical=old, confidence="parsed"),
-              revised=NS(kind=kind, raw=new, canonical=new, confidence="parsed"),
-              outcome=outcome)
+    return NS(
+        kind=kind,
+        original=NS(kind=kind, raw=old, canonical=old, confidence="parsed"),
+        revised=NS(kind=kind, raw=new, canonical=new, confidence="parsed"),
+        outcome=outcome,
+    )
 
 
-def _finding(identifier="f1", category="deadline", status="confirmed_change",
-             old=None, new=None, method="deterministic", changes=(), support=()):
-    return NS(id=identifier, category=category, status=status,
-              match_method=method,
-              original=_evidence("original", old) if old is not None else None,
-              revised=_evidence("revised", new) if new is not None else None,
-              supporting_evidence=list(support), field_changes=list(changes),
-              authority_verified=False, summary_en="Not independently verified")
+def _finding(
+    identifier="f1",
+    category="deadline",
+    status="confirmed_change",
+    old=None,
+    new=None,
+    method="deterministic",
+    changes=(),
+    support=(),
+):
+    return NS(
+        id=identifier,
+        category=category,
+        status=status,
+        match_method=method,
+        original=_evidence("original", old) if old is not None else None,
+        revised=_evidence("revised", new) if new is not None else None,
+        supporting_evidence=list(support),
+        field_changes=list(changes),
+        authority_verified=False,
+        summary_en="Not independently verified",
+    )
 
 
 def _report(findings=None, **updates):
     if findings is None:
         findings = [
-            _finding("f1", "deadline", old="Registration deadline: 10 June 2026",
-                     new="Registration deadline: 20 June 2026",
-                     changes=[_change("date", "10 June 2026", "20 June 2026")]),
-            _finding("f2", "fee", old="Application fee INR 200",
-                     new="Application fee INR 250",
-                     changes=[_change("amount", "INR 200", "INR 250")]),
-            _finding("f3", "eligibility", "possible_change",
-                     old="Physics candidates need a diploma",
-                     new="Physics candidates need a certificate"),
-            _finding("f4", "instruction", "missing_information",
-                     old="Submit offline validation form", new=None),
-            _finding("ai1", "time", "possible_change", method="semantic_proposal",
-                     old="Hall entry begins 09:00", new="Hall entry begins 09:30",
-                     changes=[_change("time", "09:00", "09:30", "uncertain")]),
+            _finding(
+                "f1",
+                "deadline",
+                old="Registration deadline: 10 June 2026",
+                new="Registration deadline: 20 June 2026",
+                changes=[_change("date", "10 June 2026", "20 June 2026")],
+            ),
+            _finding(
+                "f2",
+                "fee",
+                old="Application fee INR 200",
+                new="Application fee INR 250",
+                changes=[_change("amount", "INR 200", "INR 250")],
+            ),
+            _finding(
+                "f3",
+                "eligibility",
+                "possible_change",
+                old="Physics candidates need a diploma",
+                new="Physics candidates need a certificate",
+            ),
+            _finding(
+                "f4",
+                "instruction",
+                "missing_information",
+                old="Submit offline validation form",
+                new=None,
+            ),
+            _finding(
+                "ai1",
+                "time",
+                "possible_change",
+                method="semantic_proposal",
+                old="Hall entry begins 09:00",
+                new="Hall entry begins 09:30",
+                changes=[_change("time", "09:00", "09:30", "uncertain")],
+            ),
         ]
-    items = dict(documents=[_doc(), _doc("revised")], findings=findings,
-                 checklist=[NS(finding_id=f.id, description_en=f"Inspect {f.id}",
-                               requires_human_verification=True) for f in findings],
-                 warnings=[], text_coverage="all_pages_have_text",
-                 fuzzy_matching_limited=False, automatic_ocr=False,
-                 semantic_assistance="not_requested", verification_policy="Verify issuer")
+    items = dict(
+        documents=[_doc(), _doc("revised")],
+        findings=findings,
+        checklist=[
+            NS(finding_id=f.id, description_en=f"Inspect {f.id}", requires_human_verification=True)
+            for f in findings
+        ],
+        warnings=[],
+        text_coverage="all_pages_have_text",
+        fuzzy_matching_limited=False,
+        automatic_ocr=False,
+        semantic_assistance="not_requested",
+        verification_policy="Verify issuer",
+    )
     items.update(updates)
     return NS(**items)
 
@@ -84,24 +149,30 @@ def test_unicode_tokens_strip_bidi_spoofing_but_keep_indic_words():
     assert "चयन" in tokens("चयन प्रक्रिया")
 
 
-@pytest.mark.parametrize("phrase,expected", [
-    ("Explain finding #f1", "f1"),
-    ("Show case ai12", "ai12"),
-    ("Find item f009", "f009"),
-    ("No identifier in this question", None),
-    ("finding f12345678", None),
-])
+@pytest.mark.parametrize(
+    "phrase,expected",
+    [
+        ("Explain finding #f1", "f1"),
+        ("Show case ai12", "ai12"),
+        ("Find item f009", "f009"),
+        ("No identifier in this question", None),
+        ("finding f12345678", None),
+    ],
+)
 def test_explicit_finding_id_has_strict_grammar(phrase, expected):
     assert parse_query(phrase).finding_id == expected
 
 
-@pytest.mark.parametrize("phrase,expected", [
-    ("What should I do next?", "actions"),
-    ("Is this an official notice?", "authority"),
-    ("Which pages need checking?", "coverage"),
-    ("Summarize all changes", "overview"),
-    ("Which registration deadlines changed?", "findings"),
-])
+@pytest.mark.parametrize(
+    "phrase,expected",
+    [
+        ("What should I do next?", "actions"),
+        ("Is this an official notice?", "authority"),
+        ("Which pages need checking?", "coverage"),
+        ("Summarize all changes", "overview"),
+        ("Which registration deadlines changed?", "findings"),
+    ],
+)
 def test_parsing_avoids_misclassifying_safety_questions(phrase, expected):
     assert parse_query(phrase).focus == expected
 
@@ -280,8 +351,7 @@ def test_stable_results_under_reordered_nonmatching_lines():
     r = _report()
     one = ask_report(r, "Which registration deadline changed?")
     r.findings.append(
-        _finding("f99", "general",
-                 old="Completely unrelated event", new="Other unrelated event")
+        _finding("f99", "general", old="Completely unrelated event", new="Other unrelated event")
     )
     two = ask_report(r, "Which registration deadline changed?")
     assert one.finding_ids == two.finding_ids
@@ -298,8 +368,7 @@ def test_source_page_deduplication_handles_duplicate_supporting_evidence():
 
 def test_very_large_corpus_still_enforces_index_budget():
     base = _finding(
-        "f1", "deadline", old="Registration deadline 10 June",
-        new="Registration deadline 20 June"
+        "f1", "deadline", old="Registration deadline 10 June", new="Registration deadline 20 June"
     )
     r = _report([base] * 4100)
     index = index_report(r)

@@ -40,6 +40,7 @@ def _load_validated_report(path: Path):
     # This import is intentionally late so library-only question answering
     # requires no OS worker, network stack, or FastAPI request lifecycle.
     from .verify_report import ReplayError, _load_report
+
     try:
         return _load_report(path)
     except ReplayError as exc:
@@ -55,12 +56,19 @@ def _verify_optional_sources(report, original: Path | None, revised: Path | None
     from .isolation import ProcessingFailed, ProcessingTimedOut
     from .provenance import InvalidReportProvenance
     from .verify_report import ReplayError, _read_bounded, verify_saved_report
+
     try:
         old_bytes = _read_bounded(original, MAX_UPLOAD_BYTES, "original PDF")
         new_bytes = _read_bounded(revised, MAX_UPLOAD_BYTES, "revised PDF")
         verify_saved_report(report, old_bytes, new_bytes)
-    except (ReplayError, InvalidDocument, InvalidReportProvenance,
-            ProcessingFailed, ProcessingTimedOut, OSError) as exc:
+    except (
+        ReplayError,
+        InvalidDocument,
+        InvalidReportProvenance,
+        ProcessingFailed,
+        ProcessingTimedOut,
+        OSError,
+    ) as exc:
         raise QueryCliError(
             "Saved report replay failed; do not rely on this report until the "
             "source PDFs and OCR mode match."
@@ -81,8 +89,7 @@ def _summary(answer: Answer, *, replay_verified: bool) -> dict[str, Any]:
     return result
 
 
-def _private_export(report, records: list[tuple[str, Answer]], *,
-                    replay_verified: bool) -> bytes:
+def _private_export(report, records: list[tuple[str, Answer]], *, replay_verified: bool) -> bytes:
     """JSON with quotations. Never export source PDF bytes or arbitrary paths."""
     payload = {
         "schema_version": 1,
@@ -105,6 +112,7 @@ def _save_private(path: Path, payload: bytes) -> None:
     if path.suffix.casefold() != ".json":
         raise QueryCliError("The private Q&A output must end with .json.")
     from .compare_cli import CliError, _publish_report
+
     try:
         _publish_report(path, payload)
     except CliError as exc:
@@ -143,8 +151,12 @@ def _print_summary(answer: Answer, *, replay_verified: bool, index: int) -> None
 
 
 def execute(
-    report, questions: list[str], *, output: Path | None = None,
-    replay_verified: bool = False, stdout_json: bool = False,
+    report,
+    questions: list[str],
+    *,
+    output: Path | None = None,
+    replay_verified: bool = False,
+    stdout_json: bool = False,
 ) -> list[dict[str, Any]]:
     """Purely local saved-report session with max-history and no state leakage."""
     if not 1 <= len(questions) <= MAX_SESSION_QUESTIONS:
@@ -169,15 +181,21 @@ def execute(
         if not stdout_json:
             print(f"Saved a private Q&A JSON report ({len(records)} question(s)).")
     if stdout_json:
-        print(json.dumps({
-            "type": "noticebridge-local-q-and-a-session-summary",
-            "question_count": len(summaries),
-            "answers": summaries,
-            "source_replay_verified": replay_verified,
-            "private_export_sha256": (
-                None if output is None else hashlib.sha256(output.read_bytes()).hexdigest()
-            ),
-        }, ensure_ascii=True, sort_keys=True))
+        print(
+            json.dumps(
+                {
+                    "type": "noticebridge-local-q-and-a-session-summary",
+                    "question_count": len(summaries),
+                    "answers": summaries,
+                    "source_replay_verified": replay_verified,
+                    "private_export_sha256": (
+                        None if output is None else hashlib.sha256(output.read_bytes()).hexdigest()
+                    ),
+                },
+                ensure_ascii=True,
+                sort_keys=True,
+            )
+        )
     return summaries
 
 
@@ -235,8 +253,13 @@ def main(argv: list[str] | None = None) -> int:
             if not history:
                 print("No question was submitted; no private transcript was written.")
         else:
-            execute(report, args.question, output=args.output,
-                    replay_verified=verified, stdout_json=args.summary_json)
+            execute(
+                report,
+                args.question,
+                output=args.output,
+                replay_verified=verified,
+                stdout_json=args.summary_json,
+            )
     except QueryCliError as exc:
         print(f"Q&A failed: {str(exc)[:240]}", file=sys.stderr)
         return 1

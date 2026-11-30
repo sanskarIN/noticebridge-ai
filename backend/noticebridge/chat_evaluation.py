@@ -234,13 +234,17 @@ def parse_suite(payload: object) -> EvaluationSuite:
     original_hash = fingerprints["original"]
     revised_hash = fingerprints["revised"]
     for fingerprint in (original_hash, revised_hash):
-        if not isinstance(fingerprint, str) or len(fingerprint) != 64 or not all(
-            char in "0123456789abcdef" for char in fingerprint
+        if (
+            not isinstance(fingerprint, str)
+            or len(fingerprint) != 64
+            or not all(char in "0123456789abcdef" for char in fingerprint)
         ):
             raise EvaluationError("Suite source fingerprints must be lowercase SHA-256 hashes.")
     thresholds = payload["thresholds"]
     if not isinstance(thresholds, dict) or set(thresholds) != {
-        "minimum_exact_id_precision", "minimum_exact_id_recall", "maximum_false_assertions",
+        "minimum_exact_id_precision",
+        "minimum_exact_id_recall",
+        "maximum_false_assertions",
         "minimum_status_accuracy",
     }:
         raise EvaluationError("Suite thresholds are missing or contain unsupported keys.")
@@ -252,8 +256,15 @@ def parse_suite(payload: object) -> EvaluationSuite:
     for data in cases:
         if not isinstance(data, dict):
             raise EvaluationError("Each evaluation case must be a JSON object.")
-        allowed_case = {"id", "question", "expected_finding_ids", "expected_status",
-                        "expected_citations", "preceding_question", "note"}
+        allowed_case = {
+            "id",
+            "question",
+            "expected_finding_ids",
+            "expected_status",
+            "expected_citations",
+            "preceding_question",
+            "note",
+        }
         required_case = {"id", "question", "expected_finding_ids", "expected_status"}
         if not required_case.issubset(data) or not set(data).issubset(allowed_case):
             raise EvaluationError("Evaluation case contains missing or unsupported keys.")
@@ -279,17 +290,27 @@ def parse_suite(payload: object) -> EvaluationSuite:
         note = data.get("note", "")
         if not isinstance(note, str) or len(note) > 500:
             raise EvaluationError("Evaluation note is invalid or too long.")
-        normalized_cases.append(EvaluationCase(
-            case_id, question, expected_ids, expected_status,
-            expected_citations, preceding, note,
-        ))
+        normalized_cases.append(
+            EvaluationCase(
+                case_id,
+                question,
+                expected_ids,
+                expected_status,
+                expected_citations,
+                preceding,
+                note,
+            )
+        )
     return EvaluationSuite(
-        _safe_string(payload["suite_id"], "suite ID", 80), source_kind,
-        (original_hash, revised_hash), tuple(normalized_cases),
+        _safe_string(payload["suite_id"], "suite ID", 80),
+        source_kind,
+        (original_hash, revised_hash),
+        tuple(normalized_cases),
         _float_within(thresholds["minimum_exact_id_precision"], label="minimum_exact_id_precision"),
         _float_within(thresholds["minimum_exact_id_recall"], label="minimum_exact_id_recall"),
-        _nonnegative_integer(thresholds["maximum_false_assertions"],
-                             "maximum_false_assertions", MAX_CASES),
+        _nonnegative_integer(
+            thresholds["maximum_false_assertions"], "maximum_false_assertions", MAX_CASES
+        ),
         _float_within(thresholds["minimum_status_accuracy"], label="minimum_status_accuracy"),
     )
 
@@ -303,8 +324,9 @@ def load_suite(path: Path) -> EvaluationSuite:
     if not 0 < len(data) <= MAX_SUITE_BYTES:
         raise EvaluationError("Evaluation suite must be nonempty and at most 2 MiB.")
     try:
-        payload = json.loads(data, object_pairs_hook=_pairs_no_duplicates,
-                             parse_constant=_reject_constant)
+        payload = json.loads(
+            data, object_pairs_hook=_pairs_no_duplicates, parse_constant=_reject_constant
+        )
     except EvaluationError:
         raise
     except (ValueError, RecursionError, UnicodeDecodeError) as exc:
@@ -314,16 +336,19 @@ def load_suite(path: Path) -> EvaluationSuite:
 
 def _matches_report(report, suite: EvaluationSuite) -> bool:
     by_role = {item.id: item.sha256 for item in report.documents}
-    return by_role.get("original") == suite.source_fingerprints[0] and \
-        by_role.get("revised") == suite.source_fingerprints[1]
+    return (
+        by_role.get("original") == suite.source_fingerprints[0]
+        and by_role.get("revised") == suite.source_fingerprints[1]
+    )
 
 
 def _case_evaluation(case: EvaluationCase, result, elapsed_ms: float) -> CaseResult:
     actual = set(result.finding_ids)
     expected = set(case.expected_finding_ids)
     expected_citations = set(case.expected_citations)
-    actual_citations = set(CitationLabel(item.finding_id, item.role, item.page)
-                           for item in result.citations)
+    actual_citations = set(
+        CitationLabel(item.finding_id, item.role, item.page) for item in result.citations
+    )
     match_count = len(actual & expected)
     citation_match = len(actual_citations & expected_citations)
     # For an expected abstention, any sourced answer counts as unsupported.
@@ -332,12 +357,22 @@ def _case_evaluation(case: EvaluationCase, result, elapsed_ms: float) -> CaseRes
     )
     serialized = result.to_json()
     return CaseResult(
-        case.id, case.expected_status, result.status,
-        result.status == case.expected_status, len(expected), len(actual),
-        match_count, len(actual - expected), len(expected - actual),
-        len(expected_citations), citation_match,
-        len(actual_citations - expected_citations), len(expected_citations - actual_citations),
-        false_assertion, serialized["authority_verified"] is False, elapsed_ms,
+        case.id,
+        case.expected_status,
+        result.status,
+        result.status == case.expected_status,
+        len(expected),
+        len(actual),
+        match_count,
+        len(actual - expected),
+        len(expected - actual),
+        len(expected_citations),
+        citation_match,
+        len(actual_citations - expected_citations),
+        len(expected_citations - actual_citations),
+        false_assertion,
+        serialized["authority_verified"] is False,
+        elapsed_ms,
     )
 
 
@@ -353,8 +388,9 @@ def evaluate(report, suite: EvaluationSuite) -> EvaluationResult:
     cases = []
     for case in suite.cases:
         started = time.perf_counter()
-        answer = ask_report(report, case.question,
-                            previous_question=case.preceding_question, search_index=index)
+        answer = ask_report(
+            report, case.question, previous_question=case.preceding_question, search_index=index
+        )
         elapsed = (time.perf_counter() - started) * 1000
         cases.append(_case_evaluation(case, answer, elapsed))
     statuses_correct = sum(case.status_correct for case in cases)
@@ -366,8 +402,11 @@ def evaluate(report, suite: EvaluationSuite) -> EvaluationResult:
     # must explicitly annotate citations to claim a citation metric.
     cited_cases = {case.id for case in suite.cases if case.expected_citations}
     citation_matches = sum(case.citation_matches for case in cases if case.id in cited_cases)
-    cited_found = sum(case.citation_matches + case.unsupported_citations for case in cases
-                      if case.id in cited_cases)
+    cited_found = sum(
+        case.citation_matches + case.unsupported_citations
+        for case in cases
+        if case.id in cited_cases
+    )
     false_assertions = sum(case.false_assertion for case in cases)
     authority_violations = sum(not case.no_unauthorized_authority for case in cases)
     precision = _ratio(id_matches, found_ids)
@@ -387,11 +426,20 @@ def evaluate(report, suite: EvaluationSuite) -> EvaluationResult:
     if authority_violations:
         failures.append("Answer payload asserted official authority")
     return EvaluationResult(
-        suite.suite_id, suite.source_kind, len(cases), status_accuracy,
-        precision, recall, citation_precision, citation_recall,
-        false_assertions, authority_violations,
+        suite.suite_id,
+        suite.source_kind,
+        len(cases),
+        status_accuracy,
+        precision,
+        recall,
+        citation_precision,
+        citation_recall,
+        false_assertions,
+        authority_violations,
         sum(case.actual_status == "no_evidence" for case in cases),
-        not failures, failures, cases,
+        not failures,
+        failures,
+        cases,
     )
 
 
@@ -399,19 +447,28 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("report", type=Path, help="Validated saved NoticeBridge report JSON")
     parser.add_argument("suite", type=Path, help="Frozen JSON evaluation cases + thresholds")
-    parser.add_argument("--include-case-metrics", action="store_true",
-                        help="Include case-level IDs and counts, never source quotations")
+    parser.add_argument(
+        "--include-case-metrics",
+        action="store_true",
+        help="Include case-level IDs and counts, never source quotations",
+    )
     args = parser.parse_args(argv)
     try:
         from .chat_cli import QueryCliError, _load_validated_report
+
         report = _load_validated_report(args.report)
         suite = load_suite(args.suite)
         result = evaluate(report, suite)
     except (EvaluationError, QueryCliError) as exc:
         print(f"Evaluation failed: {str(exc)[:240]}", file=sys.stderr)
         return 2
-    print(json.dumps(result.to_json(include_cases=args.include_case_metrics),
-                     ensure_ascii=True, sort_keys=True))
+    print(
+        json.dumps(
+            result.to_json(include_cases=args.include_case_metrics),
+            ensure_ascii=True,
+            sort_keys=True,
+        )
+    )
     return 0 if result.passed else 1
 
 

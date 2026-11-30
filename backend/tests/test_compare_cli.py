@@ -46,19 +46,23 @@ def test_offline_cli_produces_a_replayable_private_json_report(inputs, tmp_path)
     assert summary["semantic_assistance"] == "not_requested"
     assert summary["authority_verified"] is False
     assert summary["report_sha256"] == hashlib.sha256(path.read_bytes()).hexdigest()
-    assert summary["source_fingerprints"]["original"] == hashlib.sha256(
-        original.read_bytes()
-    ).hexdigest()
-    assert summary["source_fingerprints"]["revised"] == hashlib.sha256(
-        revised.read_bytes()
-    ).hexdigest()
+    assert (
+        summary["source_fingerprints"]["original"]
+        == hashlib.sha256(original.read_bytes()).hexdigest()
+    )
+    assert (
+        summary["source_fingerprints"]["revised"]
+        == hashlib.sha256(revised.read_bytes()).hexdigest()
+    )
     assert "Application deadline" not in json.dumps(summary)
     saved = _load_report(path)
     verify_saved_report(saved, original.read_bytes(), revised.read_bytes())
 
 
 def test_cli_argument_parser_produces_a_safe_terminal_summary(
-    inputs, tmp_path, capsys,
+    inputs,
+    tmp_path,
+    capsys,
 ):
     original, revised = inputs
     output = tmp_path / "comparison.json"
@@ -72,13 +76,24 @@ def test_cli_argument_parser_produces_a_safe_terminal_summary(
 
 
 def test_machine_summary_does_not_echo_any_source_quote(
-    inputs, tmp_path, capsys,
+    inputs,
+    tmp_path,
+    capsys,
 ):
     original, revised = inputs
     out = tmp_path / "summary.json"
-    assert compare_cli.main([
-        str(original), str(revised), "--output", str(out), "--summary-json",
-    ]) == 0
+    assert (
+        compare_cli.main(
+            [
+                str(original),
+                str(revised),
+                "--output",
+                str(out),
+                "--summary-json",
+            ]
+        )
+        == 0
+    )
     result = json.loads(capsys.readouterr().out)
     assert result["format"] == "noticebridge-local-comparison-summary"
     assert result["total_findings"] == 1
@@ -89,16 +104,26 @@ def test_machine_summary_does_not_echo_any_source_quote(
 
 
 def test_cli_subprocess_uses_disposable_worker_and_writes_no_source_quote(
-    inputs, tmp_path,
+    inputs,
+    tmp_path,
 ):
     original, revised = inputs
     output = tmp_path / "result.json"
     run = subprocess.run(
         [
-            sys.executable, "-m", "noticebridge.compare_cli",
-            str(original), str(revised), "--output", str(output), "--summary-json",
+            sys.executable,
+            "-m",
+            "noticebridge.compare_cli",
+            str(original),
+            str(revised),
+            "--output",
+            str(output),
+            "--summary-json",
         ],
-        text=True, capture_output=True, timeout=35, check=False,
+        text=True,
+        capture_output=True,
+        timeout=35,
+        check=False,
     )
     assert run.returncode == 0, run.stderr
     assert "Application deadline" not in run.stdout
@@ -108,7 +133,9 @@ def test_cli_subprocess_uses_disposable_worker_and_writes_no_source_quote(
 
 
 def test_refuses_to_overwrite_existing_report_before_worker_runs(
-    inputs, tmp_path, monkeypatch,
+    inputs,
+    tmp_path,
+    monkeypatch,
 ):
     original, revised = inputs
     path = tmp_path / "existing.json"
@@ -133,11 +160,18 @@ def test_no_replace_on_repeat_invocation(inputs, tmp_path):
     assert target.read_bytes() == first_bytes
 
 
-@pytest.mark.parametrize("invalid_target", [
-    "report.pdf", "report.txt", "report.json/part.json",
-])
+@pytest.mark.parametrize(
+    "invalid_target",
+    [
+        "report.pdf",
+        "report.txt",
+        "report.json/part.json",
+    ],
+)
 def test_rejects_invalid_destination_and_missing_parent(
-    inputs, tmp_path, invalid_target,
+    inputs,
+    tmp_path,
+    invalid_target,
 ):
     original, revised = inputs
     invalid = tmp_path / invalid_target
@@ -146,13 +180,20 @@ def test_rejects_invalid_destination_and_missing_parent(
     assert not invalid.exists()
 
 
-@pytest.mark.parametrize(("label", "payload", "message"), [
-    ("original", b"", "empty"),
-    ("original", b"not a PDF", "recognized as a PDF"),
-    ("revised", b"not a PDF", "recognized as a PDF"),
-])
+@pytest.mark.parametrize(
+    ("label", "payload", "message"),
+    [
+        ("original", b"", "empty"),
+        ("original", b"not a PDF", "recognized as a PDF"),
+        ("revised", b"not a PDF", "recognized as a PDF"),
+    ],
+)
 def test_invalid_source_bytes_never_generate_reports(
-    inputs, tmp_path, label, payload, message,
+    inputs,
+    tmp_path,
+    label,
+    payload,
+    message,
 ):
     original, revised = inputs
     target = tmp_path / "should-not-exist.json"
@@ -193,7 +234,9 @@ def test_pdf_extension_is_required(inputs, tmp_path, role):
 
 
 def test_overlarge_input_is_rejected_before_worker_runs(
-    inputs, tmp_path, monkeypatch,
+    inputs,
+    tmp_path,
+    monkeypatch,
 ):
     original, revised = inputs
     monkeypatch.setattr(compare_cli, "MAX_UPLOAD_BYTES", 16)
@@ -209,7 +252,9 @@ def test_overlarge_input_is_rejected_before_worker_runs(
 
 
 def test_ocr_flags_are_opt_in_and_page_selection_is_bounded(
-    inputs, tmp_path, monkeypatch,
+    inputs,
+    tmp_path,
+    monkeypatch,
 ):
     original, revised = inputs
     recorded = []
@@ -223,8 +268,11 @@ def test_ocr_flags_are_opt_in_and_page_selection_is_bounded(
     monkeypatch.setattr(compare_cli, "run_isolated_comparison", fake_worker)
     compare_cli.compare_to_file(original, revised, tmp_path / "plain.json")
     compare_cli.compare_to_file(
-        original, revised, tmp_path / "selected.json",
-        automatic_ocr=True, original_ocr_pages="1,3-4",
+        original,
+        revised,
+        tmp_path / "selected.json",
+        automatic_ocr=True,
+        original_ocr_pages="1,3-4",
         revised_ocr_pages="2,4",
     )
     assert recorded[0]["enable_semantic"] is False
@@ -239,23 +287,32 @@ def test_ocr_flags_are_opt_in_and_page_selection_is_bounded(
 
 @pytest.mark.parametrize("pages", ["0", "999", "2-1", "1,invalid", "1-80"])
 def test_invalid_ocr_page_selection_fails_before_worker(
-    inputs, tmp_path, monkeypatch, pages,
+    inputs,
+    tmp_path,
+    monkeypatch,
+    pages,
 ):
     original, revised = inputs
     monkeypatch.setattr(
-        compare_cli, "run_isolated_comparison",
+        compare_cli,
+        "run_isolated_comparison",
         lambda *args, **kwargs: pytest.fail("Invalid page selection reached worker"),
     )
     target = tmp_path / "rejected.json"
     with pytest.raises(compare_cli.CliError):
         compare_cli.compare_to_file(
-            original, revised, target, original_ocr_pages=pages,
+            original,
+            revised,
+            target,
+            original_ocr_pages=pages,
         )
     assert not target.exists()
 
 
 def test_semantic_proposals_cannot_be_silently_exported(
-    inputs, tmp_path, monkeypatch,
+    inputs,
+    tmp_path,
+    monkeypatch,
 ):
     original, revised = inputs
     report = _report_for_sources(original.read_bytes(), revised.read_bytes())
@@ -267,12 +324,20 @@ def test_semantic_proposals_cannot_be_silently_exported(
     assert not target.exists()
 
 
-@pytest.mark.parametrize(("exception", "message"), [
-    (ProcessingFailed("secret PDF content from parser"), "worker failed"),
-    (ProcessingTimedOut("secret PDF content from parser"), "deadline"),
-])
+@pytest.mark.parametrize(
+    ("exception", "message"),
+    [
+        (ProcessingFailed("secret PDF content from parser"), "worker failed"),
+        (ProcessingTimedOut("secret PDF content from parser"), "deadline"),
+    ],
+)
 def test_worker_errors_are_sanitized_and_never_save_a_report(
-    inputs, tmp_path, monkeypatch, capsys, exception, message,
+    inputs,
+    tmp_path,
+    monkeypatch,
+    capsys,
+    exception,
+    message,
 ):
     original, revised = inputs
 
@@ -281,9 +346,17 @@ def test_worker_errors_are_sanitized_and_never_save_a_report(
 
     monkeypatch.setattr(compare_cli, "run_isolated_comparison", fail)
     output = tmp_path / "report.json"
-    assert compare_cli.main([
-        str(original), str(revised), "--output", str(output),
-    ]) == 1
+    assert (
+        compare_cli.main(
+            [
+                str(original),
+                str(revised),
+                "--output",
+                str(output),
+            ]
+        )
+        == 1
+    )
     captured = capsys.readouterr()
     assert message in captured.err
     assert "secret PDF content" not in captured.err
@@ -292,7 +365,9 @@ def test_worker_errors_are_sanitized_and_never_save_a_report(
 
 
 def test_atomic_destination_race_preserves_new_owner_file(
-    inputs, tmp_path, monkeypatch,
+    inputs,
+    tmp_path,
+    monkeypatch,
 ):
     destination = tmp_path / "report.json"
     original_link = compare_cli.os.link
@@ -322,7 +397,8 @@ def test_failed_atomic_link_cleans_up_temporary_data(tmp_path, monkeypatch):
 
 
 def test_empty_or_oversized_generated_report_is_refused(
-    tmp_path, monkeypatch,
+    tmp_path,
+    monkeypatch,
 ):
     monkeypatch.setattr(compare_cli, "MAX_REPORT_BYTES", 8)
     destination = tmp_path / "report.json"
@@ -361,7 +437,9 @@ def test_cli_no_output_argument_rejected(capsys, inputs):
 
 
 def test_role_filenames_are_display_metadata_not_authority(
-    inputs, tmp_path, monkeypatch,
+    inputs,
+    tmp_path,
+    monkeypatch,
 ):
     original, revised = inputs
     renamed = original.with_name("odd-name.pdf")
@@ -377,9 +455,10 @@ def test_role_filenames_are_display_metadata_not_authority(
     compare_cli.compare_to_file(renamed, revised, tmp_path / "out.json")
     assert called[0]["old_name"] == "odd-name.pdf"
     assert called[0]["new_name"] == "revised.pdf"
-    assert "authority_verified" in json.loads(
-        (tmp_path / "out.json").read_text(encoding="utf-8")
-    )["findings"][0]
+    assert (
+        "authority_verified"
+        in json.loads((tmp_path / "out.json").read_text(encoding="utf-8"))["findings"][0]
+    )
 
 
 def test_cli_never_creates_output_parent_directories(inputs, tmp_path):

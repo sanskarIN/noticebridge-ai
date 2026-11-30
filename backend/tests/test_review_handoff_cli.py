@@ -1,4 +1,5 @@
 """CLI security and independent human review handoff exchange."""
+
 from __future__ import annotations
 
 import json
@@ -10,10 +11,16 @@ from pathlib import Path
 import pytest
 
 from noticebridge.review_handoff import (
-    HandoffError, open_handoff, read_regular_private,
+    HandoffError,
+    open_handoff,
+    read_regular_private,
 )
 from noticebridge.review_handoff_cli import (
-    HandoffCliError, inspect, main, pack, unpack,
+    HandoffCliError,
+    inspect,
+    main,
+    pack,
+    unpack,
 )
 from noticebridge.review_wire import digest
 
@@ -28,7 +35,8 @@ def source_files(tmp_path):
     revised.write_bytes(b"%PDF-1.4\nprivate revision\n%%EOF")
     packet = json.loads(FIXTURE.read_text(encoding="utf-8"))
     packet["source_fingerprints"] = {
-        "original": digest(original.read_bytes()), "revised": digest(revised.read_bytes()),
+        "original": digest(original.read_bytes()),
+        "revised": digest(revised.read_bytes()),
     }
     path = tmp_path / "packet.json"
     path.write_text(json.dumps(packet), encoding="utf-8")
@@ -60,10 +68,13 @@ def test_pack_then_inspect_and_unpack(exported, tmp_path):
     output = tmp_path / "reviewer-files"
     assert unpack(exported, output) == summary
     assert sorted(path.name for path in output.iterdir()) == [
-        "original.pdf", "packet.json", "revised.pdf",
+        "original.pdf",
+        "packet.json",
+        "revised.pdf",
     ]
     assert open_handoff(exported.read_bytes())[1] == json.loads(
-        (output / "packet.json").read_text())
+        (output / "packet.json").read_text()
+    )
     if os.name == "posix":
         assert (output.stat().st_mode & 0o777) == 0o700
         assert all((p.stat().st_mode & 0o777) == 0o600 for p in output.iterdir())
@@ -119,8 +130,13 @@ def test_modified_archive_rejected(exported):
 
 def test_cli_pack_outputs_quote_free_summary(source_files, tmp_path, capsys):
     target = tmp_path / "cli.zip"
-    args = ["pack", *(str(path) for path in source_files), "--output", str(target),
-            "--confirm-permission"]
+    args = [
+        "pack",
+        *(str(path) for path in source_files),
+        "--output",
+        str(target),
+        "--confirm-permission",
+    ]
     assert main(args) == 0
     stdout = capsys.readouterr().out
     assert "source-original.pdf" not in stdout
@@ -148,10 +164,21 @@ def test_cli_inspect_and_unpack(exported, tmp_path, capsys):
 
 def test_cli_subprocess_export(source_files, tmp_path):
     target = tmp_path / "subprocess.zip"
-    proc = subprocess.run([sys.executable, "-m", "noticebridge.review_handoff_cli",
-                           "pack", *(str(p) for p in source_files),
-                           "--output", str(target), "--confirm-permission"],
-                          capture_output=True, text=True, timeout=15)
+    proc = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "noticebridge.review_handoff_cli",
+            "pack",
+            *(str(p) for p in source_files),
+            "--output",
+            str(target),
+            "--confirm-permission",
+        ],
+        capture_output=True,
+        text=True,
+        timeout=15,
+    )
     assert proc.returncode == 0, proc.stderr
     assert target.exists()
     assert json.loads(proc.stdout)["review_case_count"] > 0

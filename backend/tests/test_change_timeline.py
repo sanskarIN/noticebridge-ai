@@ -10,16 +10,27 @@ from types import SimpleNamespace
 import pytest
 
 from noticebridge.change_timeline import (
-    TimelineError, _valid_canonical, review_in_date_window,
-    sort_review_events, timeline_from_report,
+    TimelineError,
+    _valid_canonical,
+    review_in_date_window,
+    sort_review_events,
+    timeline_from_report,
 )
 
 
-def item(kind="date", old="2026-12-20", new="2026-12-25", *,
-         original_raw="20 December 2026", revised_raw="25 December 2026",
-         outcome="changed", confidence="parsed"):
+def item(
+    kind="date",
+    old="2026-12-20",
+    new="2026-12-25",
+    *,
+    original_raw="20 December 2026",
+    revised_raw="25 December 2026",
+    outcome="changed",
+    confidence="parsed",
+):
     return SimpleNamespace(
-        kind=kind, outcome=outcome,
+        kind=kind,
+        outcome=outcome,
         original=SimpleNamespace(raw=original_raw, canonical=old, confidence=confidence),
         revised=SimpleNamespace(raw=revised_raw, canonical=new, confidence=confidence),
     )
@@ -27,15 +38,29 @@ def item(kind="date", old="2026-12-20", new="2026-12-25", *,
 
 def evidence(role, quote, *, page=1, extraction="native"):
     return SimpleNamespace(
-        document_id=role, filename=f"{role}.pdf", page=page, text=quote,
+        document_id=role,
+        filename=f"{role}.pdf",
+        page=page,
+        text=quote,
         extraction_method=extraction,
     )
 
 
-def finding(fid="f1", *, category="deadline", status="confirmed_change",
-            method="deterministic", delta=None, old=None, new=None):
+def finding(
+    fid="f1",
+    *,
+    category="deadline",
+    status="confirmed_change",
+    method="deterministic",
+    delta=None,
+    old=None,
+    new=None,
+):
     return SimpleNamespace(
-        id=fid, category=category, status=status, match_method=method,
+        id=fid,
+        category=category,
+        status=status,
+        match_method=method,
         original=old if old is not None else evidence("original", "Old deadline 20 December 2026"),
         revised=new if new is not None else evidence("revised", "New deadline 25 December 2026"),
         field_changes=[delta if delta is not None else item()],
@@ -44,9 +69,15 @@ def finding(fid="f1", *, category="deadline", status="confirmed_change",
 
 
 def report(*findings):
-    docs = [SimpleNamespace(id=role, filename=f"{role}.pdf", page_count=2,
-                            sha256=hashlib.sha256(role.encode()).hexdigest())
-            for role in ("original", "revised")]
+    docs = [
+        SimpleNamespace(
+            id=role,
+            filename=f"{role}.pdf",
+            page_count=2,
+            sha256=hashlib.sha256(role.encode()).hexdigest(),
+        )
+        for role in ("original", "revised")
+    ]
     return SimpleNamespace(documents=docs, findings=list(findings or [finding()]))
 
 
@@ -66,8 +97,9 @@ def test_confirmed_date_delta_is_still_manual_review_only():
 
 
 def test_fee_delta_does_not_claim_exact_payment_liability():
-    changed = item("amount", "INR 100.00", "INR 150.00",
-                   original_raw="Rs 100", revised_raw="Rs 150")
+    changed = item(
+        "amount", "INR 100.00", "INR 150.00", original_raw="Rs 100", revised_raw="Rs 150"
+    )
     event = first_event(report(finding(category="fee", delta=changed)))
     assert event["event_type"] == "fee_delta_review"
     assert event["calendar_day_delta"] is None
@@ -84,8 +116,15 @@ def test_time_delta_does_not_infer_timezone_or_day():
 
 
 def test_uncertain_numeric_dates_do_not_produce_a_day_delta():
-    changed = item("date", None, None, original_raw="02/03/2026",
-                   revised_raw="03/04/2026", outcome="uncertain", confidence="ambiguous")
+    changed = item(
+        "date",
+        None,
+        None,
+        original_raw="02/03/2026",
+        revised_raw="03/04/2026",
+        outcome="uncertain",
+        confidence="ambiguous",
+    )
     event = first_event(report(finding(status="possible_change", delta=changed)))
     assert event["calendar_day_delta"] is None
     assert event["review_priority"] == "critical_review"
@@ -114,8 +153,7 @@ def test_explicit_amendment_still_requires_source_review():
 
 
 def test_contradiction_is_reviewed_before_normal_change():
-    events = timeline_from_report(report(finding("f1"),
-                                         finding("f2", status="contradiction")))
+    events = timeline_from_report(report(finding("f1"), finding("f2", status="contradiction")))
     assert sort_review_events(events)[0]["finding_id"] == "f2"
     assert sort_review_events(events)[0]["review_priority"] == "critical_review"
 
@@ -176,8 +214,9 @@ def test_event_budget_reports_exact_count_excluded_without_padding():
 
 def test_multiple_value_changes_from_same_finding_keep_separate_identity():
     entry = finding()
-    entry.field_changes.append(item("time", "11:00", "13:30", original_raw="11:00",
-                                    revised_raw="13:30"))
+    entry.field_changes.append(
+        item("time", "11:00", "13:30", original_raw="11:00", revised_raw="13:30")
+    )
     timeline = timeline_from_report(report(entry))
     assert [e["value"]["value_kind"] for e in timeline["events"]] == ["date", "time"]
     assert len({e["event_id"] for e in timeline["events"]}) == 2
@@ -195,10 +234,14 @@ def test_canonical_date_is_validated_as_calendar_date_not_just_regex():
     assert not _valid_canonical("amount", "USD 100.00")
 
 
-@pytest.mark.parametrize("update", [
-    {"kind": "fake"}, {"outcome": "maybe"},
-    {"kind": "date", "outcome": "changed", "original": None},
-])
+@pytest.mark.parametrize(
+    "update",
+    [
+        {"kind": "fake"},
+        {"outcome": "maybe"},
+        {"kind": "date", "outcome": "changed", "original": None},
+    ],
+)
 def test_malformed_delta_is_rejected(update):
     delta = item()
     for key, value in update.items():
@@ -207,13 +250,16 @@ def test_malformed_delta_is_rejected(update):
         timeline_from_report(report(finding(delta=delta)))
 
 
-@pytest.mark.parametrize(("old", "new", "outcome"), [
-    ("2026-12-20", "2026-12-20", "changed"),
-    ("2026-12-20", "2026-12-25", "same_value"),
-    (None, "2026-12-25", "changed"),
-    ("2026-02-29", "2026-12-25", "changed"),
-    ("2026-12-20", "9999-99-99", "changed"),
-])
+@pytest.mark.parametrize(
+    ("old", "new", "outcome"),
+    [
+        ("2026-12-20", "2026-12-20", "changed"),
+        ("2026-12-20", "2026-12-25", "same_value"),
+        (None, "2026-12-25", "changed"),
+        ("2026-02-29", "2026-12-25", "changed"),
+        ("2026-12-20", "9999-99-99", "changed"),
+    ],
+)
 def test_inconsistent_parsed_delta_is_not_scheduled(old, new, outcome):
     delta = item("date", old, new, outcome=outcome)
     with pytest.raises(TimelineError):
@@ -259,12 +305,15 @@ def test_duplicate_finding_id_fails_closed():
         timeline_from_report(report(finding("same"), finding("same")))
 
 
-@pytest.mark.parametrize(("first", "last"), [
-    ("2026-12-30", "2026-12-01"),
-    ("2026-02-29", "2026-12-30"),
-    ("invalid", "2026-12-30"),
-    ("2026-12-01", "tomorrow"),
-])
+@pytest.mark.parametrize(
+    ("first", "last"),
+    [
+        ("2026-12-30", "2026-12-01"),
+        ("2026-02-29", "2026-12-30"),
+        ("invalid", "2026-12-30"),
+        ("2026-12-01", "tomorrow"),
+    ],
+)
 def test_bad_date_window_fails_closed(first, last):
     with pytest.raises(TimelineError):
         review_in_date_window(timeline_from_report(report()), first=first, last=last)

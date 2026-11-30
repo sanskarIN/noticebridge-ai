@@ -10,9 +10,10 @@ This module performs no document parsing or network requests: authoritative
 PDF bytes must first be verified through the existing corpus/replay mechanisms.
 It does not authenticate pseudonymous participants or issuers.
 """
+
 from __future__ import annotations
 
-from collections import Counter, defaultdict
+from collections import Counter
 from copy import deepcopy
 from typing import Any
 
@@ -23,10 +24,16 @@ from .review_wire import ReviewWireError, canonical_digest
 
 TRACE_KIND = "noticebridge-private-human-machine-traceability"
 TRACE_VERSION = 1
-ALLOWED_OUTCOMES = frozenset({
-    "unreviewed", "recorded_consensus", "consensus_uncertain", "reviewer_disagreement",
-    "adjudicated_uncertain", "recorded_adjudication",
-})
+ALLOWED_OUTCOMES = frozenset(
+    {
+        "unreviewed",
+        "recorded_consensus",
+        "consensus_uncertain",
+        "reviewer_disagreement",
+        "adjudicated_uncertain",
+        "recorded_adjudication",
+    }
+)
 MACHINE_POSITIVE = frozenset({"confirmed_change", "possible_change", "contradiction"})
 HUMAN_POSITIVE = frozenset({"material_change"})
 
@@ -52,28 +59,35 @@ def _validated_root(packet: dict, coordinator: dict | None) -> dict:
 
 def _source_refs(case: dict) -> list[dict[str, Any]]:
     """Capture references without embedding the actual private PDF quotation."""
-    return [{
-        "role": ref["role"], "page": ref["page"],
-        "quote_sha256": ref["quote_sha256"],
-        "extraction": ref["extraction"],
-        "bbox": deepcopy(ref["bbox"]),
-    } for ref in case["source_references"]]
+    return [
+        {
+            "role": ref["role"],
+            "page": ref["page"],
+            "quote_sha256": ref["quote_sha256"],
+            "extraction": ref["extraction"],
+            "bbox": deepcopy(ref["bbox"]),
+        }
+        for ref in case["source_references"]
+    ]
 
 
 def _reviewer_pair(a: dict, b: dict, packet: dict, names: list[str]) -> None:
     try:
-        validate_submission(a,packet,complete=True)
-        validate_submission(b,packet,complete=True)
+        validate_submission(a, packet, complete=True)
+        validate_submission(b, packet, complete=True)
     except ReviewWireError as exc:
         raise TraceabilityError("A linked pair has an invalid or unfinished human review") from exc
     actual = [a["reviewer_pseudonym"].casefold(), b["reviewer_pseudonym"].casefold()]
     expected = [name.casefold() for name in names]
-    _check(len(set(actual)) == 2 and sorted(actual) == sorted(expected),
-           "Human review submissions are not from the assigned distinct pseudonyms")
+    _check(
+        len(set(actual)) == 2 and sorted(actual) == sorted(expected),
+        "Human review submissions are not from the assigned distinct pseudonyms",
+    )
 
 
-def _risk(machine: dict | None, resolution: str, relation: str | None,
-          refs: list[dict]) -> list[str]:
+def _risk(
+    machine: dict | None, resolution: str, relation: str | None, refs: list[dict]
+) -> list[str]:
     """Conservative review-priority tags, never an official recommendation."""
     signals = []
     if resolution == "unreviewed":
@@ -97,10 +111,15 @@ def _risk(machine: dict | None, resolution: str, relation: str | None,
     return signals
 
 
-def build_traceability(root_packet: dict, plan: dict, round_packets: list[dict],
-                       submissions: list[tuple[dict, dict] | None],
-                       *, coordinator_key: dict | None = None,
-                       adjudications: dict[str, dict] | None = None) -> dict[str, Any]:
+def build_traceability(
+    root_packet: dict,
+    plan: dict,
+    round_packets: list[dict],
+    submissions: list[tuple[dict, dict] | None],
+    *,
+    coordinator_key: dict | None = None,
+    adjudications: dict[str, dict] | None = None,
+) -> dict[str, Any]:
     """Join frozen source cases, assignment and paired human outcomes exactly.
 
     Incomplete rounds are represented as `unreviewed`, never silently omitted.
@@ -112,16 +131,24 @@ def build_traceability(root_packet: dict, plan: dict, round_packets: list[dict],
         verified = verify_rounds(plan, root, round_packets)
     except (ReviewWireError, ValueError, KeyError, TypeError) as exc:
         raise TraceabilityError("Blinded review routing does not replay from the source") from exc
-    _check(type(submissions) is list and len(submissions) == len(round_packets),
-           "One complete or explicitly missing review pair is required per round")
+    _check(
+        type(submissions) is list and len(submissions) == len(round_packets),
+        "One complete or explicitly missing review pair is required per round",
+    )
     decisions = adjudications if adjudications is not None else {}
-    _check(type(decisions) is dict and len(decisions) <= len(round_packets) and
-           all(type(key) is str and type(value) is dict for key, value in decisions.items()),
-           "Invalid adjudication round mapping")
+    _check(
+        type(decisions) is dict
+        and len(decisions) <= len(round_packets)
+        and all(type(key) is str and type(value) is dict for key, value in decisions.items()),
+        "Invalid adjudication round mapping",
+    )
     known_rounds = {item["round_id"] for item in verified["rounds"]}
     _check(set(decisions).issubset(known_rounds), "Adjudication refers to an unknown round")
-    machine = ({row["case_id"]: row for row in coordinator_key["mapping"]}
-               if coordinator_key is not None else {})
+    machine = (
+        {row["case_id"]: row for row in coordinator_key["mapping"]}
+        if coordinator_key is not None
+        else {}
+    )
     citations = {row["case_id"]: _source_refs(row) for row in root["cases"]}
     source_cases = {row["case_id"]: row for row in root["cases"]}
     assembled: dict[str, dict] = {}
@@ -131,7 +158,9 @@ def build_traceability(root_packet: dict, plan: dict, round_packets: list[dict],
     pair_count = 0
     third_count = 0
 
-    for assignment, packet, pair in zip(verified["rounds"],round_packets,submissions,strict=True):
+    for assignment, packet, pair in zip(
+        verified["rounds"], round_packets, submissions, strict=True
+    ):
         round_id = assignment["round_id"]
         adjudication = decisions.get(round_id)
         if pair is None:
@@ -139,26 +168,34 @@ def build_traceability(root_packet: dict, plan: dict, round_packets: list[dict],
             inspected = None
             mapped: dict[str, dict] = {}
         else:
-            _check(type(pair) is tuple and len(pair) == 2,
-                   "A completed review round requires two independently completed forms")
+            _check(
+                type(pair) is tuple and len(pair) == 2,
+                "A completed review round requires two independently completed forms",
+            )
             first, second = pair
-            _reviewer_pair(first,second,packet,assignment["assigned_reviewer_pseudonyms"])
+            _reviewer_pair(first, second, packet, assignment["assigned_reviewer_pseudonyms"])
             try:
                 if adjudication is not None:
                     validate_adjudication(adjudication, packet, first, second)
-                inspected = reconcile(packet,first,second,adjudication=adjudication)
+                inspected = reconcile(packet, first, second, adjudication=adjudication)
             except (ReviewWireError, ValueError, TypeError, KeyError) as exc:
-                raise TraceabilityError("Human review or adjudication cannot be reconciled") from exc
+                raise TraceabilityError(
+                    "Human review or adjudication cannot be reconciled"
+                ) from exc
             mapped = {row["case_id"]: row for row in inspected["cases"]}
-            _check(len(mapped) == assignment["case_count"],
-                   "Human reconciliation covers an unexpected number of cases")
+            _check(
+                len(mapped) == assignment["case_count"],
+                "Human reconciliation covers an unexpected number of cases",
+            )
             pair_count += 1
             third_count += adjudication is not None
 
         risk_round = 0
         for case_id in assignment["case_ids"]:
-            _check(case_id not in assembled and case_id in source_cases,
-                   "A source case is missing or duplicated in traceability")
+            _check(
+                case_id not in assembled and case_id in source_cases,
+                "A source case is missing or duplicated in traceability",
+            )
             raw = mapped.get(case_id)
             resolution = raw["resolution"] if raw else "unreviewed"
             _check(resolution in ALLOWED_OUTCOMES, "Unrecognized human review resolution")
@@ -188,18 +225,22 @@ def build_traceability(root_packet: dict, plan: dict, round_packets: list[dict],
                 "human_identity_authenticated": False,
             }
             outcome_counts[resolution] += 1
-        round_summaries.append({
-            "round_id": round_id,
-            "case_count": assignment["case_count"],
-            "human_pair_recorded": pair is not None,
-            "adjudication_recorded": adjudication is not None,
-            "needs_manual_review_count": risk_round,
-            "reconciliation_sha256": canonical_digest(inspected) if inspected else None,
-            "source_packet_sha256": canonical_digest(packet),
-        })
+        round_summaries.append(
+            {
+                "round_id": round_id,
+                "case_count": assignment["case_count"],
+                "human_pair_recorded": pair is not None,
+                "adjudication_recorded": adjudication is not None,
+                "needs_manual_review_count": risk_round,
+                "reconciliation_sha256": canonical_digest(inspected) if inspected else None,
+                "source_packet_sha256": canonical_digest(packet),
+            }
+        )
 
-    _check(len(assembled) == len(root["cases"]),
-           "Every source case must have one and only one traceability row")
+    _check(
+        len(assembled) == len(root["cases"]),
+        "Every source case must have one and only one traceability row",
+    )
     rows = [assembled[item["case_id"]] for item in root["cases"]]
     return {
         "kind": TRACE_KIND,
@@ -207,7 +248,8 @@ def build_traceability(root_packet: dict, plan: dict, round_packets: list[dict],
         "root_packet_sha256": canonical_digest(root),
         "review_plan_sha256": canonical_digest(verified),
         "coordinator_key_sha256": canonical_digest(coordinator_key)
-        if coordinator_key is not None else None,
+        if coordinator_key is not None
+        else None,
         "source_fingerprints": deepcopy(root["source_fingerprints"]),
         "source_case_count": len(root["cases"]),
         "round_count": len(round_packets),
@@ -232,16 +274,22 @@ def build_traceability(root_packet: dict, plan: dict, round_packets: list[dict],
 
 def traceability_summary(result: dict) -> dict[str, Any]:
     """Quote-free public summary; no reviewer pseudonyms, notes or model verdict rows."""
-    _check(type(result) is dict and result.get("kind") == TRACE_KIND,
-           "Traceability index has an unsupported format")
-    _check(result.get("release_approved") is False and
-           result.get("source_authority_verified") is False and
-           result.get("real_world_accuracy_proven") is False,
-           "Traceability export asserts unsupported authority")
-    _check(type(result.get("source_case_count")) is int and
-           type(result.get("cases")) is list and
-           len(result["cases"]) == result["source_case_count"],
-           "Traceability source case ledger is inconsistent")
+    _check(
+        type(result) is dict and result.get("kind") == TRACE_KIND,
+        "Traceability index has an unsupported format",
+    )
+    _check(
+        result.get("release_approved") is False
+        and result.get("source_authority_verified") is False
+        and result.get("real_world_accuracy_proven") is False,
+        "Traceability export asserts unsupported authority",
+    )
+    _check(
+        type(result.get("source_case_count")) is int
+        and type(result.get("cases")) is list
+        and len(result["cases"]) == result["source_case_count"],
+        "Traceability source case ledger is inconsistent",
+    )
     return {
         "format": "noticebridge-human-machine-traceability-summary",
         "source_fingerprints": deepcopy(result["source_fingerprints"]),
@@ -253,8 +301,8 @@ def traceability_summary(result: dict) -> dict[str, Any]:
         "adjudications_recorded": result["completed_adjudication_count"],
         "resolution_counts": deepcopy(result["human_resolution_counts"]),
         "priority_counts": deepcopy(result["review_priority_counts"]),
-        "all_cases_have_two_reviews": result["source_case_count"] > 0 and
-        all(row["human_review_pair_recorded"] is True for row in result["cases"]),
+        "all_cases_have_two_reviews": result["source_case_count"] > 0
+        and all(row["human_review_pair_recorded"] is True for row in result["cases"]),
         "source_authority_verified": False,
         "reviewer_identity_authenticated": False,
         "real_world_accuracy_proven": False,
@@ -262,15 +310,25 @@ def traceability_summary(result: dict) -> dict[str, Any]:
     }
 
 
-def verify_traceability(result: object, root_packet: dict, plan: dict,
-                        round_packets: list[dict],
-                        submissions: list[tuple[dict, dict] | None],
-                        *, coordinator_key: dict | None = None,
-                        adjudications: dict[str, dict] | None = None) -> dict:
+def verify_traceability(
+    result: object,
+    root_packet: dict,
+    plan: dict,
+    round_packets: list[dict],
+    submissions: list[tuple[dict, dict] | None],
+    *,
+    coordinator_key: dict | None = None,
+    adjudications: dict[str, dict] | None = None,
+) -> dict:
     """Rebuild every row from frozen source submissions and compare exact shape."""
     _check(type(result) is dict, "Traceability result must be a private JSON object")
-    expected = build_traceability(root_packet,plan,round_packets,submissions,
-                                  coordinator_key=coordinator_key,
-                                  adjudications=adjudications)
+    expected = build_traceability(
+        root_packet,
+        plan,
+        round_packets,
+        submissions,
+        coordinator_key=coordinator_key,
+        adjudications=adjudications,
+    )
     _check(result == expected, "Traceability index differs from frozen source review records")
     return expected

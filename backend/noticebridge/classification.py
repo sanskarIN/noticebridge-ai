@@ -11,10 +11,19 @@ CATEGORIES = (
     (
         "deadline",
         (
-            "deadline", "last date", "closing date", "due date", "apply by",
-            "last day to apply", "last day for submission", "final date for submission",
-            "application closes", "registration closes", "submission closes",
-            "अंतिम तिथि", "अंतिम तारीख",
+            "deadline",
+            "last date",
+            "closing date",
+            "due date",
+            "apply by",
+            "last day to apply",
+            "last day for submission",
+            "final date for submission",
+            "application closes",
+            "registration closes",
+            "submission closes",
+            "अंतिम तिथि",
+            "अंतिम तारीख",
         ),
     ),
     (
@@ -25,10 +34,20 @@ CATEGORIES = (
     (
         "time",
         (
-            "exam time", "reporting time", "interview time", "time of",
-            "closing time", "gate closes at", "entry closes at",
-            "exam starts at", "interview starts at", "reporting starts at",
-            "exam start time", "test start time", "examination time", "समय",
+            "exam time",
+            "reporting time",
+            "interview time",
+            "time of",
+            "closing time",
+            "gate closes at",
+            "entry closes at",
+            "exam starts at",
+            "interview starts at",
+            "reporting starts at",
+            "exam start time",
+            "test start time",
+            "examination time",
+            "समय",
         ),
     ),
     ("instruction", ("must", "submit", "required", "instruction", "अनिवार्य", "जमा करें")),
@@ -46,11 +65,7 @@ CATEGORY_MATCHERS = tuple(
         tuple(
             re.compile(
                 rf"(?<!{WORD_CHAR}){re.escape(term)}"
-                + (
-                    rf"{WORD_CHAR}*"
-                    if term in {"eligib", "ineligib"}
-                    else rf"(?!{WORD_CHAR})"
-                )
+                + (rf"{WORD_CHAR}*" if term in {"eligib", "ineligib"} else rf"(?!{WORD_CHAR})")
             )
             for term in terms
         ),

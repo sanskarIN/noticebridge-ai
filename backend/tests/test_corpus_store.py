@@ -4,21 +4,29 @@ from __future__ import annotations
 
 import hashlib
 import json
-from pathlib import Path
 
 import pymupdf
 import pytest
 
-from noticebridge.corpus_registry import append_source, load_registry, make_source, new_registry
+from noticebridge.corpus_registry import load_registry, new_registry
 from noticebridge.corpus_store import (
-    CorpusStoreError, add_local_source, append_batch, fingerprint_source,
-    freeze_and_write, initialize_registry, read_registry,
-    read_source_bytes, verify_source, write_registry,
+    CorpusStoreError,
+    add_local_source,
+    append_batch,
+    fingerprint_source,
+    freeze_and_write,
+    initialize_registry,
+    read_registry,
+    read_source_bytes,
+    verify_source,
+    write_registry,
 )
 from noticebridge.review_wire import ReviewWireError
 
 
-def source(tmp_path, name="notice.pdf", content="Examination application deadline revised to 15 May 2026"):
+def source(
+    tmp_path, name="notice.pdf", content="Examination application deadline revised to 15 May 2026"
+):
     path = tmp_path / name
     doc = pymupdf.open()
     page = doc.new_page()
@@ -32,11 +40,15 @@ def source(tmp_path, name="notice.pdf", content="Examination application deadlin
 def attrs(**overrides):
     return {
         "page_count": 1,
-        "issuer_id": "university", "event_family": "exam-2026",
-        "notice_role": "original", "cohort": "development",
+        "issuer_id": "university",
+        "event_family": "exam-2026",
+        "notice_role": "original",
+        "cohort": "development",
         "source_url": "https://university.edu.in/notice.pdf",
-        "retrieved_on": "2026-11-30", "published_on": None,
-        "rights": "link_only", "permission_note": "",
+        "retrieved_on": "2026-11-30",
+        "published_on": None,
+        "rights": "link_only",
+        "permission_note": "",
         "index_text": True,
         **overrides,
     }
@@ -57,12 +69,15 @@ def test_read_local_pdf_is_exact_not_text_reencoded(tmp_path):
     assert read_source_bytes(path).startswith(b"%PDF-")
 
 
-@pytest.mark.parametrize("name,data", [
-    ("bad.txt", b"%PDF-valid-name-wrong"),
-    ("empty.pdf", b""),
-    ("junk.pdf", b"not PDF"),
-    ("over.pdf", b"%PDF-" + b"x" * (10 * 1024 * 1024)),
-])
+@pytest.mark.parametrize(
+    "name,data",
+    [
+        ("bad.txt", b"%PDF-valid-name-wrong"),
+        ("empty.pdf", b""),
+        ("junk.pdf", b"not PDF"),
+        ("over.pdf", b"%PDF-" + b"x" * (10 * 1024 * 1024)),
+    ],
+)
 def test_rejects_missing_or_oversized_or_nonpdf_content(tmp_path, name, data):
     path = tmp_path / name
     path.write_bytes(data)
@@ -124,8 +139,10 @@ def test_add_to_frozen_registry_does_not_open_file_worker(tmp_path, monkeypatch)
     path = source(tmp_path)
     registry, record = local_record(path)
     frozen = load_registry({**registry.to_dict(), "state": "frozen"})
+
     def not_called(*args, **kwargs):
         pytest.fail("Cannot parse PDF while editing a frozen registry")
+
     monkeypatch.setattr("noticebridge.corpus_store.fingerprint_source", not_called)
     with pytest.raises(ReviewWireError, match="Frozen"):
         add_local_source(frozen, path=path, **attrs())
@@ -133,8 +150,10 @@ def test_add_to_frozen_registry_does_not_open_file_worker(tmp_path, monkeypatch)
 
 def test_invalid_metadata_fails_before_starting_pdf_parser(tmp_path, monkeypatch):
     path = source(tmp_path)
+
     def not_called(*args, **kwargs):
         pytest.fail("Invalid metadata should fail before PDF parser startup")
+
     monkeypatch.setattr("noticebridge.corpus_store.fingerprint_source", not_called)
     with pytest.raises(ReviewWireError):
         add_local_source(new_registry(), path=path, **attrs(issuer_id=".."))
@@ -161,16 +180,18 @@ def test_register_same_family_other_cohort_is_blocked(tmp_path):
     new = source(tmp_path, name="new.pdf", content="Deadline moved to 19 June 2026")
     registry, first = add_local_source(new_registry(), path=old, **attrs())
     with pytest.raises(ReviewWireError, match="family"):
-        add_local_source(registry, path=new, **attrs(
-            notice_role="revised", cohort="holdout"))
+        add_local_source(registry, path=new, **attrs(notice_role="revised", cohort="holdout"))
 
 
 def test_register_same_bytes_cross_cohort_is_blocked(tmp_path):
     path = source(tmp_path)
     registry, first = local_record(path)
     with pytest.raises(ReviewWireError, match="Identical"):
-        add_local_source(registry, path=path, **attrs(
-            cohort="holdout", issuer_id="college", event_family="other-exam"))
+        add_local_source(
+            registry,
+            path=path,
+            **attrs(cohort="holdout", issuer_id="college", event_family="other-exam"),
+        )
 
 
 def test_verify_source_checks_exact_hash_and_byte_count(tmp_path):
@@ -206,9 +227,17 @@ def test_registry_snapshot_is_private_and_round_trips(tmp_path):
     signature = initialize_registry(path)
     assert path.is_file()
     assert read_registry(path).sources == ()
-    assert signature == hashlib.sha256(
-        json.dumps(read_registry(path).to_dict(), ensure_ascii=False, sort_keys=True,
-                   separators=(",", ":")).encode()).hexdigest()
+    assert (
+        signature
+        == hashlib.sha256(
+            json.dumps(
+                read_registry(path).to_dict(),
+                ensure_ascii=False,
+                sort_keys=True,
+                separators=(",", ":"),
+            ).encode()
+        ).hexdigest()
+    )
 
 
 def test_snapshot_writer_refuses_overwrite_even_if_content_same(tmp_path):
@@ -234,12 +263,23 @@ def test_source_snapshot_is_immutable_after_frozen_copy(tmp_path):
         freeze_and_write(reg, frozen)
 
 
-@pytest.mark.parametrize("relative", [
-    "../notice.pdf", "../../secret.pdf", "sub/../../../private.pdf",
-    "/etc/passwd.pdf", "C:\\folder\\notice.pdf",
-    "sub\\notice.pdf", "", ".", ".hidden", "notice.txt",
-    "x/" * 9 + "notice.pdf", "a" * 301 + ".pdf",
-])
+@pytest.mark.parametrize(
+    "relative",
+    [
+        "../notice.pdf",
+        "../../secret.pdf",
+        "sub/../../../private.pdf",
+        "/etc/passwd.pdf",
+        "C:\\folder\\notice.pdf",
+        "sub\\notice.pdf",
+        "",
+        ".",
+        ".hidden",
+        "notice.txt",
+        "x/" * 9 + "notice.pdf",
+        "a" * 301 + ".pdf",
+    ],
+)
 def test_batch_rejects_path_escape_and_invalid_pdf_names(tmp_path, relative):
     source(tmp_path)
     with pytest.raises((CorpusStoreError, ReviewWireError)):
@@ -258,16 +298,16 @@ def test_batch_is_transactional_when_second_source_invalid(tmp_path):
     source(tmp_path)
     original = new_registry()
     with pytest.raises((CorpusStoreError, ReviewWireError)):
-        append_batch(original, [batch_spec(), batch_spec(path="missing.pdf")],
-                     base_directory=tmp_path)
+        append_batch(
+            original, [batch_spec(), batch_spec(path="missing.pdf")], base_directory=tmp_path
+        )
     assert original.sources == ()
 
 
 def test_batch_rejects_duplicate_source_entries(tmp_path):
     source(tmp_path)
     with pytest.raises(ReviewWireError, match="Duplicate"):
-        append_batch(new_registry(), [batch_spec(), batch_spec()],
-                     base_directory=tmp_path)
+        append_batch(new_registry(), [batch_spec(), batch_spec()], base_directory=tmp_path)
 
 
 def test_batch_rejects_invalid_schema_without_opening_files(tmp_path):

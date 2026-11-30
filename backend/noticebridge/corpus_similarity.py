@@ -19,7 +19,7 @@ from typing import Iterable, Protocol
 
 import pymupdf
 
-from .review_wire import ReviewWireError, require, sha256_field
+from .review_wire import require, sha256_field
 
 SIGNATURE_KIND = "noticebridge-native-minhash-v1"
 SHINGLE_WIDTH = 5
@@ -64,8 +64,7 @@ class HasSignature(Protocol):
 
 def normalize_words(value: str) -> tuple[str, ...]:
     text = BIDI.sub("", unicodedata.normalize("NFKC", value)).casefold()
-    return tuple(token for match in WORDS.finditer(text)
-                 if 1 <= len(token := match.group()) <= 60)
+    return tuple(token for match in WORDS.finditer(text) if 1 <= len(token := match.group()) <= 60)
 
 
 def shingles(words: Iterable[str]) -> set[int]:
@@ -101,12 +100,13 @@ PERMUTATIONS = _permutations()
 def _minhash(values: set[int]) -> list[str]:
     if not values:
         return ["0" * 16 for _ in PERMUTATIONS]
-    return [f"{min((a * number + b) % MINHASH_PRIME for number in values):016x}"
-            for a, b in PERMUTATIONS]
+    return [
+        f"{min((a * number + b) % MINHASH_PRIME for number in values):016x}"
+        for a, b in PERMUTATIONS
+    ]
 
 
-def signature_from_pages(pages: Iterable[str], *, sha256: str,
-                         expected_pages: int) -> dict:
+def signature_from_pages(pages: Iterable[str], *, sha256: str, expected_pages: int) -> dict:
     """Build bounded text fingerprints from supplied page text.
 
     This pure entry point is useful for synthetic tests. The production caller
@@ -163,8 +163,7 @@ def signature_from_pages(pages: Iterable[str], *, sha256: str,
     }
 
 
-def native_pdf_signature(pdf_bytes: bytes, *, sha256: str,
-                         expected_pages: int) -> dict:
+def native_pdf_signature(pdf_bytes: bytes, *, sha256: str, expected_pages: int) -> dict:
     """Use only inside an isolated worker that cannot access network tokens."""
     if type(pdf_bytes) is not bytes or not 0 < len(pdf_bytes) <= MAX_SOURCE_BYTES:
         raise SignatureError("Source PDF size is invalid")
@@ -179,13 +178,14 @@ def native_pdf_signature(pdf_bytes: bytes, *, sha256: str,
             raise SignatureError("Encrypted source PDF cannot be indexed")
         if len(document) != expected_pages:
             raise SignatureError("Source PDF page count differs")
+
         def pages():
             for page in document:
                 # Native text only, not OCR. The raster/hidden-text discrepancy
                 # must be investigated independently by the human evaluator.
                 yield page.get_text("text", sort=True)
-        return signature_from_pages(pages(), sha256=sha256,
-                                    expected_pages=expected_pages)
+
+        return signature_from_pages(pages(), sha256=sha256, expected_pages=expected_pages)
     except SignatureError:
         raise
     except (RuntimeError, ValueError, TypeError, MemoryError) as exc:
@@ -197,37 +197,70 @@ def native_pdf_signature(pdf_bytes: bytes, *, sha256: str,
 
 def validate_signature(value: object, *, sha256: str, page_count: int) -> dict:
     expected = {
-        "kind", "sha256", "page_count", "pages_with_text", "distinct_shingles",
-        "indexed_words", "text_characters", "limited", "usable", "coordinates",
-        "issuer_authenticated", "semantic_equivalence_verified",
+        "kind",
+        "sha256",
+        "page_count",
+        "pages_with_text",
+        "distinct_shingles",
+        "indexed_words",
+        "text_characters",
+        "limited",
+        "usable",
+        "coordinates",
+        "issuer_authenticated",
+        "semantic_equivalence_verified",
     }
-    require(type(value) is dict and value.keys() == expected,
-            "Invalid source fingerprint signal schema")
-    require(value["kind"] == SIGNATURE_KIND and value["sha256"] == sha256,
-            "Source text signature does not match PDF fingerprint")
-    require(type(value["page_count"]) is int and value["page_count"] == page_count,
-            "Source text signature page count differs")
+    require(
+        type(value) is dict and value.keys() == expected, "Invalid source fingerprint signal schema"
+    )
+    require(
+        value["kind"] == SIGNATURE_KIND and value["sha256"] == sha256,
+        "Source text signature does not match PDF fingerprint",
+    )
+    require(
+        type(value["page_count"]) is int and value["page_count"] == page_count,
+        "Source text signature page count differs",
+    )
     pages = value["pages_with_text"]
-    require(type(pages) is list and pages == sorted(set(pages)) and
-            all(type(page) is int and 1 <= page <= page_count for page in pages),
-            "Invalid text coverage pages in source signature")
-    for field, maximum in (("distinct_shingles", MAX_SHINGLES),
-                           ("indexed_words", MAX_SHINGLES * SHINGLE_WIDTH),
-                           ("text_characters", MAX_SOURCE_CHARS)):
-        require(type(value[field]) is int and 0 <= value[field] <= maximum,
-                "Invalid source text signature counter")
-    require(type(value["limited"]) is bool and type(value["usable"]) is bool,
-            "Invalid text signature coverage flags")
-    require(value["issuer_authenticated"] is False and
-            value["semantic_equivalence_verified"] is False,
-            "Text signature must not claim issuer authentication")
+    require(
+        type(pages) is list
+        and pages == sorted(set(pages))
+        and all(type(page) is int and 1 <= page <= page_count for page in pages),
+        "Invalid text coverage pages in source signature",
+    )
+    for field, maximum in (
+        ("distinct_shingles", MAX_SHINGLES),
+        ("indexed_words", MAX_SHINGLES * SHINGLE_WIDTH),
+        ("text_characters", MAX_SOURCE_CHARS),
+    ):
+        require(
+            type(value[field]) is int and 0 <= value[field] <= maximum,
+            "Invalid source text signature counter",
+        )
+    require(
+        type(value["limited"]) is bool and type(value["usable"]) is bool,
+        "Invalid text signature coverage flags",
+    )
+    require(
+        value["issuer_authenticated"] is False and value["semantic_equivalence_verified"] is False,
+        "Text signature must not claim issuer authentication",
+    )
     coordinates = value["coordinates"]
-    require(type(coordinates) is list and len(coordinates) == SIGNATURE_COORDINATES and
-            all(type(token) is str and HEX16.fullmatch(token) is not None
-                for token in coordinates), "Invalid minhash source coordinates")
-    require(not value["usable"] or (
-        value["distinct_shingles"] >= MIN_USABLE_SHINGLES and
-        not value["limited"] and bool(pages)), "Unsupported usable text-signature claim")
+    require(
+        type(coordinates) is list
+        and len(coordinates) == SIGNATURE_COORDINATES
+        and all(type(token) is str and HEX16.fullmatch(token) is not None for token in coordinates),
+        "Invalid minhash source coordinates",
+    )
+    require(
+        not value["usable"]
+        or (
+            value["distinct_shingles"] >= MIN_USABLE_SHINGLES
+            and not value["limited"]
+            and bool(pages)
+        ),
+        "Unsupported usable text-signature claim",
+    )
     return value
 
 
@@ -243,13 +276,18 @@ def estimated_similarity(first: dict, second: dict) -> float | None:
 
 def _bands(signature: dict) -> tuple[tuple[str, ...], ...]:
     coordinates = signature["coordinates"]
-    return tuple(tuple(coordinates[i:i + COORDINATES_PER_BAND])
-                 for i in range(0, SIGNATURE_COORDINATES, COORDINATES_PER_BAND))
+    return tuple(
+        tuple(coordinates[i : i + COORDINATES_PER_BAND])
+        for i in range(0, SIGNATURE_COORDINATES, COORDINATES_PER_BAND)
+    )
 
 
-def near_duplicate_pairs(sources: Iterable[HasSignature],
-                         *, threshold: float = MIN_NEAR_DUPLICATE_SIMILARITY,
-                         limit: int = MAX_DUPLICATE_WARNINGS) -> tuple[NearDuplicate, ...]:
+def near_duplicate_pairs(
+    sources: Iterable[HasSignature],
+    *,
+    threshold: float = MIN_NEAR_DUPLICATE_SIMILARITY,
+    limit: int = MAX_DUPLICATE_WARNINGS,
+) -> tuple[NearDuplicate, ...]:
     """Band-index candidates; avoid an O(n²) full corpus comparison.
 
     False positives and false negatives are possible; an independent near-
@@ -261,8 +299,11 @@ def near_duplicate_pairs(sources: Iterable[HasSignature],
         raise SignatureError("Invalid near-duplicate warning threshold")
     if type(limit) is not int or not 1 <= limit <= MAX_DUPLICATE_WARNINGS:
         raise SignatureError("Invalid near-duplicate warning limit")
-    items = [item for item in sources
-             if item.text_signature and item.text_signature.get("usable") is True]
+    items = [
+        item
+        for item in sources
+        if item.text_signature and item.text_signature.get("usable") is True
+    ]
     if not items:
         return ()
     buckets: dict[tuple[int, tuple[str, ...]], list[int]] = defaultdict(list)
@@ -272,7 +313,8 @@ def near_duplicate_pairs(sources: Iterable[HasSignature],
             key = (band_index, band)
             for earlier in buckets[key]:
                 if (items[earlier].issuer_id, items[earlier].event_family) == (
-                    source.issuer_id, source.event_family,
+                    source.issuer_id,
+                    source.event_family,
                 ):
                     continue
                 candidates.add((earlier, index))
@@ -284,11 +326,14 @@ def near_duplicate_pairs(sources: Iterable[HasSignature],
         a, b = items[old], items[new]
         estimate = estimated_similarity(a.text_signature, b.text_signature)
         if estimate is not None and estimate >= threshold:
-            warnings.append(NearDuplicate(
-                first_source_id=a.source_id, second_source_id=b.source_id,
-                estimated_jaccard=round(estimate, 4),
-                crossed_cohorts=a.cohort != b.cohort,
-            ))
+            warnings.append(
+                NearDuplicate(
+                    first_source_id=a.source_id,
+                    second_source_id=b.source_id,
+                    estimated_jaccard=round(estimate, 4),
+                    crossed_cohorts=a.cohort != b.cohort,
+                )
+            )
             if len(warnings) >= limit:
                 break
     return tuple(warnings)

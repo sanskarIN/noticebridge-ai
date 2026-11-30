@@ -56,10 +56,22 @@ def safe_filename(filename: str | None, *, fallback: str) -> str:
     basename = normalized.replace("\\", "/").split("/")[-1]
     # Preserve legitimate Indic combining marks and ZWJ while removing
     # explicit bidirectional display controls that can spoof extensions.
-    bidi_controls = {"\u200e", "\u200f", "\u202a", "\u202b", "\u202c",
-                     "\u202d", "\u202e", "\u2066", "\u2067", "\u2068", "\u2069"}
-    cleaned = "".join(c for c in basename if unicodedata.category(c) != "Cc"
-                      and c not in bidi_controls).strip(" .")
+    bidi_controls = {
+        "\u200e",
+        "\u200f",
+        "\u202a",
+        "\u202b",
+        "\u202c",
+        "\u202d",
+        "\u202e",
+        "\u2066",
+        "\u2067",
+        "\u2068",
+        "\u2069",
+    }
+    cleaned = "".join(
+        c for c in basename if unicodedata.category(c) != "Cc" and c not in bidi_controls
+    ).strip(" .")
     # Do not truncate the visible PDF suffix off a long accepted filename.
     # This name is display-only metadata, not a trusted filesystem path.
     if len(cleaned) > 200:
@@ -107,9 +119,14 @@ async def compare(
             # wall-clock deadline; never block the ASGI event loop.
             return await run_in_threadpool(
                 run_isolated_comparison,
-                a, b, old_name=old_name, new_name=new_name,
-                enable_ocr=enable_ocr, enable_semantic=enable_semantic,
-                original_ocr_pages=old_pages, revised_ocr_pages=new_pages,
+                a,
+                b,
+                old_name=old_name,
+                new_name=new_name,
+                enable_ocr=enable_ocr,
+                enable_semantic=enable_semantic,
+                original_ocr_pages=old_pages,
+                revised_ocr_pages=new_pages,
             )
     except InvalidDocument as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc

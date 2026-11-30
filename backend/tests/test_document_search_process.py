@@ -6,34 +6,54 @@ import json
 from dataclasses import asdict
 
 import pytest
+from test_document_search import digest, make_pdf
 
 from noticebridge.document_search import DocumentSearchError
 from noticebridge.document_search_process import (
-    LIMITATION, SearchWorkerError, _exact_schema, _strict_json, _validate_answer,
-    _worker_environment, run_isolated_document_search,
+    LIMITATION,
+    SearchWorkerError,
+    _exact_schema,
+    _strict_json,
+    _validate_answer,
+    _worker_environment,
+    run_isolated_document_search,
 )
 from noticebridge.document_search_worker import (
-    InvalidWorkerRequest, _decode_input, _run,
+    InvalidWorkerRequest,
+    _decode_input,
+    _run,
 )
-from test_document_search import digest, make_pdf
 
 
 @pytest.fixture
 def byte_pair():
     return (
-        make_pdf([["Registration deadline 10 June 2026", "Fee INR 200"],
-                  ["Bring printed enrollment form"]]),
-        make_pdf([["Registration deadline 20 June 2026", "Fee INR 250"],
-                  ["Bring printed enrollment form"]]),
+        make_pdf(
+            [
+                ["Registration deadline 10 June 2026", "Fee INR 200"],
+                ["Bring printed enrollment form"],
+            ]
+        ),
+        make_pdf(
+            [
+                ["Registration deadline 20 June 2026", "Fee INR 250"],
+                ["Bring printed enrollment form"],
+            ]
+        ),
     )
 
 
 def invoke(sources, questions=None):
     old, new = sources
     return run_isolated_document_search(
-        old, new, original_sha256=digest(old), revised_sha256=digest(new),
-        original_filename="original.pdf", revised_filename="revised.pdf",
-        original_pages=2, revised_pages=2,
+        old,
+        new,
+        original_sha256=digest(old),
+        revised_sha256=digest(new),
+        original_filename="original.pdf",
+        revised_filename="revised.pdf",
+        original_pages=2,
+        revised_pages=2,
         questions=questions or ["Compare registration deadline"],
     )
 
@@ -44,11 +64,15 @@ def envelope(sources, questions=None):
         "schema_version": 1,
         "original": {
             "base64": base64.b64encode(old).decode("ascii"),
-            "sha256": digest(old), "filename": "original.pdf", "page_count": 2,
+            "sha256": digest(old),
+            "filename": "original.pdf",
+            "page_count": 2,
         },
         "revised": {
             "base64": base64.b64encode(new).decode("ascii"),
-            "sha256": digest(new), "filename": "revised.pdf", "page_count": 2,
+            "sha256": digest(new),
+            "filename": "revised.pdf",
+            "page_count": 2,
         },
         "questions": questions or ["Compare registration deadline"],
     }
@@ -65,7 +89,8 @@ def canonical_answer(sources):
 
 def check_answer(raw):
     return _validate_answer(
-        raw, "Compare registration deadline",
+        raw,
+        "Compare registration deadline",
         names={"original": "original.pdf", "revised": "revised.pdf"},
         pages={"original": 2, "revised": 2},
     )
@@ -90,12 +115,20 @@ def test_real_isolated_process_returns_byte_bound_original_and_revised_quotes(by
 
 
 def test_real_isolated_process_returns_all_requested_questions_in_order(byte_pair):
-    answers = invoke(byte_pair, [
-        "Compare registration deadline", "What is the original fee?",
-        "How much is the revised fee?", "What is the astronomy grant?",
-    ])
+    answers = invoke(
+        byte_pair,
+        [
+            "Compare registration deadline",
+            "What is the original fee?",
+            "How much is the revised fee?",
+            "What is the astronomy grant?",
+        ],
+    )
     assert [answer.status for answer in answers] == [
-        "matches", "matches", "matches", "no_evidence",
+        "matches",
+        "matches",
+        "matches",
+        "no_evidence",
     ]
     assert answers[0].question == "Compare registration deadline"
     assert answers[-1].hits == ()
@@ -104,27 +137,36 @@ def test_real_isolated_process_returns_all_requested_questions_in_order(byte_pai
 def test_subprocess_input_source_digest_is_checked_by_parent_before_launch(byte_pair):
     with pytest.raises(DocumentSearchError, match="fingerprint"):
         run_isolated_document_search(
-            *byte_pair, original_sha256="0" * 64,
+            *byte_pair,
+            original_sha256="0" * 64,
             revised_sha256=digest(byte_pair[1]),
-            original_filename="original.pdf", revised_filename="revised.pdf",
-            original_pages=2, revised_pages=2, questions=["registration"],
+            original_filename="original.pdf",
+            revised_filename="revised.pdf",
+            original_pages=2,
+            revised_pages=2,
+            questions=["registration"],
         )
 
 
 def test_subprocess_cannot_ignore_a_pdf_page_count_mismatch(byte_pair):
     with pytest.raises(SearchWorkerError, match="could not be searched"):
         run_isolated_document_search(
-            *byte_pair, original_sha256=digest(byte_pair[0]),
+            *byte_pair,
+            original_sha256=digest(byte_pair[0]),
             revised_sha256=digest(byte_pair[1]),
-            original_filename="original.pdf", revised_filename="revised.pdf",
-            original_pages=3, revised_pages=2, questions=["registration"],
+            original_filename="original.pdf",
+            revised_filename="revised.pdf",
+            original_pages=3,
+            revised_pages=2,
+            questions=["registration"],
         )
 
 
 def test_protocol_hashes_bind_source_roles(byte_pair):
     result = worker_payload(byte_pair)
     assert result["source_hashes"] == {
-        "original": digest(byte_pair[0]), "revised": digest(byte_pair[1]),
+        "original": digest(byte_pair[0]),
+        "revised": digest(byte_pair[1]),
     }
     assert [row["question"] for row in result["answers"]] == ["Compare registration deadline"]
 
@@ -134,7 +176,8 @@ def test_worker_rejects_duplicate_json_members(byte_pair):
     with pytest.raises(InvalidWorkerRequest, match="Ambiguous"):
         _decode_input(
             raw.replace(
-                '"schema_version": 1,', '"schema_version": 1, "schema_version": 1,',
+                '"schema_version": 1,',
+                '"schema_version": 1, "schema_version": 1,',
             ).encode("utf-8"),
         )
 
@@ -184,7 +227,8 @@ def test_parent_rejects_duplicate_json_response_fields():
 
 
 @pytest.mark.parametrize(
-    "payload", [b'NaN', b'{"score":NaN}', b'{"score":Infinity}', b'[1,2]', b''],
+    "payload",
+    [b"NaN", b'{"score":NaN}', b'{"score":Infinity}', b"[1,2]", b""],
 )
 def test_parent_rejects_ambiguous_noncanonical_json(payload):
     with pytest.raises(SearchWorkerError):

@@ -9,8 +9,14 @@ import json
 import pytest
 
 from noticebridge.evidence_manifest import (
-    EvidenceManifestError, _cross_references, _read_source, _role,
-    create_manifest, inspect_artifact, validate_manifest, verify_manifest,
+    EvidenceManifestError,
+    _cross_references,
+    _read_source,
+    _role,
+    create_manifest,
+    inspect_artifact,
+    validate_manifest,
+    verify_manifest,
 )
 
 
@@ -246,9 +252,13 @@ def test_manifest_byte_hash_is_not_a_signature_or_identity_proof(files):
 
 def test_manifest_validates_literal_false_guarantees(files):
     result = create_manifest(files)
-    for field in ("issuer_identity_verified", "reviewer_identity_verified",
-                  "independent_human_review_verified", "source_series_complete",
-                  "release_approved"):
+    for field in (
+        "issuer_identity_verified",
+        "reviewer_identity_verified",
+        "independent_human_review_verified",
+        "source_series_complete",
+        "release_approved",
+    ):
         tampered = copy.deepcopy(result)
         tampered[field] = True
         with pytest.raises(EvidenceManifestError):
@@ -307,12 +317,17 @@ def test_enumerated_roles_reject_wrong_types():
 
 
 def test_cross_refs_never_include_arbitrary_fields_or_private_notes():
-    raw = {"chain_sha256": "a" * 64, "private_note": "private name",
-           "source_fingerprints": {"original": "b" * 64, "revised": "c" * 64}}
+    raw = {
+        "chain_sha256": "a" * 64,
+        "private_note": "private name",
+        "source_fingerprints": {"original": "b" * 64, "revised": "c" * 64},
+    }
     refs = _cross_references(raw)
-    assert refs == {"chain_sha256": "a" * 64,
-                    "source_original_sha256": "b" * 64,
-                    "source_revised_sha256": "c" * 64}
+    assert refs == {
+        "chain_sha256": "a" * 64,
+        "source_original_sha256": "b" * 64,
+        "source_revised_sha256": "c" * 64,
+    }
     assert "private" not in json.dumps(refs)
 
 

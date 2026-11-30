@@ -26,14 +26,23 @@ import sys
 from pathlib import Path
 
 from .review_packets import (
-    blank_submission, build_packet, submission_summary, validate_coordinator_key,
-    validate_packet, validate_submission,
+    blank_submission,
+    build_packet,
+    submission_summary,
+    validate_coordinator_key,
+    validate_packet,
+    validate_submission,
 )
 from .review_reconcile import (
-    adjudication_form, confusion_matrix, reconcile,
+    adjudication_form,
+    confusion_matrix,
+    reconcile,
 )
 from .review_wire import (
-    ReviewWireError, canonical_digest, private_read, private_write,
+    ReviewWireError,
+    canonical_digest,
+    private_read,
+    private_write,
     private_write_bundle,
 )
 
@@ -57,12 +66,15 @@ def _load_verified_report(report: Path, original: Path, revised: Path):
     # Lazy import keeps other review commands dependency-light and permits
     # standalone unit testing of forms without a native PDF parser.
     try:
-        from .verify_report import (
-            ReplayError, _load_report, _read_bounded, verify_saved_report,
-        )
         from .extract import MAX_UPLOAD_BYTES, InvalidDocument
         from .isolation import ProcessingFailed, ProcessingTimedOut
         from .provenance import InvalidReportProvenance
+        from .verify_report import (
+            ReplayError,
+            _load_report,
+            _read_bounded,
+            verify_saved_report,
+        )
     except ImportError as exc:
         raise ReviewCliError("The installed NoticeBridge backend is incomplete") from exc
     try:
@@ -71,17 +83,31 @@ def _load_verified_report(report: Path, original: Path, revised: Path):
         b = _read_bounded(revised, MAX_UPLOAD_BYTES, "revised PDF")
         verify_saved_report(loaded, a, b)
         return loaded
-    except (ReplayError, InvalidDocument, InvalidReportProvenance,
-            ProcessingFailed, ProcessingTimedOut) as exc:
+    except (
+        ReplayError,
+        InvalidDocument,
+        InvalidReportProvenance,
+        ProcessingFailed,
+        ProcessingTimedOut,
+    ) as exc:
         raise ReviewCliError("The saved report could not be replay-verified from the PDFs") from exc
 
 
-def prepare(report_path: Path, original_pdf: Path, revised_pdf: Path,
-            packet_path: Path, coordinator_path: Path, *, batch_key: str = "v1",
-            scope: str = "all_findings", max_cases: int = 4000) -> dict:
+def prepare(
+    report_path: Path,
+    original_pdf: Path,
+    revised_pdf: Path,
+    packet_path: Path,
+    coordinator_path: Path,
+    *,
+    batch_key: str = "v1",
+    scope: str = "all_findings",
+    max_cases: int = 4000,
+) -> dict:
     report = _load_verified_report(report_path, original_pdf, revised_pdf)
-    packet, key, summary = build_packet(report, batch_key=batch_key,
-                                        scope=scope, max_cases=max_cases)
+    packet, key, summary = build_packet(
+        report, batch_key=batch_key, scope=scope, max_cases=max_cases
+    )
     private_write_bundle([(packet_path, packet), (coordinator_path, key)])
     return {
         "operation": "prepare",
@@ -102,22 +128,26 @@ def create_form(packet_path: Path, reviewer_id: str, output: Path) -> dict:
     form = blank_submission(packet, reviewer_id)
     private_write(output, form)
     return {
-        "operation": "form", "cases": len(packet["cases"]),
+        "operation": "form",
+        "cases": len(packet["cases"]),
         "packet_sha256": canonical_digest(packet),
         "independence_attested": False,
         "authority_verified": False,
     }
 
 
-def check_submission(packet_path: Path, submission_path: Path,
-                     *, allow_incomplete: bool = False) -> dict:
+def check_submission(
+    packet_path: Path, submission_path: Path, *, allow_incomplete: bool = False
+) -> dict:
     packet = _packet_file(packet_path)
     form = _review_file(submission_path, packet, complete=not allow_incomplete)
     summary = submission_summary(form, packet)
     # Do not echo reviewer identifiers or free-text notes on shared terminals.
     return {
-        "operation": "check", "cases": summary["case_count"],
-        "answered": summary["answered"], "unanswered": summary["unanswered"],
+        "operation": "check",
+        "cases": summary["case_count"],
+        "answered": summary["answered"],
+        "unanswered": summary["unanswered"],
         "independence_attested": summary["independence_attested"],
         "authority_verified": False,
     }
@@ -128,7 +158,8 @@ def check_packet(packet_path: Path, coordinator_path: Path | None = None) -> dic
     if coordinator_path is not None:
         validate_coordinator_key(private_read(coordinator_path), packet)
     return {
-        "operation": "check-packet", "cases": len(packet["cases"]),
+        "operation": "check-packet",
+        "cases": len(packet["cases"]),
         "coordinator_verified": coordinator_path is not None,
         "source_fingerprints": packet["source_fingerprints"],
         "packet_sha256": canonical_digest(packet),
@@ -136,8 +167,9 @@ def check_packet(packet_path: Path, coordinator_path: Path | None = None) -> dic
     }
 
 
-def create_adjudication_form(packet_path: Path, first_path: Path, second_path: Path,
-                             reviewer_id: str, output: Path) -> dict:
+def create_adjudication_form(
+    packet_path: Path, first_path: Path, second_path: Path, reviewer_id: str, output: Path
+) -> dict:
     packet = _packet_file(packet_path)
     first = _review_file(first_path, packet)
     second = _review_file(second_path, packet)
@@ -151,9 +183,15 @@ def create_adjudication_form(packet_path: Path, first_path: Path, second_path: P
     }
 
 
-def reconcile_files(packet_path: Path, first_path: Path, second_path: Path,
-                    output: Path, *, key_path: Path | None = None,
-                    adjudication_path: Path | None = None) -> dict:
+def reconcile_files(
+    packet_path: Path,
+    first_path: Path,
+    second_path: Path,
+    output: Path,
+    *,
+    key_path: Path | None = None,
+    adjudication_path: Path | None = None,
+) -> dict:
     packet = _packet_file(packet_path)
     first = _review_file(first_path, packet)
     second = _review_file(second_path, packet)
@@ -185,8 +223,7 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--packet", type=Path, required=True)
     p.add_argument("--key", type=Path, required=True)
     p.add_argument("--batch", default="v1")
-    p.add_argument("--scope", choices=("all_findings", "requires_review"),
-                   default="all_findings")
+    p.add_argument("--scope", choices=("all_findings", "requires_review"), default="all_findings")
     p.add_argument("--max-cases", type=int, default=4000)
     p = actions.add_parser("form", help="Create an empty human reviewer form")
     p.add_argument("--packet", type=Path, required=True)
@@ -219,23 +256,37 @@ def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
         if args.action == "prepare":
-            summary = prepare(args.report, args.original, args.revised,
-                              args.packet, args.key, batch_key=args.batch,
-                              scope=args.scope, max_cases=args.max_cases)
+            summary = prepare(
+                args.report,
+                args.original,
+                args.revised,
+                args.packet,
+                args.key,
+                batch_key=args.batch,
+                scope=args.scope,
+                max_cases=args.max_cases,
+            )
         elif args.action == "form":
             summary = create_form(args.packet, args.reviewer, args.output)
         elif args.action == "check":
-            summary = check_submission(args.packet, args.submission,
-                                       allow_incomplete=args.allow_incomplete)
+            summary = check_submission(
+                args.packet, args.submission, allow_incomplete=args.allow_incomplete
+            )
         elif args.action == "check-packet":
             summary = check_packet(args.packet, args.key)
         elif args.action == "adjudication":
-            summary = create_adjudication_form(args.packet, args.first, args.second,
-                                               args.reviewer, args.output)
+            summary = create_adjudication_form(
+                args.packet, args.first, args.second, args.reviewer, args.output
+            )
         else:
-            summary = reconcile_files(args.packet, args.first, args.second,
-                                      args.output, key_path=args.key,
-                                      adjudication_path=args.adjudication)
+            summary = reconcile_files(
+                args.packet,
+                args.first,
+                args.second,
+                args.output,
+                key_path=args.key,
+                adjudication_path=args.adjudication,
+            )
     except (ReviewWireError, ReviewCliError) as exc:
         # All domain exceptions are carefully authored without PDF quotations.
         print(f"Review failed: {exc}", file=sys.stderr)

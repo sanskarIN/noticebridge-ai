@@ -9,11 +9,13 @@ from types import SimpleNamespace
 
 import pymupdf
 import pytest
+from test_page_coverage import document, task
 
 from noticebridge.evidence_assurance import (
-    AssuranceError, build_assurance, export_assurance,
+    AssuranceError,
+    build_assurance,
+    export_assurance,
 )
-from test_page_coverage import document, task
 
 
 def pdf(text: str):
@@ -34,8 +36,13 @@ def comparison(*, bad_quote=False, shifted=False, missing_original=False):
     old.sha256 = hashlib.sha256(a).hexdigest()
     revised.sha256 = hashlib.sha256(b).hexdigest()
     quote = lambda role, text, bbox: SimpleNamespace(
-        document_id=role, page=1, text=text, bbox=tuple(bbox),
-        extraction_method="native", page_width=595.0, page_height=842.0,
+        document_id=role,
+        page=1,
+        text=text,
+        bbox=tuple(bbox),
+        extraction_method="native",
+        page_width=595.0,
+        page_height=842.0,
         page_rotation=0,
     )
     if bad_quote:
@@ -46,9 +53,15 @@ def comparison(*, bad_quote=False, shifted=False, missing_original=False):
         old_box = (old_box[0] + 100, old_box[1], old_box[2] + 100, old_box[3])
     old_evidence = quote("original", old_text, old_box)
     new_evidence = quote("revised", "Fictional registration closes 25 December 2026", new_box)
-    item = SimpleNamespace(id="f1", status="confirmed_change", match_method="deterministic",
-                           original=None if missing_original else old_evidence,
-                           revised=new_evidence, supporting_evidence=[], authority_verified=False)
+    item = SimpleNamespace(
+        id="f1",
+        status="confirmed_change",
+        match_method="deterministic",
+        original=None if missing_original else old_evidence,
+        revised=new_evidence,
+        supporting_evidence=[],
+        authority_verified=False,
+    )
     report = SimpleNamespace(documents=[old, revised], findings=[item], checklist=[task()])
     return report, a, b
 
@@ -112,7 +125,8 @@ def test_full_integrated_export_writes_no_pdf_quotes(tmp_path):
     assert "25 December 2026" not in private
     output = json.loads(private)
     assert output["page_queue"][0]["source_sha256"] in (
-        report.documents[0].sha256, report.documents[1].sha256,
+        report.documents[0].sha256,
+        report.documents[1].sha256,
     )
 
 

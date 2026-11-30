@@ -8,13 +8,18 @@ import types
 from pathlib import Path
 
 import pytest
+from test_chat_queries import _report
 
 from noticebridge.chat_cli import (
-    QueryCliError, _private_export, _read_question, _summary,
-    _verify_optional_sources, execute, main,
+    QueryCliError,
+    _private_export,
+    _read_question,
+    _summary,
+    _verify_optional_sources,
+    execute,
+    main,
 )
 from noticebridge.chat_queries import Answer, ask_report
-from test_chat_queries import _report
 
 
 @pytest.fixture
@@ -85,11 +90,15 @@ def test_no_evidence_result_is_not_hallucinated_into_an_answer(source, capsys):
 
 
 def test_multi_question_session_preserves_local_order_and_no_network_or_models(source, capsys):
-    results = execute(source, [
-        "What changed in registration deadline?",
-        "What changed about the application fee?",
-        "Which PDF pages need checking?",
-    ], stdout_json=True)
+    results = execute(
+        source,
+        [
+            "What changed in registration deadline?",
+            "What changed about the application fee?",
+            "Which PDF pages need checking?",
+        ],
+        stdout_json=True,
+    )
     _ = capsys.readouterr()
     assert [item["status"] for item in results] == ["report_match", "report_match", "summary"]
     assert all(item["authority_verified"] is False for item in results)
@@ -127,7 +136,10 @@ def test_private_export_contains_explicit_questions_and_source_quotes(source):
 
 
 def test_private_output_is_never_replaced_on_second_attempt(
-    source, tmp_path, fake_atomic_writer, capsys,
+    source,
+    tmp_path,
+    fake_atomic_writer,
+    capsys,
 ):
     destination = tmp_path / "private-qa.json"
     execute(source, ["Which registration deadline changed?"], output=destination)
@@ -140,11 +152,15 @@ def test_private_output_is_never_replaced_on_second_attempt(
 
 
 def test_private_file_receives_correct_report_fingerprints(
-    source, tmp_path, fake_atomic_writer, capsys,
+    source,
+    tmp_path,
+    fake_atomic_writer,
+    capsys,
 ):
     destination = tmp_path / "private-export.json"
-    execute(source, ["Explain finding f1"], output=destination, replay_verified=True,
-            stdout_json=True)
+    execute(
+        source, ["Explain finding f1"], output=destination, replay_verified=True, stdout_json=True
+    )
     printed = json.loads(capsys.readouterr().out)
     assert printed["private_export_sha256"] == hashlib.sha256(destination.read_bytes()).hexdigest()
     exported = json.loads(destination.read_text())
@@ -153,20 +169,25 @@ def test_private_file_receives_correct_report_fingerprints(
 
 
 def test_output_path_must_be_json_and_will_not_make_directories(
-    source, tmp_path, fake_atomic_writer,
+    source,
+    tmp_path,
+    fake_atomic_writer,
 ):
     with pytest.raises(QueryCliError, match="end with .json"):
         execute(source, ["summary"], output=tmp_path / "private.txt")
 
 
 def test_main_can_process_validated_report_with_quote_free_stdout(
-    source, fake_saved_loader, tmp_path, capsys,
+    source,
+    fake_saved_loader,
+    tmp_path,
+    capsys,
 ):
     path = tmp_path / "example.json"
     path.write_text("{}", encoding="utf-8")
-    status = main([
-        str(path), "--question", "What changed in registration deadline?", "--summary-json"
-    ])
+    status = main(
+        [str(path), "--question", "What changed in registration deadline?", "--summary-json"]
+    )
     assert status == 0
     data = json.loads(capsys.readouterr().out)
     assert data["answers"][0]["status"] == "report_match"
@@ -182,12 +203,22 @@ def test_main_rejects_missing_saved_report_with_sanitized_message(tmp_path, caps
 
 
 def test_main_displays_no_quotes_for_multiple_cli_questions(
-    source, fake_saved_loader, tmp_path, capsys,
+    source,
+    fake_saved_loader,
+    tmp_path,
+    capsys,
 ):
     path = tmp_path / "saved.json"
     path.write_text("{}", encoding="utf-8")
-    status = main([str(path), "--question", "Which registration deadline changed?",
-                   "--question", "What is the application fee?"])
+    status = main(
+        [
+            str(path),
+            "--question",
+            "Which registration deadline changed?",
+            "--question",
+            "What is the application fee?",
+        ]
+    )
     output = capsys.readouterr().out
     assert status == 0
     assert "Answer 1:" in output and "Answer 2:" in output
@@ -196,7 +227,11 @@ def test_main_displays_no_quotes_for_multiple_cli_questions(
 
 
 def test_main_interactive_accepts_termination_without_export(
-    source, fake_saved_loader, tmp_path, monkeypatch, capsys,
+    source,
+    fake_saved_loader,
+    tmp_path,
+    monkeypatch,
+    capsys,
 ):
     path = tmp_path / "saved.json"
     path.write_text("{}", encoding="utf-8")
@@ -209,7 +244,12 @@ def test_main_interactive_accepts_termination_without_export(
 
 
 def test_main_interactive_empty_session_does_not_write_export(
-    source, fake_saved_loader, fake_atomic_writer, tmp_path, monkeypatch, capsys,
+    source,
+    fake_saved_loader,
+    fake_atomic_writer,
+    tmp_path,
+    monkeypatch,
+    capsys,
 ):
     path = tmp_path / "saved.json"
     path.write_text("{}", encoding="utf-8")
@@ -229,7 +269,6 @@ def test_both_pdf_paths_are_required_for_replay(source):
 
 
 def test_oversized_interactive_question_is_drained_before_next_input(monkeypatch):
-    import noticebridge.chat_cli as module
     monkeypatch.setattr(sys, "stdin", io.StringIO("x" * 800 + "\nnext\n"))
     with pytest.raises(QueryCliError, match="exceeds"):
         _read_question()
@@ -237,8 +276,12 @@ def test_oversized_interactive_question_is_drained_before_next_input(monkeypatch
 
 
 def test_quote_free_summary_is_independent_of_question_body():
-    answer = Answer("report_match", "Changed fee", lines=["Private source text: password example"],
-                    bullets=["Private source excerpt"])
+    answer = Answer(
+        "report_match",
+        "Changed fee",
+        lines=["Private source text: password example"],
+        bullets=["Private source excerpt"],
+    )
     result = _summary(answer, replay_verified=False)
     data = json.dumps(result)
     assert "password example" not in data
@@ -247,7 +290,9 @@ def test_quote_free_summary_is_independent_of_question_body():
 
 
 def test_report_schemas_are_rejected_without_leaking_source_text(
-    tmp_path, monkeypatch, capsys,
+    tmp_path,
+    monkeypatch,
+    capsys,
 ):
     module = types.ModuleType("noticebridge.verify_report")
 

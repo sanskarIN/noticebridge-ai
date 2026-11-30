@@ -118,17 +118,27 @@ def load_frozen_suite(path: Path, report) -> FrozenSourceSuite:
         raise SearchEvaluationError("Frozen evaluation suite must be under 128 KiB.")
     try:
         data = json.loads(
-            raw, object_pairs_hook=_unique_pairs,
-            parse_constant=_nonfinite, parse_float=_finite_float,
+            raw,
+            object_pairs_hook=_unique_pairs,
+            parse_constant=_nonfinite,
+            parse_float=_finite_float,
         )
     except SearchEvaluationError:
         raise
     except (UnicodeError, ValueError, RecursionError) as exc:
         raise SearchEvaluationError("Evaluation suite is not valid JSON.") from exc
-    document = _required_object(data, {
-        "schema_version", "suite_id", "source_kind", "source_sha256",
-        "acceptance", "cases",
-    }, "Invalid evaluation suite envelope.")
+    document = _required_object(
+        data,
+        {
+            "schema_version",
+            "suite_id",
+            "source_kind",
+            "source_sha256",
+            "acceptance",
+            "cases",
+        },
+        "Invalid evaluation suite envelope.",
+    )
     if type(document["schema_version"]) is not int or document["schema_version"] != 1:
         raise SearchEvaluationError("Unsupported evaluation suite version.")
     name = document["suite_id"]
@@ -138,7 +148,8 @@ def load_frozen_suite(path: Path, report) -> FrozenSourceSuite:
     if type(kind) is not str or kind not in ("synthetic", "manually_labeled"):
         raise SearchEvaluationError("Evaluation source kind must be declared.")
     fingerprints = _required_object(
-        document["source_sha256"], {"original", "revised"},
+        document["source_sha256"],
+        {"original", "revised"},
         "Evaluation suite source hashes are invalid.",
     )
     if len(report.documents) != 2 or [d.id for d in report.documents] != ["original", "revised"]:
@@ -146,10 +157,16 @@ def load_frozen_suite(path: Path, report) -> FrozenSourceSuite:
     for source in report.documents:
         if fingerprints[source.id] != source.sha256:
             raise SearchEvaluationError("Frozen evaluation suite uses different source PDF bytes.")
-    acceptance = _required_object(document["acceptance"], {
-        "minimum_precision", "minimum_recall", "minimum_status_accuracy",
-        "maximum_wrong_page_citations",
-    }, "Evaluation acceptance thresholds must be declared before running.")
+    acceptance = _required_object(
+        document["acceptance"],
+        {
+            "minimum_precision",
+            "minimum_recall",
+            "minimum_status_accuracy",
+            "maximum_wrong_page_citations",
+        },
+        "Evaluation acceptance thresholds must be declared before running.",
+    )
     maximum_wrong = acceptance["maximum_wrong_page_citations"]
     if type(maximum_wrong) is not int or not 0 <= maximum_wrong <= 20 * 16:
         raise SearchEvaluationError("Wrong-page citation budget must be between 0 and 320.")
@@ -160,14 +177,22 @@ def load_frozen_suite(path: Path, report) -> FrozenSourceSuite:
     seen_case_ids = set()
     pages = {source.id: source.page_count for source in report.documents}
     for row in rows:
-        case = _required_object(row, {
-            "id", "question", "expected_status", "expected_pages",
-        }, "Invalid evaluation case envelope.")
+        case = _required_object(
+            row,
+            {
+                "id",
+                "question",
+                "expected_status",
+                "expected_pages",
+            },
+            "Invalid evaluation case envelope.",
+        )
         case_id = case["id"]
         question = case["question"]
         expected_status = case["expected_status"]
         if (
-            type(case_id) is not str or not 0 < len(case_id) <= MAX_CASE_ID_LENGTH
+            type(case_id) is not str
+            or not 0 < len(case_id) <= MAX_CASE_ID_LENGTH
             or case_id in seen_case_ids
         ):
             raise SearchEvaluationError("Evaluation case ID is invalid or repeated.")
@@ -181,12 +206,15 @@ def load_frozen_suite(path: Path, report) -> FrozenSourceSuite:
         labels = []
         seen_pages = set()
         for raw_label in raw_labels:
-            label = _required_object(raw_label, {"document_id", "page"},
-                                     "Invalid source page label.")
+            label = _required_object(
+                raw_label, {"document_id", "page"}, "Invalid source page label."
+            )
             role, page = label["document_id"], label["page"]
             if (
-                type(role) is not str or role not in pages
-                or type(page) is not int or not 1 <= page <= pages[role]
+                type(role) is not str
+                or role not in pages
+                or type(page) is not int
+                or not 1 <= page <= pages[role]
                 or (role, page) in seen_pages
             ):
                 raise SearchEvaluationError("Source page label is duplicated or out of range.")
@@ -194,20 +222,23 @@ def load_frozen_suite(path: Path, report) -> FrozenSourceSuite:
             labels.append(LabeledPage(document_id=role, page=page))
         if (expected_status == "matches") != bool(labels):
             raise SearchEvaluationError("A match label must identify at least one source page.")
-        cases.append(FrozenSourceCase(
-            id=case_id, question=question, expected_pages=tuple(labels),
-            expected_status=expected_status,
-        ))
+        cases.append(
+            FrozenSourceCase(
+                id=case_id,
+                question=question,
+                expected_pages=tuple(labels),
+                expected_status=expected_status,
+            )
+        )
         seen_case_ids.add(case_id)
     return FrozenSourceSuite(
-        suite_id=name, source_kind=kind,
+        suite_id=name,
+        source_kind=kind,
         source_sha256=(fingerprints["original"], fingerprints["revised"]),
         cases=tuple(cases),
         minimum_precision=_rate(acceptance["minimum_precision"], "precision"),
         minimum_recall=_rate(acceptance["minimum_recall"], "recall"),
-        minimum_status_accuracy=_rate(
-            acceptance["minimum_status_accuracy"], "status accuracy"
-        ),
+        minimum_status_accuracy=_rate(acceptance["minimum_status_accuracy"], "status accuracy"),
         maximum_wrong_page_citations=maximum_wrong,
     )
 
@@ -221,7 +252,8 @@ def _rate_score(numerator: int, denominator: int) -> float:
 
 
 def score_frozen_suite(
-    suite: FrozenSourceSuite, results: list[SearchAnswer],
+    suite: FrozenSourceSuite,
+    results: list[SearchAnswer],
 ) -> dict[str, Any]:
     """Micro-role/page precision and recall with explicit abstention accounting."""
     if len(results) != len(suite.cases):
@@ -238,8 +270,11 @@ def score_frozen_suite(
         true_positive = len(predicted & expected_pages)
         false_positive = len(predicted - expected_pages)
         missed = len(expected_pages - predicted)
-        status_is_right = (answer.status == expected.expected_status or
-                           answer.status == "limited" and expected.expected_status == "matches")
+        status_is_right = (
+            answer.status == expected.expected_status
+            or answer.status == "limited"
+            and expected.expected_status == "matches"
+        )
         if not predicted and expected_pages:
             false_abstain += 1
         if predicted and not expected_pages:
@@ -248,14 +283,20 @@ def score_frozen_suite(
         tp += true_positive
         fp += false_positive
         fn += missed
-        cases.append(CaseScore(
-            id=expected.id, status_correct=status_is_right,
-            expected_status=expected.expected_status, actual_status=answer.status,
-            expected_pages=len(expected_pages), retrieved_pages=len(predicted),
-            true_positive_pages=true_positive, false_positive_pages=false_positive,
-            missing_pages=missed,
-            exactly_matched=predicted == expected_pages and status_is_right,
-        ))
+        cases.append(
+            CaseScore(
+                id=expected.id,
+                status_correct=status_is_right,
+                expected_status=expected.expected_status,
+                actual_status=answer.status,
+                expected_pages=len(expected_pages),
+                retrieved_pages=len(predicted),
+                true_positive_pages=true_positive,
+                false_positive_pages=false_positive,
+                missing_pages=missed,
+                exactly_matched=predicted == expected_pages and status_is_right,
+            )
+        )
     precision = _rate_score(tp, tp + fp)
     recall = _rate_score(tp, tp + fn)
     accuracy = _rate_score(correct_status, len(suite.cases))
@@ -298,27 +339,37 @@ def score_frozen_suite(
             "They are not evidence of real-world accuracy, official issuer authority, "
             "or whether a policy interpretation is correct."
         ),
-        "cases": [{
-            "id": item.id, "status_correct": item.status_correct,
-            "expected_status": item.expected_status, "actual_status": item.actual_status,
-            "expected_pages": item.expected_pages,
-            "retrieved_pages": item.retrieved_pages,
-            "true_positive_pages": item.true_positive_pages,
-            "false_positive_pages": item.false_positive_pages,
-            "missing_pages": item.missing_pages,
-            "exactly_matched": item.exactly_matched,
-        } for item in cases],
+        "cases": [
+            {
+                "id": item.id,
+                "status_correct": item.status_correct,
+                "expected_status": item.expected_status,
+                "actual_status": item.actual_status,
+                "expected_pages": item.expected_pages,
+                "retrieved_pages": item.retrieved_pages,
+                "true_positive_pages": item.true_positive_pages,
+                "false_positive_pages": item.false_positive_pages,
+                "missing_pages": item.missing_pages,
+                "exactly_matched": item.exactly_matched,
+            }
+            for item in cases
+        ],
     }
 
 
 def evaluate(report, original: bytes, revised: bytes, suite: FrozenSourceSuite) -> dict:
     from .document_search_process import run_isolated_document_search
+
     first, second = report.documents
     answers = run_isolated_document_search(
-        original, revised,
-        original_sha256=first.sha256, revised_sha256=second.sha256,
-        original_filename=first.filename, revised_filename=second.filename,
-        original_pages=first.page_count, revised_pages=second.page_count,
+        original,
+        revised,
+        original_sha256=first.sha256,
+        revised_sha256=second.sha256,
+        original_filename=first.filename,
+        revised_filename=second.filename,
+        original_pages=first.page_count,
+        revised_pages=second.page_count,
         questions=[item.question for item in suite.cases],
     )
     return score_frozen_suite(suite, answers)
@@ -335,6 +386,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         from .document_search_cli import _read_report, _read_source
         from .document_search_process import SearchWorkerError
+
         report = _read_report(args.report)
         suite = load_frozen_suite(args.suite, report)
         original = _read_source(args.original, "original")
@@ -343,7 +395,8 @@ def main(argv: list[str] | None = None) -> int:
     except (SearchEvaluationError, SearchWorkerError, ValueError) as exc:
         # Do not print an underlying PyMuPDF exception, PDF quotation or question.
         message = (
-            str(exc) if isinstance(exc, SearchEvaluationError)
+            str(exc)
+            if isinstance(exc, SearchEvaluationError)
             else "Source PDFs, saved report, or evaluation worker could not be verified."
         )
         print(f"Evaluation failed: {message}", file=sys.stderr)

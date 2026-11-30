@@ -49,7 +49,11 @@ def _manifest(path: Path) -> tuple[int, list[dict], str]:
     version = payload["version"]
     cases = payload["cases"]
     canonical = json.dumps(
-        payload, sort_keys=True, ensure_ascii=False, separators=(",", ":"), allow_nan=False,
+        payload,
+        sort_keys=True,
+        ensure_ascii=False,
+        separators=(",", ":"),
+        allow_nan=False,
     ).encode("utf-8")
     manifest_sha256 = hashlib.sha256(canonical).hexdigest()
     ids: set[str] = set()
@@ -145,8 +149,10 @@ def _pdf(root: Path, relative: object, expected_sha256: str | None = None) -> by
 
 def _key(pair: dict) -> tuple[int, str, int, str]:
     return (
-        pair["original_page"], normalize(pair["original_text"]),
-        pair["revised_page"], normalize(pair["revised_text"]),
+        pair["original_page"],
+        normalize(pair["original_text"]),
+        pair["revised_page"],
+        normalize(pair["revised_text"]),
     )
 
 
@@ -157,28 +163,39 @@ def _error_examples(pairs: Counter) -> list[dict]:
         :MAX_ERROR_EXAMPLES
     ]:
         original_page, original_text, revised_page, revised_text = pair
-        digest = hashlib.sha256(json.dumps(
-            pair, ensure_ascii=False, separators=(",", ":"),
-        ).encode("utf-8")).hexdigest()
-        examples.append({
-            "original_page": original_page,
-            "revised_page": revised_page,
-            "normalized_original_preview": original_text[:MAX_ERROR_QUOTE_CHARS],
-            "normalized_revised_preview": revised_text[:MAX_ERROR_QUOTE_CHARS],
-            "original_preview_truncated": len(original_text) > MAX_ERROR_QUOTE_CHARS,
-            "revised_preview_truncated": len(revised_text) > MAX_ERROR_QUOTE_CHARS,
-            "normalized_pair_sha256": digest,
-            "occurrences": count,
-        })
+        digest = hashlib.sha256(
+            json.dumps(
+                pair,
+                ensure_ascii=False,
+                separators=(",", ":"),
+            ).encode("utf-8")
+        ).hexdigest()
+        examples.append(
+            {
+                "original_page": original_page,
+                "revised_page": revised_page,
+                "normalized_original_preview": original_text[:MAX_ERROR_QUOTE_CHARS],
+                "normalized_revised_preview": revised_text[:MAX_ERROR_QUOTE_CHARS],
+                "original_preview_truncated": len(original_text) > MAX_ERROR_QUOTE_CHARS,
+                "revised_preview_truncated": len(revised_text) > MAX_ERROR_QUOTE_CHARS,
+                "normalized_pair_sha256": digest,
+                "occurrences": count,
+            }
+        )
     return examples
 
 
 def _score(
-    case: dict, original: bytes, revised: bytes, *, enable_ocr: bool = False,
+    case: dict,
+    original: bytes,
+    revised: bytes,
+    *,
+    enable_ocr: bool = False,
     include_error_examples: bool = False,
 ) -> dict:
     result = run_isolated_comparison(
-        original, revised,
+        original,
+        revised,
         old_name=Path(case["original"]).name,
         new_name=Path(case["revised"]).name,
         enable_ocr=enable_ocr,
@@ -188,8 +205,7 @@ def _score(
     )
     for document in result.documents:
         if any(
-            pair[f"{document.id}_page"] > document.page_count
-            for pair in case["expected_pairs"]
+            pair[f"{document.id}_page"] > document.page_count for pair in case["expected_pairs"]
         ):
             raise ValueError(f"{case['id']}: labeled page is outside the {document.id} PDF")
     gold = Counter(_key(pair) for pair in case["expected_pairs"])
@@ -198,12 +214,15 @@ def _score(
     for finding in result.findings:
         if (
             finding.status not in ("confirmed_change", "possible_change")
-            or finding.original is None or finding.revised is None
+            or finding.original is None
+            or finding.revised is None
         ):
             continue
         key = (
-            finding.original.page, normalize(finding.original.text),
-            finding.revised.page, normalize(finding.revised.text),
+            finding.original.page,
+            normalize(finding.original.text),
+            finding.revised.page,
+            normalize(finding.revised.text),
         )
         predicted[key] += 1
         if finding.status == "confirmed_change":
@@ -263,11 +282,12 @@ def _cohort_summary(cases: list[dict]) -> dict:
         # Reusing the same two PDFs under different case IDs must not inflate
         # the diversity of an independently labeled evaluation corpus.
         # Reverse-order uploads are the same unordered pair for this count.
-        "unique_pdf_pair_count": len({
-            tuple(sorted((
-                case["input_sha256"]["original"], case["input_sha256"]["revised"]
-            ))) for case in cases
-        }),
+        "unique_pdf_pair_count": len(
+            {
+                tuple(sorted((case["input_sha256"]["original"], case["input_sha256"]["revised"])))
+                for case in cases
+            }
+        ),
         "pair_counts": {
             "true_positive": tp,
             "false_positive": fp,
@@ -285,9 +305,7 @@ def _cohort_summary(cases: list[dict]) -> dict:
         "incomplete_case_count": sum(
             case["text_coverage"] != "all_pages_have_text" for case in cases
         ),
-        "fuzzy_matching_limited_case_count": sum(
-            case["fuzzy_matching_limited"] for case in cases
-        ),
+        "fuzzy_matching_limited_case_count": sum(case["fuzzy_matching_limited"] for case in cases),
         "ocr_page_count": sum(case["ocr_pages"] for case in cases),
         "pages_without_text_count": sum(case["pages_without_text"] for case in cases),
         "unchecked_image_page_count": sum(case["unchecked_image_pages"] for case in cases),
@@ -306,7 +324,8 @@ def _cohort_results(cases: list[dict]) -> dict:
         return {key: _cohort_summary(buckets[key]) for key in sorted(buckets)}
 
     independently_labeled_nonfictional = [
-        case for case in cases
+        case
+        for case in cases
         if case["source_kind"] in ("public_notice", "consented")
         and case["label_method"] == "independent_human"
     ]
@@ -314,18 +333,19 @@ def _cohort_results(cases: list[dict]) -> dict:
         "by_source_kind": grouped(lambda case: case["source_kind"]),
         "by_label_method": grouped(lambda case: case["label_method"]),
         "by_source_and_label_method": grouped(
-            lambda case: f'{case["source_kind"]}:{case["label_method"]}'
+            lambda case: f"{case['source_kind']}:{case['label_method']}"
         ),
         # These names are operator declarations from the manifest, NOT verified
         # provenance or a claim that the labeled sample is representative.
-        "declared_independent_nonfictional": _cohort_summary(
-            independently_labeled_nonfictional
-        ),
+        "declared_independent_nonfictional": _cohort_summary(independently_labeled_nonfictional),
     }
 
 
 def evaluate_labeled(
-    manifest: Path, *, enable_ocr: bool = False, require_pinned_sources: bool = False,
+    manifest: Path,
+    *,
+    enable_ocr: bool = False,
+    require_pinned_sources: bool = False,
     include_error_examples: bool = False,
     expected_manifest_sha256: str | None = None,
 ) -> dict:
@@ -346,17 +366,24 @@ def evaluate_labeled(
     results = []
     for case in cases:
         old = _pdf(
-            root, case.get("original"),
+            root,
+            case.get("original"),
             case["original_sha256"] if version == 2 else None,
         )
         new = _pdf(
-            root, case.get("revised"),
+            root,
+            case.get("revised"),
             case["revised_sha256"] if version == 2 else None,
         )
-        results.append(_score(
-            case, old, new, enable_ocr=enable_ocr,
-            include_error_examples=include_error_examples,
-        ))
+        results.append(
+            _score(
+                case,
+                old,
+                new,
+                enable_ocr=enable_ocr,
+                include_error_examples=include_error_examples,
+            )
+        )
     tp = sum(case["true_positive"] for case in results)
     fp = sum(case["false_positive"] for case in results)
     fn = sum(case["false_negative"] for case in results)
@@ -366,18 +393,12 @@ def evaluate_labeled(
         "dataset": "operator-supplied labels; not independently verified",
         "manifest_version": version,
         "manifest_sha256": manifest_sha256,
-        "source_kind_case_counts": dict(Counter(
-            case["source_kind"] for case in results
-        )),
-        "label_method_case_counts": dict(Counter(
-            case["label_method"] for case in results
-        )),
+        "source_kind_case_counts": dict(Counter(case["source_kind"] for case in results)),
+        "label_method_case_counts": dict(Counter(case["label_method"] for case in results)),
         "case_count": len(results),
         "ocr_enabled": enable_ocr,
         "ocr_page_count": sum(case["ocr_pages"] for case in results),
-        "pages_without_text_count": sum(
-            case["pages_without_text"] for case in results
-        ),
+        "pages_without_text_count": sum(case["pages_without_text"] for case in results),
         "unchecked_image_page_count": sum(case["unchecked_image_pages"] for case in results),
         "unchecked_image_case_count": sum(case["unchecked_image_pages"] > 0 for case in results),
         "pair_counts": {
@@ -417,70 +438,86 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("manifest", type=Path, help="Version-1 or version-2 labeled manifest JSON")
     parser.add_argument(
-        "--require-pinned-sources", action="store_true",
+        "--require-pinned-sources",
+        action="store_true",
         help="Reject legacy version-1 manifests without pinned PDF hashes",
     )
     parser.add_argument(
-        "--enable-ocr", action="store_true",
+        "--enable-ocr",
+        action="store_true",
         help="Opt into local English/Hindi Tesseract OCR for scanned pages",
     )
     parser.add_argument(
-        "--require-independent-corpus", action="store_true",
+        "--require-independent-corpus",
+        action="store_true",
         help=(
             "Fail unless every case declares a non-fictional source and independent "
             "human labels (declarations are not independently authenticated)"
         ),
     )
     parser.add_argument(
-        "--min-independent-cases", type=int,
+        "--min-independent-cases",
+        type=int,
         help="Minimum number of declared independent non-fictional cases",
     )
     parser.add_argument(
-        "--min-independent-distinct-pairs", type=int,
+        "--min-independent-distinct-pairs",
+        type=int,
         help="Minimum number of different PDF source pairs in the independent cohort",
     )
     parser.add_argument(
-        "--require-distinct-independent-pairs", action="store_true",
+        "--require-distinct-independent-pairs",
+        action="store_true",
         help="Reject repeated PDF source pairs in the independent cohort, even in reverse order",
     )
     parser.add_argument(
-        "--include-error-examples", action="store_true",
+        "--include-error-examples",
+        action="store_true",
         help="Include bounded normalized PDF quote previews (may contain private text)",
     )
     parser.add_argument("--min-precision", type=float, default=None)
     parser.add_argument("--min-recall", type=float, default=None)
     parser.add_argument(
-        "--min-independent-precision", type=float,
+        "--min-independent-precision",
+        type=float,
         help="Minimum exact-pair precision in the declared independent non-fictional cohort",
     )
     parser.add_argument(
-        "--min-independent-recall", type=float,
+        "--min-independent-recall",
+        type=float,
         help="Minimum exact-pair recall in the declared independent non-fictional cohort",
     )
     parser.add_argument(
-        "--max-independent-unsupported-confirmed", type=int,
+        "--max-independent-unsupported-confirmed",
+        type=int,
         help="Maximum unsupported confirmed pairings in the declared independent cohort",
     )
     parser.add_argument(
-        "--max-independent-incomplete-cases", type=int,
+        "--max-independent-incomplete-cases",
+        type=int,
         help="Maximum independent cases missing usable text on one or more PDF pages",
     )
     parser.add_argument(
-        "--max-independent-unchecked-image-cases", type=int,
+        "--max-independent-unchecked-image-cases",
+        type=int,
         help="Maximum independent cases with image-heavy pages needing manual review",
     )
     parser.add_argument(
-        "--max-independent-limited-matching-cases", type=int,
+        "--max-independent-limited-matching-cases",
+        type=int,
         help="Maximum independent cases where fuzzy candidate matching hit its limit",
     )
     parser.add_argument(
-        "--max-unsupported-confirmed", type=int,
+        "--max-unsupported-confirmed",
+        type=int,
         help="Fail when unsupported confirmed pairings exceed this count",
     )
     args = parser.parse_args()
     for threshold in (
-        args.min_precision, args.min_recall,
-        args.min_independent_precision, args.min_independent_recall,
+        args.min_precision,
+        args.min_recall,
+        args.min_independent_precision,
+        args.min_independent_recall,
     ):
         if threshold is not None and not 0 <= threshold <= 1:
             parser.error("Thresholds must be between 0 and 1")
@@ -495,14 +532,12 @@ def main() -> int:
             parser.error("Maximum error or incomplete-case limits must be nonnegative")
     if args.min_independent_cases is not None and args.min_independent_cases < 1:
         parser.error("Minimum independent case count must be positive")
-    if (
-        args.min_independent_distinct_pairs is not None
-        and args.min_independent_distinct_pairs < 1
-    ):
+    if args.min_independent_distinct_pairs is not None and args.min_independent_distinct_pairs < 1:
         parser.error("Minimum independent distinct-pair count must be positive")
     try:
         result = evaluate_labeled(
-            args.manifest, enable_ocr=args.enable_ocr,
+            args.manifest,
+            enable_ocr=args.enable_ocr,
             require_pinned_sources=args.require_pinned_sources,
             include_error_examples=args.include_error_examples,
         )
@@ -543,14 +578,17 @@ def main() -> int:
     # Always enforce independent-cohort gates on their own *raw* pair counts,
     # including when the caller intentionally evaluates a mixed manifest.
     independent = result["cohorts"]["declared_independent_nonfictional"]
-    independent_gate_requested = any(value is not None for value in (
-        args.min_independent_precision,
-        args.min_independent_recall,
-        args.max_independent_unsupported_confirmed,
-        args.max_independent_incomplete_cases,
-        args.max_independent_unchecked_image_cases,
-        args.max_independent_limited_matching_cases,
-    ))
+    independent_gate_requested = any(
+        value is not None
+        for value in (
+            args.min_independent_precision,
+            args.min_independent_recall,
+            args.max_independent_unsupported_confirmed,
+            args.max_independent_incomplete_cases,
+            args.max_independent_unchecked_image_cases,
+            args.max_independent_limited_matching_cases,
+        )
+    )
     # A zero-error check over zero independent cases is not evidence of safety.
     if independent_gate_requested and independent["case_count"] == 0:
         return 1
@@ -567,9 +605,7 @@ def main() -> int:
         ),
     ):
         # An undefined ratio is not a passing metric, even at threshold 0.
-        if threshold is not None and (
-            not denominator or independent_tp / denominator < threshold
-        ):
+        if threshold is not None and (not denominator or independent_tp / denominator < threshold):
             return 1
     if (
         args.max_independent_unsupported_confirmed is not None

@@ -77,76 +77,169 @@ def scenario(
 
 SCENARIOS: tuple[Scenario, ...] = (
     scenario("date_iso", "date", "2026-12-13", "2026-12-19", "2026-12-20"),
-    scenario("date_named", "date", "13 December 2026", "19 December 2026",
-             "20 December 2026"),
-    scenario("date_rectangles", "date", "2026-12-13", "2026-12-19", "2026-12-20",
-             layout="rectangles"),
-    scenario("date_rotation_90", "date", "2026-12-13", "2026-12-19", "2026-12-20",
-             rotation=90),
-    scenario("date_rotation_180", "date", "2026-12-13", "2026-12-19", "2026-12-20",
-             rotation=180),
-    scenario("date_rotation_270", "date", "2026-12-13", "2026-12-19", "2026-12-20",
-             rotation=270),
+    scenario("date_named", "date", "13 December 2026", "19 December 2026", "20 December 2026"),
+    scenario(
+        "date_rectangles", "date", "2026-12-13", "2026-12-19", "2026-12-20", layout="rectangles"
+    ),
+    scenario("date_rotation_90", "date", "2026-12-13", "2026-12-19", "2026-12-20", rotation=90),
+    scenario("date_rotation_180", "date", "2026-12-13", "2026-12-19", "2026-12-20", rotation=180),
+    scenario("date_rotation_270", "date", "2026-12-13", "2026-12-19", "2026-12-20", rotation=270),
     scenario("fee_rs", "fee", "Rs. 300", "Rs. 450", "Rs. 500"),
     scenario("fee_inr", "fee", "INR 300", "INR 450", "INR 500"),
-    scenario("fee_rectangles", "fee", "INR 300", "INR 450", "INR 500",
-             layout="rectangles"),
+    scenario("fee_rectangles", "fee", "INR 300", "INR 450", "INR 500", layout="rectangles"),
     scenario("time_ist", "time", "17:00 IST", "18:00 IST", "19:00 IST"),
     scenario("time_clock_only", "time", "17:00", "18:00", "19:00"),
-    scenario("time_utc_offsets", "time", "17:00 UTC+05:30",
-             "18:00 UTC+06:00", "19:00 UTC+06:00"),
-    scenario("time_rectangles", "time", "17:00 IST", "18:00 IST", "19:00 IST",
-             layout="rectangles"),
-    scenario("combined_iso", "date-and-time", "2026-12-13 at 17:00 IST",
-             "2026-12-19 at 18:00 IST", "2026-12-20 at 19:00 IST"),
-    scenario("combined_different_zones", "date-and-time",
-             "2026-12-13 at 17:00 UTC+05:30",
-             "2026-12-19 at 18:00 UTC+06:00",
-             "2026-12-20 at 19:00 UTC+06:00"),
-    scenario("combined_rectangles", "date-and-time", "2026-12-13 at 17:00 IST",
-             "2026-12-19 at 18:00 IST", "2026-12-20 at 19:00 IST",
-             layout="rectangles"),
-    scenario("date_fill_only", "date", "2026-12-13", "2026-12-19", "2026-12-20",
-             layout="fills", should_join=False),
-    scenario("fee_borderless", "fee", "INR 300", "INR 450", "INR 500",
-             layout="borderless", should_join=False),
-    scenario("time_broken_divider", "time", "17:00 IST", "18:00 IST",
-             "19:00 IST", layout="broken", should_join=False),
-    scenario("combined_fill_only", "date-and-time", "2026-12-13 at 17:00 IST",
-             "2026-12-19 at 18:00 IST", "2026-12-20 at 19:00 IST",
-             layout="fills", should_join=False),
-    scenario("date_generic_headings", "date", "2026-12-13", "2026-12-19",
-             "2026-12-20", header=("Activity", "Date", "Date"), should_join=False),
-    scenario("date_reversed_headings", "date", "2026-12-13", "2026-12-19",
-             "2026-12-20", header=("Activity", "Revised date", "Earlier date"),
-             should_join=False),
-    scenario("fee_generic_headings", "fee", "INR 300", "INR 450", "INR 500",
-             header=("Activity", "Old", "New"), should_join=False),
-    scenario("time_incorrect_headings", "time", "17:00 IST", "18:00 IST",
-             "19:00 IST", header=("Activity", "Earlier fee", "Revised fee"),
-             should_join=False),
-    scenario("invalid_calendar_date", "date", "2026-13-13",
-             "2026-12-19", "2026-12-20", should_join=False),
-    scenario("ambiguous_numeric_date", "date", "03/04/2026",
-             "05/06/2026", "07/08/2026", should_join=False),
-    scenario("compact_date_range", "date", "13 December 2026",
-             "13th to 15th December 2026", "13th to 16th December 2026",
-             should_join=False),
-    scenario("ambiguous_clock_range", "time", "17:00 IST",
-             "18:00 to 19:00 IST", "19:00 to 20:00 IST", should_join=False),
-    scenario("invalid_clock", "time", "17:00 IST", "18:75 IST",
-             "19:80 IST", should_join=False),
-    scenario("unsupported_fee_currency", "fee", "USD 300", "USD 450",
-             "USD 500", should_join=False),
-    scenario("fee_without_currency", "fee", "300", "450", "500",
-             should_join=False),
-    scenario("combined_two_clocks", "date-and-time", "2026-12-13 at 17:00 IST",
-             "2026-12-19 at 18:00 to 19:00 IST",
-             "2026-12-20 at 19:00 to 20:00 IST", should_join=False),
-    scenario("combined_date_only", "date-and-time", "2026-12-13",
-             "2026-12-19", "2026-12-20", should_join=False),
-    scenario("label_not_a_deadline", "date", "2026-12-13", "2026-12-19",
-             "2026-12-20", label="Street parking", should_join=False),
+    scenario("time_utc_offsets", "time", "17:00 UTC+05:30", "18:00 UTC+06:00", "19:00 UTC+06:00"),
+    scenario("time_rectangles", "time", "17:00 IST", "18:00 IST", "19:00 IST", layout="rectangles"),
+    scenario(
+        "combined_iso",
+        "date-and-time",
+        "2026-12-13 at 17:00 IST",
+        "2026-12-19 at 18:00 IST",
+        "2026-12-20 at 19:00 IST",
+    ),
+    scenario(
+        "combined_different_zones",
+        "date-and-time",
+        "2026-12-13 at 17:00 UTC+05:30",
+        "2026-12-19 at 18:00 UTC+06:00",
+        "2026-12-20 at 19:00 UTC+06:00",
+    ),
+    scenario(
+        "combined_rectangles",
+        "date-and-time",
+        "2026-12-13 at 17:00 IST",
+        "2026-12-19 at 18:00 IST",
+        "2026-12-20 at 19:00 IST",
+        layout="rectangles",
+    ),
+    scenario(
+        "date_fill_only",
+        "date",
+        "2026-12-13",
+        "2026-12-19",
+        "2026-12-20",
+        layout="fills",
+        should_join=False,
+    ),
+    scenario(
+        "fee_borderless",
+        "fee",
+        "INR 300",
+        "INR 450",
+        "INR 500",
+        layout="borderless",
+        should_join=False,
+    ),
+    scenario(
+        "time_broken_divider",
+        "time",
+        "17:00 IST",
+        "18:00 IST",
+        "19:00 IST",
+        layout="broken",
+        should_join=False,
+    ),
+    scenario(
+        "combined_fill_only",
+        "date-and-time",
+        "2026-12-13 at 17:00 IST",
+        "2026-12-19 at 18:00 IST",
+        "2026-12-20 at 19:00 IST",
+        layout="fills",
+        should_join=False,
+    ),
+    scenario(
+        "date_generic_headings",
+        "date",
+        "2026-12-13",
+        "2026-12-19",
+        "2026-12-20",
+        header=("Activity", "Date", "Date"),
+        should_join=False,
+    ),
+    scenario(
+        "date_reversed_headings",
+        "date",
+        "2026-12-13",
+        "2026-12-19",
+        "2026-12-20",
+        header=("Activity", "Revised date", "Earlier date"),
+        should_join=False,
+    ),
+    scenario(
+        "fee_generic_headings",
+        "fee",
+        "INR 300",
+        "INR 450",
+        "INR 500",
+        header=("Activity", "Old", "New"),
+        should_join=False,
+    ),
+    scenario(
+        "time_incorrect_headings",
+        "time",
+        "17:00 IST",
+        "18:00 IST",
+        "19:00 IST",
+        header=("Activity", "Earlier fee", "Revised fee"),
+        should_join=False,
+    ),
+    scenario(
+        "invalid_calendar_date", "date", "2026-13-13", "2026-12-19", "2026-12-20", should_join=False
+    ),
+    scenario(
+        "ambiguous_numeric_date",
+        "date",
+        "03/04/2026",
+        "05/06/2026",
+        "07/08/2026",
+        should_join=False,
+    ),
+    scenario(
+        "compact_date_range",
+        "date",
+        "13 December 2026",
+        "13th to 15th December 2026",
+        "13th to 16th December 2026",
+        should_join=False,
+    ),
+    scenario(
+        "ambiguous_clock_range",
+        "time",
+        "17:00 IST",
+        "18:00 to 19:00 IST",
+        "19:00 to 20:00 IST",
+        should_join=False,
+    ),
+    scenario("invalid_clock", "time", "17:00 IST", "18:75 IST", "19:80 IST", should_join=False),
+    scenario("unsupported_fee_currency", "fee", "USD 300", "USD 450", "USD 500", should_join=False),
+    scenario("fee_without_currency", "fee", "300", "450", "500", should_join=False),
+    scenario(
+        "combined_two_clocks",
+        "date-and-time",
+        "2026-12-13 at 17:00 IST",
+        "2026-12-19 at 18:00 to 19:00 IST",
+        "2026-12-20 at 19:00 to 20:00 IST",
+        should_join=False,
+    ),
+    scenario(
+        "combined_date_only",
+        "date-and-time",
+        "2026-12-13",
+        "2026-12-19",
+        "2026-12-20",
+        should_join=False,
+    ),
+    scenario(
+        "label_not_a_deadline",
+        "date",
+        "2026-12-13",
+        "2026-12-19",
+        "2026-12-20",
+        label="Street parking",
+        should_join=False,
+    ),
 )
 
 
@@ -215,8 +308,8 @@ def render_pdf(
     """Render one typed header and one source row using the shared grid layout."""
     return render_rows_pdf((header, row), layout=layout, rotation=rotation)
 
-def _source_errors(case: Scenario, document, row: tuple[str, str, str],
-                   role: str) -> list[str]:
+
+def _source_errors(case: Scenario, document, row: tuple[str, str, str], role: str) -> list[str]:
     errors: list[str] = []
     texts = [line.text for line in document.lines]
     merged = " ".join(row)
@@ -259,10 +352,16 @@ def _source_errors(case: Scenario, document, row: tuple[str, str, str],
 def check_case(case: Scenario) -> dict:
     """Score invariants, never claim a synthetic result measures issuer accuracy."""
     original_bytes = render_pdf(
-        case.header, case.original_row, layout=case.layout, rotation=case.rotation,
+        case.header,
+        case.original_row,
+        layout=case.layout,
+        rotation=case.rotation,
     )
     revised_bytes = render_pdf(
-        case.header, case.revised_row, layout=case.layout, rotation=case.rotation,
+        case.header,
+        case.revised_row,
+        layout=case.layout,
+        rotation=case.rotation,
     )
     original = extract_pdf(original_bytes, document_id="original", filename="original.pdf")
     revised = extract_pdf(revised_bytes, document_id="revised", filename="revised.pdf")
@@ -313,17 +412,18 @@ def run_matrix(cases: tuple[Scenario, ...] = SCENARIOS) -> list[dict]:
         except (RuntimeError, ValueError, OSError, AssertionError):
             # Only fixed generated data is ever processed here. This error code
             # deliberately does not echo text passages or Python tracebacks.
-            results.append({
-                "id": case.id,
-                "pass": False,
-                "layout": case.layout,
-                "rotation": case.rotation,
-                "expected_review_type": case.expected_kind,
-                "findings_by_status": {},
-                "errors": ["synthetic_execution_failed"],
-            })
+            results.append(
+                {
+                    "id": case.id,
+                    "pass": False,
+                    "layout": case.layout,
+                    "rotation": case.rotation,
+                    "expected_review_type": case.expected_kind,
+                    "findings_by_status": {},
+                    "errors": ["synthetic_execution_failed"],
+                }
+            )
     return results
-
 
 
 @dataclass(frozen=True)
@@ -342,123 +442,183 @@ class SequenceScenario:
 SEQUENCES: tuple[SequenceScenario, ...] = (
     SequenceScenario(
         "two_consecutive_deadlines",
-        (HEADERS["date"],
-         ("Application deadline", "2026-12-13", "2026-12-19"),
-         ("Registration deadline", "2026-12-14", "2026-12-20")),
-        (HEADERS["date"],
-         ("Application deadline", "2026-12-13", "2026-12-21"),
-         ("Registration deadline", "2026-12-14", "2026-12-22")),
-        (1, 2), ("date",),
+        (
+            HEADERS["date"],
+            ("Application deadline", "2026-12-13", "2026-12-19"),
+            ("Registration deadline", "2026-12-14", "2026-12-20"),
+        ),
+        (
+            HEADERS["date"],
+            ("Application deadline", "2026-12-13", "2026-12-21"),
+            ("Registration deadline", "2026-12-14", "2026-12-22"),
+        ),
+        (1, 2),
+        ("date",),
     ),
     SequenceScenario(
         "two_consecutive_fees",
-        (HEADERS["fee"],
-         ("Application fee", "Rs. 300", "Rs. 450"),
-         ("Examination fee", "Rs. 400", "Rs. 550")),
-        (HEADERS["fee"],
-         ("Application fee", "Rs. 300", "Rs. 500"),
-         ("Examination fee", "Rs. 400", "Rs. 600")),
-        (1, 2), ("fee",),
+        (
+            HEADERS["fee"],
+            ("Application fee", "Rs. 300", "Rs. 450"),
+            ("Examination fee", "Rs. 400", "Rs. 550"),
+        ),
+        (
+            HEADERS["fee"],
+            ("Application fee", "Rs. 300", "Rs. 500"),
+            ("Examination fee", "Rs. 400", "Rs. 600"),
+        ),
+        (1, 2),
+        ("fee",),
     ),
     SequenceScenario(
         "two_consecutive_times",
-        (HEADERS["time"],
-         ("Reporting time", "17:00 IST", "18:00 IST"),
-         ("Exam time", "09:00 IST", "10:00 IST")),
-        (HEADERS["time"],
-         ("Reporting time", "17:00 IST", "19:00 IST"),
-         ("Exam time", "09:00 IST", "11:00 IST")),
-        (1, 2), ("time",),
+        (
+            HEADERS["time"],
+            ("Reporting time", "17:00 IST", "18:00 IST"),
+            ("Exam time", "09:00 IST", "10:00 IST"),
+        ),
+        (
+            HEADERS["time"],
+            ("Reporting time", "17:00 IST", "19:00 IST"),
+            ("Exam time", "09:00 IST", "11:00 IST"),
+        ),
+        (1, 2),
+        ("time",),
     ),
     SequenceScenario(
         "combined_cutoff_rows",
-        (HEADERS["date-and-time"],
-         ("Application deadline", "2026-12-13 at 17:00 IST",
-          "2026-12-19 at 18:00 IST"),
-         ("Registration deadline", "2026-12-14 at 17:00 IST",
-          "2026-12-20 at 18:00 IST")),
-        (HEADERS["date-and-time"],
-         ("Application deadline", "2026-12-13 at 17:00 IST",
-          "2026-12-21 at 19:00 IST"),
-         ("Registration deadline", "2026-12-14 at 17:00 IST",
-          "2026-12-22 at 19:00 IST")),
-        (1, 2), ("date-and-time",),
+        (
+            HEADERS["date-and-time"],
+            ("Application deadline", "2026-12-13 at 17:00 IST", "2026-12-19 at 18:00 IST"),
+            ("Registration deadline", "2026-12-14 at 17:00 IST", "2026-12-20 at 18:00 IST"),
+        ),
+        (
+            HEADERS["date-and-time"],
+            ("Application deadline", "2026-12-13 at 17:00 IST", "2026-12-21 at 19:00 IST"),
+            ("Registration deadline", "2026-12-14 at 17:00 IST", "2026-12-22 at 19:00 IST"),
+        ),
+        (1, 2),
+        ("date-and-time",),
     ),
     SequenceScenario(
         "fee_then_time_header_switch",
-        (HEADERS["fee"], ("Application fee", "Rs. 300", "Rs. 450"),
-         HEADERS["time"], ("Reporting time", "17:00 IST", "18:00 IST")),
-        (HEADERS["fee"], ("Application fee", "Rs. 300", "Rs. 500"),
-         HEADERS["time"], ("Reporting time", "17:00 IST", "19:00 IST")),
-        (1, 3), ("fee", "time"),
+        (
+            HEADERS["fee"],
+            ("Application fee", "Rs. 300", "Rs. 450"),
+            HEADERS["time"],
+            ("Reporting time", "17:00 IST", "18:00 IST"),
+        ),
+        (
+            HEADERS["fee"],
+            ("Application fee", "Rs. 300", "Rs. 500"),
+            HEADERS["time"],
+            ("Reporting time", "17:00 IST", "19:00 IST"),
+        ),
+        (1, 3),
+        ("fee", "time"),
     ),
     SequenceScenario(
         "date_then_fee_header_switch",
-        (HEADERS["date"],
-         ("Application deadline", "2026-12-13", "2026-12-19"),
-         HEADERS["fee"], ("Application fee", "Rs. 300", "Rs. 450")),
-        (HEADERS["date"],
-         ("Application deadline", "2026-12-13", "2026-12-21"),
-         HEADERS["fee"], ("Application fee", "Rs. 300", "Rs. 500")),
-        (1, 3), ("date", "fee"),
+        (
+            HEADERS["date"],
+            ("Application deadline", "2026-12-13", "2026-12-19"),
+            HEADERS["fee"],
+            ("Application fee", "Rs. 300", "Rs. 450"),
+        ),
+        (
+            HEADERS["date"],
+            ("Application deadline", "2026-12-13", "2026-12-21"),
+            HEADERS["fee"],
+            ("Application fee", "Rs. 300", "Rs. 500"),
+        ),
+        (1, 3),
+        ("date", "fee"),
     ),
     SequenceScenario(
         "invalid_value_breaks_header_inheritance",
-        (HEADERS["date"],
-         ("Application deadline", "2026-12-13", "2026-12-19"),
-         ("Registration deadline", "2026-12-14", "13th to 15th December 2026"),
-         ("Interview deadline", "2026-12-15", "2026-12-20")),
-        (HEADERS["date"],
-         ("Application deadline", "2026-12-13", "2026-12-21"),
-         ("Registration deadline", "2026-12-14", "13th to 16th December 2026"),
-         ("Interview deadline", "2026-12-15", "2026-12-22")),
-        (1,), ("date",),
+        (
+            HEADERS["date"],
+            ("Application deadline", "2026-12-13", "2026-12-19"),
+            ("Registration deadline", "2026-12-14", "13th to 15th December 2026"),
+            ("Interview deadline", "2026-12-15", "2026-12-20"),
+        ),
+        (
+            HEADERS["date"],
+            ("Application deadline", "2026-12-13", "2026-12-21"),
+            ("Registration deadline", "2026-12-14", "13th to 16th December 2026"),
+            ("Interview deadline", "2026-12-15", "2026-12-22"),
+        ),
+        (1,),
+        ("date",),
     ),
     SequenceScenario(
         "repeated_header_restores_inheritance",
-        (HEADERS["date"],
-         ("Application deadline", "2026-12-13", "2026-12-19"),
-         ("Registration deadline", "2026-12-14", "13th to 15th December 2026"),
-         HEADERS["date"],
-         ("Interview deadline", "2026-12-15", "2026-12-20")),
-        (HEADERS["date"],
-         ("Application deadline", "2026-12-13", "2026-12-21"),
-         ("Registration deadline", "2026-12-14", "13th to 16th December 2026"),
-         HEADERS["date"],
-         ("Interview deadline", "2026-12-15", "2026-12-22")),
-        (1, 4), ("date",),
+        (
+            HEADERS["date"],
+            ("Application deadline", "2026-12-13", "2026-12-19"),
+            ("Registration deadline", "2026-12-14", "13th to 15th December 2026"),
+            HEADERS["date"],
+            ("Interview deadline", "2026-12-15", "2026-12-20"),
+        ),
+        (
+            HEADERS["date"],
+            ("Application deadline", "2026-12-13", "2026-12-21"),
+            ("Registration deadline", "2026-12-14", "13th to 16th December 2026"),
+            HEADERS["date"],
+            ("Interview deadline", "2026-12-15", "2026-12-22"),
+        ),
+        (1, 4),
+        ("date",),
     ),
     SequenceScenario(
         "unrelated_row_breaks_header_inheritance",
-        (HEADERS["date"],
-         ("Application deadline", "2026-12-13", "2026-12-19"),
-         ("Venue", "2026-12-14", "2026-12-20"),
-         ("Registration deadline", "2026-12-15", "2026-12-21")),
-        (HEADERS["date"],
-         ("Application deadline", "2026-12-13", "2026-12-22"),
-         ("Venue", "2026-12-14", "2026-12-23"),
-         ("Registration deadline", "2026-12-15", "2026-12-24")),
-        (1,), ("date",),
+        (
+            HEADERS["date"],
+            ("Application deadline", "2026-12-13", "2026-12-19"),
+            ("Venue", "2026-12-14", "2026-12-20"),
+            ("Registration deadline", "2026-12-15", "2026-12-21"),
+        ),
+        (
+            HEADERS["date"],
+            ("Application deadline", "2026-12-13", "2026-12-22"),
+            ("Venue", "2026-12-14", "2026-12-23"),
+            ("Registration deadline", "2026-12-15", "2026-12-24"),
+        ),
+        (1,),
+        ("date",),
     ),
     SequenceScenario(
         "unruled_rows_remain_independent",
-        (HEADERS["date"],
-         ("Application deadline", "2026-12-13", "2026-12-19"),
-         ("Registration deadline", "2026-12-14", "2026-12-20")),
-        (HEADERS["date"],
-         ("Application deadline", "2026-12-13", "2026-12-21"),
-         ("Registration deadline", "2026-12-14", "2026-12-22")),
-        (), (), "borderless",
+        (
+            HEADERS["date"],
+            ("Application deadline", "2026-12-13", "2026-12-19"),
+            ("Registration deadline", "2026-12-14", "2026-12-20"),
+        ),
+        (
+            HEADERS["date"],
+            ("Application deadline", "2026-12-13", "2026-12-21"),
+            ("Registration deadline", "2026-12-14", "2026-12-22"),
+        ),
+        (),
+        (),
+        "borderless",
     ),
     SequenceScenario(
         "rotated_multirow_rectangles",
-        (HEADERS["fee"],
-         ("Application fee", "INR 300", "INR 450"),
-         ("Examination fee", "INR 400", "INR 550")),
-        (HEADERS["fee"],
-         ("Application fee", "INR 300", "INR 500"),
-         ("Examination fee", "INR 400", "INR 600")),
-        (1, 2), ("fee",), "rectangles", 270,
+        (
+            HEADERS["fee"],
+            ("Application fee", "INR 300", "INR 450"),
+            ("Examination fee", "INR 400", "INR 550"),
+        ),
+        (
+            HEADERS["fee"],
+            ("Application fee", "INR 300", "INR 500"),
+            ("Examination fee", "INR 400", "INR 600"),
+        ),
+        (1, 2),
+        ("fee",),
+        "rectangles",
+        270,
     ),
 )
 
@@ -491,7 +651,9 @@ def validate_sequences(cases: tuple[SequenceScenario, ...]) -> None:
 
 
 def _sequence_source_errors(
-    case: SequenceScenario, document, rows: tuple[tuple[str, str, str], ...],
+    case: SequenceScenario,
+    document,
+    rows: tuple[tuple[str, str, str], ...],
     role: str,
 ) -> list[str]:
     errors: list[str] = []
@@ -508,18 +670,19 @@ def _sequence_source_errors(
         "both printed values are retained, verify the column headings"
         for kind in case.warning_kinds
     ]
-    actual_warnings = [
-        warning for warning in document.warnings if "earlier/revised" in warning
-    ]
+    actual_warnings = [warning for warning in document.warnings if "earlier/revised" in warning]
     if sorted(expected_warnings) != sorted(actual_warnings):
         errors.append(f"{role}_unexpected_table_warning_set")
     if FICTIONAL_MARKER not in actual:
         errors.append(f"{role}_missing_fictional_marker")
     for line in document.lines:
         evidence = line.evidence
-        if (evidence.document_id != role or evidence.page != 1
-                or evidence.page_rotation != case.rotation
-                or evidence.extraction_method != "native"):
+        if (
+            evidence.document_id != role
+            or evidence.page != 1
+            or evidence.page_rotation != case.rotation
+            or evidence.extraction_method != "native"
+        ):
             errors.append(f"{role}_invalid_source_metadata")
             break
         x0, y0, x1, y1 = evidence.bbox
@@ -573,15 +736,17 @@ def run_sequence_matrix(cases: tuple[SequenceScenario, ...] = SEQUENCES) -> list
         try:
             records.append(check_sequence(case))
         except (RuntimeError, ValueError, OSError, AssertionError):
-            records.append({
-                "id": case.id,
-                "pass": False,
-                "layout": case.layout,
-                "rotation": case.rotation,
-                "expected_review_type": "multirow",
-                "findings_by_status": {},
-                "errors": ["synthetic_sequence_execution_failed"],
-            })
+            records.append(
+                {
+                    "id": case.id,
+                    "pass": False,
+                    "layout": case.layout,
+                    "rotation": case.rotation,
+                    "expected_review_type": "multirow",
+                    "findings_by_status": {},
+                    "errors": ["synthetic_sequence_execution_failed"],
+                }
+            )
     return records
 
 
@@ -594,15 +759,16 @@ def main(argv: list[str] | None = None) -> int:
     filtered = bool(options.case or options.sequence)
     selected = (
         tuple(case for case in SCENARIOS if case.id in (options.case or ()))
-        if filtered else SCENARIOS
+        if filtered
+        else SCENARIOS
     )
     selected_sequences = (
         tuple(case for case in SEQUENCES if case.id in (options.sequence or ()))
-        if filtered else SEQUENCES
+        if filtered
+        else SEQUENCES
     )
-    outcome = (
-        (run_matrix(selected) if selected else [])
-        + (run_sequence_matrix(selected_sequences) if selected_sequences else [])
+    outcome = (run_matrix(selected) if selected else []) + (
+        run_sequence_matrix(selected_sequences) if selected_sequences else []
     )
     passed = sum(item["pass"] for item in outcome)
     payload = {

@@ -1,15 +1,13 @@
 """Private, independent-review command workflows without source text in stdout."""
 
-import copy
 import json
-from pathlib import Path
 
 import pytest
+from test_review_packets import report
 
 from noticebridge import review_cli
 from noticebridge.review_packets import blank_submission
 from noticebridge.review_wire import ReviewWireError, private_write
-from test_review_packets import report
 
 
 @pytest.fixture
@@ -21,21 +19,35 @@ def prepared(tmp_path, monkeypatch):
     packet = tmp_path / "blinded.json"
     key = tmp_path / "coordinator.json"
     response = review_cli.prepare(
-        tmp_path / "engine.json", tmp_path / "original.pdf", tmp_path / "revised.pdf",
-        packet, key,
+        tmp_path / "engine.json",
+        tmp_path / "original.pdf",
+        tmp_path / "revised.pdf",
+        packet,
+        key,
     )
     assert response["saved_report_replayed"] is True
     return packet, key, tmp_path
 
 
-def fill(packet_path, output, reviewer, *, relation="insufficient_context", kind="unknown",
-         inspection="partially_checked"):
+def fill(
+    packet_path,
+    output,
+    reviewer,
+    *,
+    relation="insufficient_context",
+    kind="unknown",
+    inspection="partially_checked",
+):
     packet = json.loads(packet_path.read_text())
     form = blank_submission(packet, reviewer)
     form["independence_attested"] = True
     for item in form["decisions"]:
-        item.update(relation=relation, change_kind=kind, inspection=inspection,
-                    note="Manually viewed source pages where available")
+        item.update(
+            relation=relation,
+            change_kind=kind,
+            inspection=inspection,
+            note="Manually viewed source pages where available",
+        )
     private_write(output, form)
     return form
 
@@ -55,8 +67,9 @@ def test_prepare_refuses_to_overwrite_existing_packet_or_key(tmp_path, monkeypat
     packet, key = tmp_path / "packet.json", tmp_path / "key.json"
     key.write_text("DO NOT OVERWRITE")
     with pytest.raises(ReviewWireError):
-        review_cli.prepare(tmp_path / "engine.json", tmp_path / "a.pdf", tmp_path / "b.pdf",
-                           packet, key)
+        review_cli.prepare(
+            tmp_path / "engine.json", tmp_path / "a.pdf", tmp_path / "b.pdf", packet, key
+        )
     assert not packet.exists()
     assert key.read_text() == "DO NOT OVERWRITE"
 
@@ -86,8 +99,11 @@ def test_check_complete_review_does_not_show_quotes(prepared):
     fill(packet, file, "Reviewer_X")
     result = review_cli.check_submission(packet, file)
     assert result == {
-        "operation": "check", "cases": 5, "answered": 5,
-        "unanswered": 0, "independence_attested": True,
+        "operation": "check",
+        "cases": 5,
+        "answered": 5,
+        "unanswered": 0,
+        "independence_attested": True,
         "authority_verified": False,
     }
     assert "Manually viewed" not in json.dumps(result)
@@ -158,8 +174,7 @@ def test_cli_check_packet_emits_machine_readable_quote_free_summary(prepared, ca
 def test_cli_check_unknown_or_unsupported_action_is_rejected(prepared, capsys):
     packet, _, root = prepared
     missing = root / "absent.json"
-    assert review_cli.main(["check", "--packet", str(packet),
-                            "--submission", str(missing)]) == 1
+    assert review_cli.main(["check", "--packet", str(packet), "--submission", str(missing)]) == 1
     captured = capsys.readouterr()
     assert "Review failed:" in captured.err
     assert "deadline" not in captured.err.lower()
@@ -169,8 +184,12 @@ def test_cli_check_unknown_or_unsupported_action_is_rejected(prepared, capsys):
 def test_cli_form_validates_reviewer_pseudonym_before_writing(prepared, capsys):
     packet, _, root = prepared
     target = root / "bad.json"
-    assert review_cli.main(["form", "--packet", str(packet),
-                            "--reviewer", "<unsafe>", "--output", str(target)]) == 1
+    assert (
+        review_cli.main(
+            ["form", "--packet", str(packet), "--reviewer", "<unsafe>", "--output", str(target)]
+        )
+        == 1
+    )
     assert not target.exists()
     assert "source" not in capsys.readouterr().out
 
@@ -178,11 +197,13 @@ def test_cli_form_validates_reviewer_pseudonym_before_writing(prepared, capsys):
 def test_cli_prepare_uses_verified_backend_report_and_does_not_skip_replay(tmp_path, monkeypatch):
     def fail_replay(*_args):
         raise review_cli.ReviewCliError("Source pair was not replay verified")
+
     monkeypatch.setattr(review_cli, "_load_verified_report", fail_replay)
     packet, key = tmp_path / "packet.json", tmp_path / "key.json"
     with pytest.raises(review_cli.ReviewCliError, match="not replay"):
-        review_cli.prepare(tmp_path / "saved.json", tmp_path / "a.pdf", tmp_path / "b.pdf",
-                           packet, key)
+        review_cli.prepare(
+            tmp_path / "saved.json", tmp_path / "a.pdf", tmp_path / "b.pdf", packet, key
+        )
     assert not packet.exists() and not key.exists()
 
 
@@ -210,8 +231,7 @@ def test_malformed_review_json_fails_without_echoing_user_content(prepared, caps
     packet, _, root = prepared
     path = root / "bad.json"
     path.write_text('{"private": "SECRET PDF QUOTE", "private": "duplicate"}')
-    assert review_cli.main(["check", "--packet", str(packet),
-                            "--submission", str(path)]) == 1
+    assert review_cli.main(["check", "--packet", str(packet), "--submission", str(path)]) == 1
     err = capsys.readouterr().err
     assert "SECRET PDF QUOTE" not in err
     assert "duplicate" in err.lower()

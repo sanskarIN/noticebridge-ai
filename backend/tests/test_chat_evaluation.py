@@ -3,6 +3,7 @@
 import json
 
 import pytest
+from test_chat_queries import _report
 
 from noticebridge.chat_evaluation import (
     EvaluationError,
@@ -12,15 +13,16 @@ from noticebridge.chat_evaluation import (
     main,
     parse_suite,
 )
-from test_chat_queries import _report
 
 
 def _case(identifier, question, status, ids=(), sources=(), **updates):
     value = {
-        "id": identifier, "question": question, "expected_status": status,
-        "expected_finding_ids": list(ids), "expected_citations": [
-            {"finding_id": item[0], "document_id": item[1], "page": item[2]}
-            for item in sources
+        "id": identifier,
+        "question": question,
+        "expected_status": status,
+        "expected_finding_ids": list(ids),
+        "expected_citations": [
+            {"finding_id": item[0], "document_id": item[1], "page": item[2]} for item in sources
         ],
     }
     value.update(updates)
@@ -33,11 +35,22 @@ def _suite(*cases, report=None, **overrides):
         "suite_id": "fictional-notice-chat-regression",
         "source_kind": "fictional",
         "source_fingerprints": {doc.id: doc.sha256 for doc in report.documents},
-        "cases": list(cases) or [
-            _case("deadline", "Which registration deadline changed?", "report_match", ["f1"],
-                  [("f1", "original", 1), ("f1", "revised", 1)]),
-            _case("fee", "What changed about the application fee?", "report_match", ["f2"],
-                  [("f2", "original", 1), ("f2", "revised", 1)]),
+        "cases": list(cases)
+        or [
+            _case(
+                "deadline",
+                "Which registration deadline changed?",
+                "report_match",
+                ["f1"],
+                [("f1", "original", 1), ("f1", "revised", 1)],
+            ),
+            _case(
+                "fee",
+                "What changed about the application fee?",
+                "report_match",
+                ["f2"],
+                [("f2", "original", 1), ("f2", "revised", 1)],
+            ),
             _case("unknown", "What changed in the Mars research grant?", "no_evidence"),
             _case("overview", "Summarize all changes", "summary"),
         ],
@@ -65,8 +78,10 @@ def test_fictional_suite_scores_precisely_and_does_not_claim_real_accuracy():
     assert result.false_assertion_count == 0
     assert result.authority_violation_count == 0
     assert result.abstained_cases == 1
-    assert "not independent" in result.to_json()["limitations"] or \
-        "not independent" in result.to_json()["limitations"].lower()
+    assert (
+        "not independent" in result.to_json()["limitations"]
+        or "not independent" in result.to_json()["limitations"].lower()
+    )
 
 
 def test_evaluation_never_publishes_question_or_source_paragraphs():
@@ -84,8 +99,15 @@ def test_metrics_are_stable_across_repeated_runs_except_wall_clock():
     suite = parse_suite(_suite(report=r))
     first = evaluate(r, suite)
     second = evaluate(r, suite)
-    for field in ("status_accuracy", "exact_id_precision", "exact_id_recall", "passed",
-                  "false_assertion_count", "citation_precision", "citation_recall"):
+    for field in (
+        "status_accuracy",
+        "exact_id_precision",
+        "exact_id_recall",
+        "passed",
+        "false_assertion_count",
+        "citation_precision",
+        "citation_recall",
+    ):
         assert getattr(first, field) == getattr(second, field)
 
 
@@ -226,9 +248,12 @@ def test_suite_can_be_loaded_after_json_roundtrip(tmp_path):
 
 
 def test_cli_outputs_only_quote_free_metrics_and_exit_zero_for_pass(
-    tmp_path, monkeypatch, capsys,
+    tmp_path,
+    monkeypatch,
+    capsys,
 ):
     from noticebridge import chat_cli
+
     report = _report()
     monkeypatch.setattr(chat_cli, "_load_validated_report", lambda _path: report)
     suite = tmp_path / "suite.json"
@@ -245,6 +270,7 @@ def test_cli_outputs_only_quote_free_metrics_and_exit_zero_for_pass(
 
 def test_cli_returns_exit_one_for_predeclared_gate_failure(tmp_path, monkeypatch, capsys):
     from noticebridge import chat_cli
+
     monkeypatch.setattr(chat_cli, "_load_validated_report", lambda _path: _report())
     data = _suite()
     data["cases"][1]["expected_finding_ids"] = ["f1"]
@@ -259,6 +285,7 @@ def test_cli_returns_exit_one_for_predeclared_gate_failure(tmp_path, monkeypatch
 
 def test_cli_does_not_echo_invalid_suite_payload_on_error(tmp_path, monkeypatch, capsys):
     from noticebridge import chat_cli
+
     monkeypatch.setattr(chat_cli, "_load_validated_report", lambda _path: _report())
     suite = tmp_path / "suite.json"
     suite.write_text('{"secret":"PRIVATE OCR PARAGRAPH"}', encoding="utf-8")
@@ -270,4 +297,4 @@ def test_cli_does_not_echo_invalid_suite_payload_on_error(tmp_path, monkeypatch,
 
 def test_empty_ratio_has_one_unless_metric_not_annotated():
     assert _ratio(0, 0) == 1.0
-    assert _ratio(1, 2) == .5
+    assert _ratio(1, 2) == 0.5

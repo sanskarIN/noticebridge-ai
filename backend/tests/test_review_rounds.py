@@ -1,4 +1,5 @@
 """Deterministic, blind paired-review routing without invented accuracy claims."""
+
 from __future__ import annotations
 
 import copy
@@ -9,11 +10,16 @@ from pathlib import Path
 import pytest
 
 from noticebridge.review_packets import (
-    blank_submission, validate_coordinator_key, validate_packet,
+    blank_submission,
+    validate_coordinator_key,
+    validate_packet,
 )
 from noticebridge.review_rounds import (
-    ReviewRoundsError, assess_round_submissions, derived_coordinator_key,
-    make_rounds, verify_rounds,
+    ReviewRoundsError,
+    assess_round_submissions,
+    derived_coordinator_key,
+    make_rounds,
+    verify_rounds,
 )
 from noticebridge.review_wire import canonical_digest
 
@@ -31,33 +37,41 @@ def review_pair(batch, assigned):
         for decision in form["decisions"]:
             item = next(row for row in batch["cases"] if row["case_id"] == decision["case_id"])
             both = len({ref["role"] for ref in item["source_references"]}) == 2
-            decision.update(relation="same_requirement" if both else "insufficient_context",
-                            change_kind="none" if both else "unknown",
-                            inspection="both_pages_checked" if both else "partially_checked",
-                            note="Independent source inspection")
+            decision.update(
+                relation="same_requirement" if both else "insufficient_context",
+                change_kind="none" if both else "unknown",
+                inspection="both_pages_checked" if both else "partially_checked",
+                note="Independent source inspection",
+            )
         form["independence_attested"] = True
     return tuple(forms)
 
 
 def fake_coordinator(root):
     return {
-        "schema_version": 1, "kind": "noticebridge-review-coordinator-key",
+        "schema_version": 1,
+        "kind": "noticebridge-review-coordinator-key",
         "source_fingerprints": copy.deepcopy(root["source_fingerprints"]),
         "authority_verified": False,
         "packet_sha256": canonical_digest(root),
-        "batch_key": root["batch_key"], "scope": root["scope"],
+        "batch_key": root["batch_key"],
+        "scope": root["scope"],
         "private_coordinator_key": True,
-        "mapping": [{
-            "case_id": case["case_id"], "finding_id": f"f{index + 1}",
-            "machine_status": "possible_change", "machine_category": "deadline",
-            "machine_match_method": "deterministic",
-        } for index, case in enumerate(root["cases"])],
+        "mapping": [
+            {
+                "case_id": case["case_id"],
+                "finding_id": f"f{index + 1}",
+                "machine_status": "possible_change",
+                "machine_category": "deadline",
+                "machine_match_method": "deterministic",
+            }
+            for index, case in enumerate(root["cases"])
+        ],
     }
 
 
 def test_rounds_partition_every_case_exactly_once(root):
-    plan, packets = make_rounds(root, ["Reviewer_001", "Reviewer_002", "Reviewer_003"],
-                                max_cases=2)
+    plan, packets = make_rounds(root, ["Reviewer_001", "Reviewer_002", "Reviewer_003"], max_cases=2)
     assert len(packets) == len(plan["rounds"]) == 3
     assigned = [case["case_id"] for packet in packets for case in packet["cases"]]
     assert sorted(assigned) == sorted(case["case_id"] for case in root["cases"])
@@ -92,10 +106,12 @@ def test_assignment_deterministic_for_identical_inputs(root):
 
 
 def test_assignment_seed_changes_order_but_not_case_set(root):
-    first, packets_a = make_rounds(root, ["Reviewer_A", "Reviewer_B"], max_cases=1,
-                                   seed="first-seed")
-    second, packets_b = make_rounds(root, ["Reviewer_A", "Reviewer_B"], max_cases=1,
-                                    seed="second-seed")
+    first, packets_a = make_rounds(
+        root, ["Reviewer_A", "Reviewer_B"], max_cases=1, seed="first-seed"
+    )
+    second, packets_b = make_rounds(
+        root, ["Reviewer_A", "Reviewer_B"], max_cases=1, seed="second-seed"
+    )
     assert first["seed"] != second["seed"]
     assert {c["case_id"] for p in packets_a for c in p["cases"]} == {
         c["case_id"] for p in packets_b for c in p["cases"]
@@ -110,12 +126,19 @@ def test_reviewer_loads_account_for_two_assessments_per_case(root):
     assert all(count <= len(root["cases"]) for count in plan["workload_case_counts"].values())
 
 
-@pytest.mark.parametrize("reviewers", [
-    [], ["Reviewer_001"], ["Reviewer_001", "reviewer_001"],
-    ["Reviewer_001", "Reviewer_001"], ["bad/role", "Reviewer_002"],
-    ["Reviewer_001", ""], ["Reviewer_001", 23],
-    [f"Reviewer_{index:03}" for index in range(35)],
-])
+@pytest.mark.parametrize(
+    "reviewers",
+    [
+        [],
+        ["Reviewer_001"],
+        ["Reviewer_001", "reviewer_001"],
+        ["Reviewer_001", "Reviewer_001"],
+        ["bad/role", "Reviewer_002"],
+        ["Reviewer_001", ""],
+        ["Reviewer_001", 23],
+        [f"Reviewer_{index:03}" for index in range(35)],
+    ],
+)
 def test_invalid_reviewer_sets_are_rejected(root, reviewers):
     with pytest.raises(ReviewRoundsError):
         make_rounds(root, reviewers)
@@ -167,10 +190,11 @@ def test_missing_rounds_block_readiness_and_are_not_invented(root):
 
 
 def test_complete_rounds_are_reconciled_without_authenticity_claim(root):
-    plan, packets = make_rounds(root, ["Reviewer_001", "Reviewer_002", "Reviewer_003"],
-                                max_cases=2)
-    submissions = [review_pair(batch, item["assigned_reviewer_pseudonyms"])
-                   for batch, item in zip(packets, plan["rounds"], strict=True)]
+    plan, packets = make_rounds(root, ["Reviewer_001", "Reviewer_002", "Reviewer_003"], max_cases=2)
+    submissions = [
+        review_pair(batch, item["assigned_reviewer_pseudonyms"])
+        for batch, item in zip(packets, plan["rounds"], strict=True)
+    ]
     audit = assess_round_submissions(plan, root, packets, submissions)
     assert audit["completed_case_count"] == len(root["cases"])
     assert audit["completed_round_count"] == len(packets)
@@ -221,10 +245,14 @@ def test_source_key_can_be_rebound_only_for_coordinator_after_review(root):
         derived = derived_coordinator_key(key, root, batch)
         assert validate_coordinator_key(derived, batch) == derived
         assert derived["packet_sha256"] == canonical_digest(batch)
-        assert all(item["case_id"] in {case["case_id"] for case in batch["cases"]}
-                   for item in derived["mapping"])
-    submissions = [review_pair(batch, item["assigned_reviewer_pseudonyms"])
-                   for batch, item in zip(packets, plan["rounds"], strict=True)]
+        assert all(
+            item["case_id"] in {case["case_id"] for case in batch["cases"]}
+            for item in derived["mapping"]
+        )
+    submissions = [
+        review_pair(batch, item["assigned_reviewer_pseudonyms"])
+        for batch, item in zip(packets, plan["rounds"], strict=True)
+    ]
     audit = assess_round_submissions(plan, root, packets, submissions, original_key=key)
     assert audit["completed_case_count"] == len(root["cases"])
 

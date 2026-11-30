@@ -14,9 +14,7 @@ from audit_evaluation_split import audit_split, main  # noqa: E402
 
 @pytest.fixture
 def manifests(tmp_path, pdf_bytes):
-    content = {
-        key: pdf_bytes([[f"Fictional private excerpt {key}"]]) for key in "abcd"
-    }
+    content = {key: pdf_bytes([[f"Fictional private excerpt {key}"]]) for key in "abcd"}
 
     def create(name, specs):
         root = tmp_path / name
@@ -24,7 +22,9 @@ def manifests(tmp_path, pdf_bytes):
         cases = []
         for case_id, old, new in specs:
             case = {
-                "id": case_id, "source_kind": "fictional", "label_method": "author_reviewed",
+                "id": case_id,
+                "source_kind": "fictional",
+                "label_method": "author_reviewed",
                 "expected_pairs": [],
             }
             for role, key in (("original", old), ("revised", new)):
@@ -52,11 +52,22 @@ def test_disjoint_splits_pass_without_exposing_quotes(manifests, capsys):
     assert "Fictional private excerpt" not in json.dumps(report)
 
 
-@pytest.mark.parametrize(("old", "new", "shared_docs", "shared_pairs"), [
-    ("c", "a", 1, 0), ("b", "c", 1, 0), ("b", "a", 2, 1), ("a", "b", 2, 1),
-])
+@pytest.mark.parametrize(
+    ("old", "new", "shared_docs", "shared_pairs"),
+    [
+        ("c", "a", 1, 0),
+        ("b", "c", 1, 0),
+        ("b", "a", 2, 1),
+        ("a", "b", 2, 1),
+    ],
+)
 def test_cross_split_reuse_detected_even_under_renaming_and_role_swap(
-    manifests, capsys, old, new, shared_docs, shared_pairs,
+    manifests,
+    capsys,
+    old,
+    new,
+    shared_docs,
+    shared_pairs,
 ):
     dev = manifests("dev", [("dev-1", "a", "b")])
     test = manifests("test", [("test-1", old, new)])
@@ -74,7 +85,8 @@ def test_cross_split_reuse_detected_even_under_renaming_and_role_swap(
 
 @pytest.mark.parametrize("duplicate_split", ["dev", "test"])
 def test_repeated_pairs_within_either_split_are_not_independent_samples(
-    manifests, duplicate_split,
+    manifests,
+    duplicate_split,
 ):
     dev_specs = [("dev-1", "a", "b")]
     test_specs = [("test-1", "c", "d")]

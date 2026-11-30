@@ -20,17 +20,36 @@ from dataclasses import asdict
 from typing import Any
 
 from .document_search import (
-    MAX_DOCUMENT_PAGES, MAX_HITS, MAX_INDEX_PASSAGES, MAX_PASSAGE_CHARS,
-    MAX_QUERY_CHARS, MAX_QUERIES, MAX_SOURCE_BYTES, DocumentSearchError,
-    SearchAnswer, SearchHit,
+    MAX_DOCUMENT_PAGES,
+    MAX_HITS,
+    MAX_INDEX_PASSAGES,
+    MAX_PASSAGE_CHARS,
+    MAX_QUERIES,
+    MAX_QUERY_CHARS,
+    MAX_SOURCE_BYTES,
+    DocumentSearchError,
+    SearchAnswer,
+    SearchHit,
 )
 from .document_search_worker import MAX_RESULT_BYTES
 
 SEARCH_TIMEOUT_SECONDS = 45
 ENV_ALLOWLIST = (
-    "PATH", "PYTHONPATH", "VIRTUAL_ENV", "SYSTEMROOT", "WINDIR",
-    "TMPDIR", "TMP", "TEMP", "LANG", "LC_ALL", "LC_CTYPE",
-    "LD_LIBRARY_PATH", "DYLD_LIBRARY_PATH", "PYTHONIOENCODING", "PYTHONUTF8",
+    "PATH",
+    "PYTHONPATH",
+    "VIRTUAL_ENV",
+    "SYSTEMROOT",
+    "WINDIR",
+    "TMPDIR",
+    "TMP",
+    "TEMP",
+    "LANG",
+    "LC_ALL",
+    "LC_CTYPE",
+    "LD_LIBRARY_PATH",
+    "DYLD_LIBRARY_PATH",
+    "PYTHONIOENCODING",
+    "PYTHONUTF8",
 )
 
 LIMITATION = (
@@ -71,6 +90,7 @@ def _windows_job(process: subprocess.Popen[bytes]):
     # production comparison pipeline. Fail closed if it cannot attach.
     try:
         from .windows_job import WindowsWorkerJob
+
         return WindowsWorkerJob(process.pid)
     except Exception as exc:
         _kill(process)
@@ -101,7 +121,9 @@ def _strict_json(payload: bytes) -> dict:
 
     try:
         result = json.loads(
-            payload, object_pairs_hook=unique, parse_constant=reject_nan,
+            payload,
+            object_pairs_hook=unique,
+            parse_constant=reject_nan,
             parse_float=parse_float,
         )
     except SearchWorkerError:
@@ -116,12 +138,16 @@ def _strict_json(payload: bytes) -> dict:
 def _exact_schema(raw: Any, expected: Any) -> bool:
     """No extra/missing keys and no truthy-bool-as-int coercion at any depth."""
     if type(expected) is dict:
-        return type(raw) is dict and raw.keys() == expected.keys() and all(
-            _exact_schema(raw[key], value) for key, value in expected.items()
+        return (
+            type(raw) is dict
+            and raw.keys() == expected.keys()
+            and all(_exact_schema(raw[key], value) for key, value in expected.items())
         )
     if type(expected) in (list, tuple):
-        return type(raw) is list and len(raw) == len(expected) and all(
-            _exact_schema(item, expect) for item, expect in zip(raw, expected, strict=True)
+        return (
+            type(raw) is list
+            and len(raw) == len(expected)
+            and all(_exact_schema(item, expect) for item, expect in zip(raw, expected, strict=True))
         )
     if type(expected) is float:
         return type(raw) in (int, float) and math.isfinite(raw) and raw == expected
@@ -133,7 +159,11 @@ def _bool(value: object, expected: bool) -> bool:
 
 
 def _validate_answer(
-    raw: object, question: str, *, names: dict[str, str], pages: dict[str, int],
+    raw: object,
+    question: str,
+    *,
+    names: dict[str, str],
+    pages: dict[str, int],
 ) -> SearchAnswer:
     """Validate untrusted worker output without re-parsing its PDF bytes.
 
@@ -142,9 +172,18 @@ def _validate_answer(
     PDFs and issuer publications can settle a consequential claim.
     """
     if type(raw) is not dict or raw.keys() != {
-        "question", "status", "hits", "searched_pages", "indexed_passages",
-        "uncovered_pages", "truncated_pages", "matching_roles",
-        "authority_verified", "comparison_verified", "warnings", "limitation",
+        "question",
+        "status",
+        "hits",
+        "searched_pages",
+        "indexed_passages",
+        "uncovered_pages",
+        "truncated_pages",
+        "matching_roles",
+        "authority_verified",
+        "comparison_verified",
+        "warnings",
+        "limitation",
     }:
         raise SearchWorkerError("PDF search worker returned an invalid answer schema.")
     if raw["question"] != question.strip():
@@ -166,7 +205,8 @@ def _validate_answer(
             raise SearchWorkerError("PDF search worker returned invalid coverage data.")
         for role, sequence in group.items():
             if (
-                type(sequence) is not list or len(sequence) > pages[role]
+                type(sequence) is not list
+                or len(sequence) > pages[role]
                 or any(type(item) is not int for item in sequence)
                 or sequence != sorted(set(sequence))
                 or any(not 1 <= item <= pages[role] for item in sequence)
@@ -175,8 +215,12 @@ def _validate_answer(
     if type(raw["matching_roles"]) not in (list, tuple):
         raise SearchWorkerError("PDF search worker returned an invalid role set.")
     roles = raw["matching_roles"]
-    if (len(roles) > 2 or any(type(role) is not str for role in roles)
-            or len(set(roles)) != len(roles) or any(role not in names for role in roles)):
+    if (
+        len(roles) > 2
+        or any(type(role) is not str for role in roles)
+        or len(set(roles)) != len(roles)
+        or any(role not in names for role in roles)
+    ):
         raise SearchWorkerError("PDF search worker returned invalid matching roles.")
     if type(raw["warnings"]) is not list or len(raw["warnings"]) > 6:
         raise SearchWorkerError("PDF search worker returned an invalid warning count.")
@@ -205,13 +249,23 @@ def _validate_answer(
     seen = set()
     for hit in raw_hits:
         if type(hit) is not dict or hit.keys() != {
-            "document_id", "filename", "page", "text", "score",
-            "extraction_method", "passage_sequence", "query_matches",
+            "document_id",
+            "filename",
+            "page",
+            "text",
+            "score",
+            "extraction_method",
+            "passage_sequence",
+            "query_matches",
         }:
             raise SearchWorkerError("PDF search worker returned an invalid citation.")
         role = hit["document_id"]
-        if (type(role) is not str or type(hit["filename"]) is not str
-                or role not in names or hit["filename"] != names[role]):
+        if (
+            type(role) is not str
+            or type(hit["filename"]) is not str
+            or role not in names
+            or hit["filename"] != names[role]
+        ):
             raise SearchWorkerError("PDF search worker returned a forged source role.")
         if type(hit["page"]) is not int or not 1 <= hit["page"] <= pages[role]:
             raise SearchWorkerError("PDF search worker cited an impossible PDF page.")
@@ -221,7 +275,8 @@ def _validate_answer(
             raise SearchWorkerError("PDF search worker claimed unsupported OCR evidence.")
         if (
             type(hit["score"]) not in (float, int)
-            or not math.isfinite(hit["score"]) or hit["score"] < 0
+            or not math.isfinite(hit["score"])
+            or hit["score"] < 0
         ):
             raise SearchWorkerError("PDF search worker returned an invalid match score.")
         seq = hit["passage_sequence"]
@@ -229,7 +284,8 @@ def _validate_answer(
             raise SearchWorkerError("PDF search worker returned an invalid passage index.")
         matches = hit["query_matches"]
         if (
-            type(matches) is not list or len(matches) > 40
+            type(matches) is not list
+            or len(matches) > 40
             or any(type(term) is not str or not term or len(term) > 60 for term in matches)
         ):
             raise SearchWorkerError("PDF search worker returned an invalid token match.")
@@ -237,12 +293,18 @@ def _validate_answer(
         if key in seen:
             raise SearchWorkerError("PDF search worker duplicated a source citation.")
         seen.add(key)
-        hits.append(SearchHit(
-            document_id=role, filename=names[role], page=hit["page"],
-            text=hit["text"], score=float(hit["score"]),
-            extraction_method="native_text_layer", passage_sequence=seq,
-            query_matches=tuple(matches),
-        ))
+        hits.append(
+            SearchHit(
+                document_id=role,
+                filename=names[role],
+                page=hit["page"],
+                text=hit["text"],
+                score=float(hit["score"]),
+                extraction_method="native_text_layer",
+                passage_sequence=seq,
+                query_matches=tuple(matches),
+            )
+        )
     if not hits and raw["status"] == "matches":
         raise SearchWorkerError("PDF search worker reported matches without citations.")
     if hits and raw["status"] == "no_evidence":
@@ -250,11 +312,17 @@ def _validate_answer(
     if sorted(set(hit.document_id for hit in hits)) != sorted(roles):
         raise SearchWorkerError("PDF search worker returned inconsistent matching roles.")
     answer = SearchAnswer(
-        question=question.strip(), status=raw["status"], hits=tuple(hits),
-        searched_pages=raw["searched_pages"], indexed_passages=count,
-        uncovered_pages=raw["uncovered_pages"], truncated_pages=raw["truncated_pages"],
-        matching_roles=tuple(roles), authority_verified=False,
-        comparison_verified=False, warnings=tuple(raw["warnings"]),
+        question=question.strip(),
+        status=raw["status"],
+        hits=tuple(hits),
+        searched_pages=raw["searched_pages"],
+        indexed_passages=count,
+        uncovered_pages=raw["uncovered_pages"],
+        truncated_pages=raw["truncated_pages"],
+        matching_roles=tuple(roles),
+        authority_verified=False,
+        comparison_verified=False,
+        warnings=tuple(raw["warnings"]),
         limitation=LIMITATION,
     )
     if not _exact_schema(raw, asdict(answer)):
@@ -263,10 +331,15 @@ def _validate_answer(
 
 
 def run_isolated_document_search(
-    original: bytes, revised: bytes, *,
-    original_sha256: str, revised_sha256: str,
-    original_filename: str, revised_filename: str,
-    original_pages: int, revised_pages: int,
+    original: bytes,
+    revised: bytes,
+    *,
+    original_sha256: str,
+    revised_sha256: str,
+    original_filename: str,
+    revised_filename: str,
+    original_pages: int,
+    revised_pages: int,
     questions: list[str],
 ) -> list[SearchAnswer]:
     """Parse and search the PDFs in a short-lived subprocess, fail closed."""
@@ -278,6 +351,7 @@ def run_isolated_document_search(
     if any(type(q) is not str or not q.strip() or len(q) > MAX_QUERY_CHARS for q in questions):
         raise DocumentSearchError("Each question must contain 1 to 500 characters.")
     import hashlib
+
     names = {"original": original_filename, "revised": revised_filename}
     pages = {"original": original_pages, "revised": revised_pages}
     sources = {"original": (original, original_sha256), "revised": (revised, revised_sha256)}
@@ -292,12 +366,14 @@ def run_isolated_document_search(
         "schema_version": 1,
         "original": {
             "base64": base64.b64encode(original).decode("ascii"),
-            "sha256": original_sha256, "filename": original_filename,
+            "sha256": original_sha256,
+            "filename": original_filename,
             "page_count": original_pages,
         },
         "revised": {
             "base64": base64.b64encode(revised).decode("ascii"),
-            "sha256": revised_sha256, "filename": revised_filename,
+            "sha256": revised_sha256,
+            "filename": revised_filename,
             "page_count": revised_pages,
         },
         "questions": questions,
@@ -307,8 +383,11 @@ def run_isolated_document_search(
         with tempfile.TemporaryFile(mode="w+b") as output:
             process = subprocess.Popen(
                 [sys.executable, "-m", "noticebridge.document_search_worker"],
-                stdin=subprocess.PIPE, stdout=output, stderr=subprocess.DEVNULL,
-                env=_worker_environment(), start_new_session=os.name == "posix",
+                stdin=subprocess.PIPE,
+                stdout=output,
+                stderr=subprocess.DEVNULL,
+                env=_worker_environment(),
+                start_new_session=os.name == "posix",
             )
             job = _windows_job(process)
             try:
@@ -344,11 +423,15 @@ def run_isolated_document_search(
     result = _strict_json(raw)
     if result == {"error": "unavailable"}:
         raise SearchWorkerError("PDF text layer could not be searched.")
-    if (result.keys() != {"schema_version", "source_hashes", "answers"}
-            or type(result["schema_version"]) is not int or result["schema_version"] != 1):
+    if (
+        result.keys() != {"schema_version", "source_hashes", "answers"}
+        or type(result["schema_version"]) is not int
+        or result["schema_version"] != 1
+    ):
         raise SearchWorkerError("PDF search worker returned an invalid protocol.")
     if result["source_hashes"] != {
-        "original": original_sha256, "revised": revised_sha256,
+        "original": original_sha256,
+        "revised": revised_sha256,
     }:
         raise SearchWorkerError("PDF search worker changed the source fingerprints.")
     if type(result["answers"]) is not list or len(result["answers"]) != len(questions):

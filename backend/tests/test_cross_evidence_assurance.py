@@ -12,18 +12,21 @@ import hashlib
 import json
 
 import pytest
+from test_evidence_assurance import comparison
 
 from noticebridge.evidence_assurance import AssuranceError, build_assurance, export_assurance
 from noticebridge.evidence_assurance_cli import create_assurance_file
 from noticebridge.evidence_integrity_process import run_quote_integrity_audit
 from noticebridge.evidence_manifest import (
-    EvidenceManifestError, create_manifest, inspect_artifact,
-    validate_manifest, verify_manifest,
+    EvidenceManifestError,
+    create_manifest,
+    inspect_artifact,
+    validate_manifest,
+    verify_manifest,
 )
 from noticebridge.evidence_manifest_cli import check_file, create_file, verify_file
 from noticebridge.page_coverage import CoverageAtlasError, build_page_atlas
 from noticebridge.page_coverage_cli import export_page_atlas
-from test_evidence_assurance import comparison
 
 
 @pytest.fixture
@@ -33,8 +36,9 @@ def originals(tmp_path, monkeypatch):
     second = tmp_path / "source-revised.pdf"
     first.write_bytes(a)
     second.write_bytes(b)
-    import noticebridge.page_coverage_cli as coverage_cli
     import noticebridge.evidence_assurance_cli as assurance_cli
+    import noticebridge.page_coverage_cli as coverage_cli
+
     monkeypatch.setattr(coverage_cli, "_report", lambda _: report)
     monkeypatch.setattr(assurance_cli, "_read_comparison", lambda _: report)
     return report, a, b, first, second, tmp_path
@@ -54,7 +58,10 @@ def make_assurance(originals, *, max_quotes=1500):
     _, _, _, first, second, tmp_path = originals
     path = tmp_path / "source-assurance.json"
     summary = create_assurance_file(
-        tmp_path / "comparison.json", first, second, path,
+        tmp_path / "comparison.json",
+        first,
+        second,
+        path,
         max_quotes=max_quotes,
     )
     assert summary["issuer_identity_verified"] is False
@@ -72,8 +79,9 @@ def test_complete_source_atlas_assurance_inventory_round_trip(originals):
     report, a, b, first, second, tmp_path = originals
     atlas_path = make_atlas(originals)
     assurance_path = make_assurance(originals)
-    rows = source_inventory(originals, ("page_atlas", atlas_path),
-                            ("independent_assurance", assurance_path))
+    rows = source_inventory(
+        originals, ("page_atlas", atlas_path), ("independent_assurance", assurance_path)
+    )
     manifest = create_manifest(rows)
     assert manifest["kind"] == "noticebridge-private-source-artifact-manifest"
     assert manifest["entry_count"] == 4
@@ -96,8 +104,9 @@ def test_manifest_never_discloses_source_text_or_private_paths(originals):
     _, _, _, first, second, tmp_path = originals
     atlas = make_atlas(originals)
     assurance = make_assurance(originals)
-    manifest = create_manifest(source_inventory(originals,
-                                 ("page_atlas", atlas), ("independent_assurance", assurance)))
+    manifest = create_manifest(
+        source_inventory(originals, ("page_atlas", atlas), ("independent_assurance", assurance))
+    )
     serialized = json.dumps(manifest)
     assert "Fictional registration closes" not in serialized
     assert "20 December 2026" not in serialized
@@ -118,21 +127,25 @@ def test_integrated_assurance_agrees_with_report_atlas_and_independent_worker(or
     assert assurance["source_fingerprints"] == {
         row["role"]: row["sha256"] for row in atlas["documents"]
     }
-    assert assurance["independent_quote_audit"]["native_bbox_matches"] == audit["native_bbox_matches"]
+    assert (
+        assurance["independent_quote_audit"]["native_bbox_matches"] == audit["native_bbox_matches"]
+    )
     assert assurance["independent_quote_audit"]["checked"] == audit["assessed_count"]
-    assert assurance["independent_quote_audit"]["manual_review_count"] == audit["manual_review_count"]
+    assert (
+        assurance["independent_quote_audit"]["manual_review_count"] == audit["manual_review_count"]
+    )
     assert len(assurance["page_queue"]) == len(atlas["queue"])
     assert all(row["official_authority_verified"] is False for row in assurance["page_queue"])
 
 
 @pytest.mark.parametrize("changed_role", ["original_pdf", "revised_pdf"])
 def test_changing_either_pdf_after_inventory_invalidates_every_derived_source_link(
-    originals, changed_role,
+    originals,
+    changed_role,
 ):
     atlas = make_atlas(originals)
     assurance = make_assurance(originals)
-    rows = source_inventory(originals, ("page_atlas", atlas),
-                            ("independent_assurance", assurance))
+    rows = source_inventory(originals, ("page_atlas", atlas), ("independent_assurance", assurance))
     pinned = create_manifest(rows)
     path = next(path for role, path in rows if role == changed_role)
     path.write_bytes(path.read_bytes() + b"\n% private test source modification")
@@ -145,8 +158,7 @@ def test_changing_either_pdf_after_inventory_invalidates_every_derived_source_li
 def test_a_new_source_revision_requires_recomputing_all_derived_artifacts(originals):
     atlas = make_atlas(originals)
     assurance = make_assurance(originals)
-    rows = source_inventory(originals, ("page_atlas", atlas),
-                            ("independent_assurance", assurance))
+    rows = source_inventory(originals, ("page_atlas", atlas), ("independent_assurance", assurance))
     previous = create_manifest(rows)
     assert previous["relationships"]["source_links_checked"] == 4
     old_data = assurance.read_bytes()
@@ -194,7 +206,6 @@ def test_manifest_rejects_modified_page_atlas_source_fingerprint(originals):
     atlas.write_text(json.dumps(payload))
     with pytest.raises(EvidenceManifestError, match="conflict"):
         create_manifest(source_inventory(originals, ("page_atlas", atlas)))
-
 
 
 def test_assurance_report_must_reference_original_pdf_bytes_in_role_order(originals):
@@ -261,8 +272,7 @@ def test_quote_budget_is_observable_even_when_one_quote_matches(originals):
 def test_manifest_cli_create_check_and_rehash_are_distinct_operations(originals):
     atlas = make_atlas(originals)
     assurance = make_assurance(originals)
-    rows = source_inventory(originals, ("page_atlas", atlas),
-                            ("independent_assurance", assurance))
+    rows = source_inventory(originals, ("page_atlas", atlas), ("independent_assurance", assurance))
     output = originals[-1] / "manifest.json"
     creation = create_file(rows, output)
     assert creation["operation"] == "create"
@@ -281,8 +291,7 @@ def test_manifest_cli_create_check_and_rehash_are_distinct_operations(originals)
 def test_saved_inventory_does_not_reveal_the_original_export_file_names(originals):
     atlas = make_atlas(originals)
     assurance = make_assurance(originals)
-    rows = source_inventory(originals, ("page_atlas", atlas),
-                            ("independent_assurance", assurance))
+    rows = source_inventory(originals, ("page_atlas", atlas), ("independent_assurance", assurance))
     destination = originals[-1] / "manifest.json"
     create_file(rows, destination)
     body = destination.read_text()
@@ -346,7 +355,6 @@ def test_manually_relabeling_an_atlas_as_assurance_is_rejected(originals):
     atlas.write_text(json.dumps(header))
     with pytest.raises(EvidenceManifestError, match="limitations"):
         create_manifest(source_inventory(originals, ("independent_assurance", atlas)))
-
 
 
 def test_report_privacy_is_preserved_after_cross_feature_handoff(originals):

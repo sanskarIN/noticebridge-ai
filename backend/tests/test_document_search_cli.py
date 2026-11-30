@@ -7,12 +7,19 @@ import types
 from types import SimpleNamespace
 
 import pytest
+from test_document_search import digest, make_pdf
 
 from noticebridge.document_search_cli import (
-    DocumentSearchCliError, _check_questions, _private_payload, _quote_free_summary,
-    _read_questions, _read_source, _save_no_replace, execute, main,
+    DocumentSearchCliError,
+    _check_questions,
+    _private_payload,
+    _quote_free_summary,
+    _read_questions,
+    _read_source,
+    _save_no_replace,
+    execute,
+    main,
 )
-from test_document_search import digest, make_pdf
 
 
 @pytest.fixture
@@ -26,14 +33,22 @@ def sources():
 @pytest.fixture
 def report(sources):
     old, new = sources
-    return SimpleNamespace(documents=[
-        SimpleNamespace(
-            id="original", sha256=digest(old), page_count=1, filename="original.pdf",
-        ),
-        SimpleNamespace(
-            id="revised", sha256=digest(new), page_count=1, filename="revised.pdf",
-        ),
-    ])
+    return SimpleNamespace(
+        documents=[
+            SimpleNamespace(
+                id="original",
+                sha256=digest(old),
+                page_count=1,
+                filename="original.pdf",
+            ),
+            SimpleNamespace(
+                id="revised",
+                sha256=digest(new),
+                page_count=1,
+                filename="revised.pdf",
+            ),
+        ]
+    )
 
 
 @pytest.fixture
@@ -77,7 +92,9 @@ def fake_private_writer(monkeypatch):
 
 
 def test_default_output_suppresses_all_source_quotations_and_private_questions(
-    report, sources, capsys,
+    report,
+    sources,
+    capsys,
 ):
     result = execute(report, *sources, ["Compare registration deadline"])
     output = capsys.readouterr()
@@ -92,7 +109,9 @@ def test_default_output_suppresses_all_source_quotations_and_private_questions(
 
 
 def test_machine_json_summary_has_only_counters_and_source_fingerprints(
-    report, sources, capsys,
+    report,
+    sources,
+    capsys,
 ):
     execute(report, *sources, ["Compare registration deadline"], json_stdout=True)
     summary = json.loads(capsys.readouterr().out)
@@ -103,19 +122,27 @@ def test_machine_json_summary_has_only_counters_and_source_fingerprints(
     assert summary["comparison_verified"] is False
     assert summary["total_source_excerpts"] >= 2
     assert summary["source_sha256"] == {
-        "original": digest(sources[0]), "revised": digest(sources[1]),
+        "original": digest(sources[0]),
+        "revised": digest(sources[1]),
     }
     assert "Registration" not in json.dumps(summary)
     assert summary["private_export_sha256"] is None
 
 
 def test_real_extracted_quotes_only_appear_in_explicit_private_export(
-    report, sources, tmp_path, fake_private_writer, capsys,
+    report,
+    sources,
+    tmp_path,
+    fake_private_writer,
+    capsys,
 ):
     output_path = tmp_path / "private-search.json"
     answers = execute(
-        report, *sources, ["Compare registration deadline"],
-        output=output_path, json_stdout=True,
+        report,
+        *sources,
+        ["Compare registration deadline"],
+        output=output_path,
+        json_stdout=True,
     )
     stdout = capsys.readouterr().out
     assert "20 June" not in stdout
@@ -127,15 +154,19 @@ def test_real_extracted_quotes_only_appear_in_explicit_private_export(
     assert "20 June" in output_path.read_text("utf-8")
     assert data["questions"][0]["hits"]
     assert all(hit["page"] == 1 for hit in data["questions"][0]["hits"])
-    assert all(hit["extraction_method"] == "native_text_layer"
-               for hit in data["questions"][0]["hits"])
+    assert all(
+        hit["extraction_method"] == "native_text_layer" for hit in data["questions"][0]["hits"]
+    )
     assert answers[0].authority_verified is False
     summary = json.loads(stdout)
     assert summary["private_export_sha256"] == hashlib.sha256(output_path.read_bytes()).hexdigest()
 
 
 def test_a_private_export_cannot_overwrite_an_existing_file(
-    report, sources, tmp_path, fake_private_writer,
+    report,
+    sources,
+    tmp_path,
+    fake_private_writer,
 ):
     output_path = tmp_path / "answers.json"
     output_path.write_text("PRESERVE", encoding="utf-8")
@@ -145,7 +176,11 @@ def test_a_private_export_cannot_overwrite_an_existing_file(
 
 
 def test_private_export_is_new_file_on_first_call_but_never_replaced(
-    report, sources, tmp_path, fake_private_writer, capsys,
+    report,
+    sources,
+    tmp_path,
+    fake_private_writer,
+    capsys,
 ):
     output_path = tmp_path / "answers.json"
     execute(report, *sources, ["registration"], output=output_path)
@@ -157,7 +192,11 @@ def test_private_export_is_new_file_on_first_call_but_never_replaced(
 
 
 def test_source_fingerprint_mismatch_prevents_search_and_output(
-    report, sources, tmp_path, fake_private_writer, capsys,
+    report,
+    sources,
+    tmp_path,
+    fake_private_writer,
+    capsys,
 ):
     report.documents[0].sha256 = "9" * 64
     output_path = tmp_path / "answers.json"
@@ -168,7 +207,10 @@ def test_source_fingerprint_mismatch_prevents_search_and_output(
 
 
 def test_source_page_count_mismatch_fails_without_output(
-    report, sources, tmp_path, fake_private_writer,
+    report,
+    sources,
+    tmp_path,
+    fake_private_writer,
 ):
     report.documents[1].page_count = 2
     output_path = tmp_path / "answers.json"
@@ -208,9 +250,19 @@ def test_quote_free_summary_uses_only_counts_for_unknown_source_question(report,
     assert summary["cited_roles"] == {"original": 0, "revised": 0}
 
 
-@pytest.mark.parametrize("questions", [
-    [], [""], ["  "], [None], [False], ["q"] * 21, ["Z" * 501], "single string",
-])
+@pytest.mark.parametrize(
+    "questions",
+    [
+        [],
+        [""],
+        ["  "],
+        [None],
+        [False],
+        ["q"] * 21,
+        ["Z" * 501],
+        "single string",
+    ],
+)
 def test_invalid_query_collection_is_rejected(questions):
     with pytest.raises(DocumentSearchCliError):
         _check_questions(questions)
@@ -222,7 +274,8 @@ def test_question_validator_preserves_all_requested_queries_in_order():
 
 def test_question_validator_keeps_unicode_question_intact():
     assert _check_questions(["योजना registration", "资格 fee"]) == [
-        "योजना registration", "资格 fee",
+        "योजना registration",
+        "资格 fee",
     ]
 
 
@@ -249,7 +302,7 @@ def test_question_file_rejects_nonfinite_json_constants(tmp_path):
 
 def test_question_file_rejects_invalid_unicode_json(tmp_path):
     file = tmp_path / "questions.json"
-    file.write_bytes(b'\xff\xfe\xfa')
+    file.write_bytes(b"\xff\xfe\xfa")
     with pytest.raises(DocumentSearchCliError, match="not valid JSON"):
         _read_questions(file)
 
@@ -321,25 +374,45 @@ def test_cli_read_source_is_byte_exact_without_normalizing_line_endings(source_p
 
 
 def test_cli_returns_nonzero_on_invalid_report_path(tmp_path, capsys):
-    assert main([
-        str(tmp_path / "missing.json"), str(tmp_path / "first.pdf"),
-        str(tmp_path / "second.pdf"), "--question", "registration",
-    ]) == 1
+    assert (
+        main(
+            [
+                str(tmp_path / "missing.json"),
+                str(tmp_path / "first.pdf"),
+                str(tmp_path / "second.pdf"),
+                "--question",
+                "registration",
+            ]
+        )
+        == 1
+    )
     output = capsys.readouterr()
     assert "Could not inspect the saved comparison" in output.err
     assert output.out == ""
 
 
 def test_end_to_end_cli_with_fake_saved_report_loader(
-    tmp_path, source_paths, fake_report_loader, capsys,
+    tmp_path,
+    source_paths,
+    fake_report_loader,
+    capsys,
 ):
     saved_report = tmp_path / "comparison.json"
     saved_report.write_text("saved metadata", encoding="utf-8")
     original, revised = source_paths
-    assert main([
-        str(saved_report), str(original), str(revised),
-        "--question", "Compare registration deadline", "--summary-json",
-    ]) == 0
+    assert (
+        main(
+            [
+                str(saved_report),
+                str(original),
+                str(revised),
+                "--question",
+                "Compare registration deadline",
+                "--summary-json",
+            ]
+        )
+        == 0
+    )
     raw = capsys.readouterr().out
     output = json.loads(raw)
     assert output["question_count"] == 1
@@ -349,21 +422,37 @@ def test_end_to_end_cli_with_fake_saved_report_loader(
 
 
 def test_end_to_end_cli_questions_file_to_explicit_private_export(
-    tmp_path, source_paths, fake_report_loader, fake_private_writer, capsys,
+    tmp_path,
+    source_paths,
+    fake_report_loader,
+    fake_private_writer,
+    capsys,
 ):
     saved_report = tmp_path / "comparison.json"
     saved_report.write_bytes(b"metadata")
     questions_path = tmp_path / "questions.json"
-    questions_path.write_text(json.dumps({
-        "questions": ["registration deadline", "examination fee"],
-    }), encoding="utf-8")
+    questions_path.write_text(
+        json.dumps(
+            {
+                "questions": ["registration deadline", "examination fee"],
+            }
+        ),
+        encoding="utf-8",
+    )
     output_path = tmp_path / "private-excerpts.json"
     original, revised = source_paths
-    result = main([
-        str(saved_report), str(original), str(revised),
-        "--questions-file", str(questions_path), "--output", str(output_path),
-        "--summary-json",
-    ])
+    result = main(
+        [
+            str(saved_report),
+            str(original),
+            str(revised),
+            "--questions-file",
+            str(questions_path),
+            "--output",
+            str(output_path),
+            "--summary-json",
+        ]
+    )
     assert result == 0
     summary = json.loads(capsys.readouterr().out)
     assert summary["question_count"] == 2
@@ -374,15 +463,24 @@ def test_end_to_end_cli_questions_file_to_explicit_private_export(
 
 
 def test_end_to_end_cli_refuses_overwrite_even_on_later_repeated_invocation(
-    tmp_path, source_paths, fake_report_loader, fake_private_writer, capsys,
+    tmp_path,
+    source_paths,
+    fake_report_loader,
+    fake_private_writer,
+    capsys,
 ):
     saved_report = tmp_path / "comparison.json"
     saved_report.write_bytes(b"metadata")
     output_path = tmp_path / "private-excerpts.json"
     original, revised = source_paths
     argv = [
-        str(saved_report), str(original), str(revised),
-        "--question", "registration deadline", "--output", str(output_path),
+        str(saved_report),
+        str(original),
+        str(revised),
+        "--question",
+        "registration deadline",
+        "--output",
+        str(output_path),
     ]
     assert main(argv) == 0
     _ = capsys.readouterr()

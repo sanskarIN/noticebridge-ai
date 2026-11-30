@@ -9,10 +9,10 @@ import sys
 import types
 
 import pytest
+from test_revision_chain import mapping, series, stage
 
 from noticebridge import revision_chain_cli as cli
 from noticebridge.revision_chain import prepare_chain
-from test_revision_chain import mapping, series, stage
 
 
 @pytest.fixture
@@ -154,8 +154,7 @@ def test_empty_mapping_is_valid_but_emits_no_inferred_scopes(sample, tmp_path):
 
 def test_mismatched_scope_map_from_another_chain_is_rejected(sample, tmp_path):
     paths, reports, _ = sample
-    different = [stage(10, "2026-12-20", "2026-12-25"),
-                 stage(11, "2026-12-25", "2026-12-30")]
+    different = [stage(10, "2026-12-20", "2026-12-25"), stage(11, "2026-12-25", "2026-12-30")]
     fake = mapping(different)
     destination = tmp_path / "map.json"
     destination.write_text(json.dumps(fake))
@@ -171,8 +170,9 @@ def test_audit_source_quote_and_mapping_note_never_leave_private_report(sample, 
     value["scopes"][0]["note"] = private
     path = tmp_path / "map.json"
     path.write_text(json.dumps(value))
-    exit_code = cli.main(["audit", *map(str, paths), "--map", str(path),
-                          "--output", str(tmp_path / "audit.json")])
+    exit_code = cli.main(
+        ["audit", *map(str, paths), "--map", str(path), "--output", str(tmp_path / "audit.json")]
+    )
     assert exit_code == 0
     output = capsys.readouterr()
     assert private not in output.out + output.err
@@ -181,13 +181,21 @@ def test_audit_source_quote_and_mapping_note_never_leave_private_report(sample, 
 
 def test_cli_json_summary_is_quote_free_and_machine_parseable(sample, tmp_path, capsys):
     paths, _, _ = sample
-    assert cli.main(["--summary-json", "index", *map(str, paths),
-                     "--output", str(tmp_path / "index.json")]) == 0
+    assert (
+        cli.main(
+            ["--summary-json", "index", *map(str, paths), "--output", str(tmp_path / "index.json")]
+        )
+        == 0
+    )
     result = json.loads(capsys.readouterr().out)
     assert result["operation"] == "index"
     assert result["stage_count"] == 2
     assert set(result.keys()) == {
-        "operation", "chain_sha256", "stage_count", "authority_verified", "release_approved",
+        "operation",
+        "chain_sha256",
+        "stage_count",
+        "authority_verified",
+        "release_approved",
     }
 
 
@@ -235,10 +243,19 @@ def test_invalid_stage_count_fails_before_loading_reports(sample, tmp_path, bad)
         cli.index_files([tmp_path / name for name in bad], tmp_path / "never.json")
 
 
-@pytest.mark.parametrize("malformed", [
-    b"", b"[]", b"null", b"{\"kind\":true}", b"{\"kind\":1e999}",
-    b'{"kind":"x","kind":"y"}', b"{", b"[" * 40 + b"]" * 40,
-])
+@pytest.mark.parametrize(
+    "malformed",
+    [
+        b"",
+        b"[]",
+        b"null",
+        b'{"kind":true}',
+        b'{"kind":1e999}',
+        b'{"kind":"x","kind":"y"}',
+        b"{",
+        b"[" * 40 + b"]" * 40,
+    ],
+)
 def test_imported_scope_map_must_be_strict_json(sample, tmp_path, malformed):
     paths, _, _ = sample
     mapping_path = tmp_path / "invalid.json"
@@ -264,6 +281,17 @@ def test_untrusted_review_note_does_not_appear_in_terminal_errors(sample, tmp_pa
     invalid["scopes"][0]["manually_mapped"] = False
     path = tmp_path / "map.json"
     path.write_text(json.dumps(invalid))
-    assert cli.main(["audit", *map(str, paths), "--map", str(path),
-                     "--output", str(tmp_path / "never.json")]) == 1
+    assert (
+        cli.main(
+            [
+                "audit",
+                *map(str, paths),
+                "--map",
+                str(path),
+                "--output",
+                str(tmp_path / "never.json"),
+            ]
+        )
+        == 1
+    )
     assert note not in capsys.readouterr().err

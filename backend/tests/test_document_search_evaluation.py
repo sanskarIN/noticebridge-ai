@@ -7,34 +7,48 @@ from dataclasses import replace
 from types import SimpleNamespace
 
 import pytest
+from test_document_search import digest, make_pdf
 
 from noticebridge.document_search_evaluation import (
-    SearchEvaluationError, evaluate, load_frozen_suite, main, score_frozen_suite,
+    SearchEvaluationError,
+    evaluate,
+    load_frozen_suite,
+    main,
+    score_frozen_suite,
 )
 from noticebridge.document_search_process import run_isolated_document_search
-from test_document_search import digest, make_pdf
 
 
 @pytest.fixture
 def inputs():
-    original = make_pdf([
-        ["Registration deadline: 10 June 2026"],
-        ["Examination fee for students: INR 200"],
-    ])
-    revised = make_pdf([
-        ["Registration deadline: 20 June 2026"],
-        ["Examination fee for students: INR 250"],
-    ])
-    report = SimpleNamespace(documents=[
-        SimpleNamespace(
-            id="original", filename="old.pdf", page_count=2,
-            sha256=digest(original),
-        ),
-        SimpleNamespace(
-            id="revised", filename="new.pdf", page_count=2,
-            sha256=digest(revised),
-        ),
-    ])
+    original = make_pdf(
+        [
+            ["Registration deadline: 10 June 2026"],
+            ["Examination fee for students: INR 200"],
+        ]
+    )
+    revised = make_pdf(
+        [
+            ["Registration deadline: 20 June 2026"],
+            ["Examination fee for students: INR 250"],
+        ]
+    )
+    report = SimpleNamespace(
+        documents=[
+            SimpleNamespace(
+                id="original",
+                filename="old.pdf",
+                page_count=2,
+                sha256=digest(original),
+            ),
+            SimpleNamespace(
+                id="revised",
+                filename="new.pdf",
+                page_count=2,
+                sha256=digest(revised),
+            ),
+        ]
+    )
     return report, original, revised
 
 
@@ -55,7 +69,8 @@ def suite_dict(report):
         },
         "cases": [
             {
-                "id": "deadline-both", "question": "Compare registration deadlines",
+                "id": "deadline-both",
+                "question": "Compare registration deadlines",
                 "expected_status": "matches",
                 "expected_pages": [
                     {"document_id": "original", "page": 1},
@@ -63,13 +78,16 @@ def suite_dict(report):
                 ],
             },
             {
-                "id": "fee-revised", "question": "What is the revised examination fee?",
+                "id": "fee-revised",
+                "question": "What is the revised examination fee?",
                 "expected_status": "matches",
                 "expected_pages": [{"document_id": "revised", "page": 2}],
             },
             {
-                "id": "unrelated", "question": "What is the Jovian orbital grant?",
-                "expected_status": "no_evidence", "expected_pages": [],
+                "id": "unrelated",
+                "question": "What is the Jovian orbital grant?",
+                "expected_status": "no_evidence",
+                "expected_pages": [],
             },
         ],
     }
@@ -91,17 +109,21 @@ def loaded(tmp_path, report, edit=None):
 def results_for(inputs, suite):
     report, old, new = inputs
     return run_isolated_document_search(
-        old, new,
+        old,
+        new,
         original_sha256=report.documents[0].sha256,
         revised_sha256=report.documents[1].sha256,
-        original_filename="old.pdf", revised_filename="new.pdf",
-        original_pages=2, revised_pages=2,
+        original_filename="old.pdf",
+        revised_filename="new.pdf",
+        original_pages=2,
+        revised_pages=2,
         questions=[item.question for item in suite.cases],
     )
 
 
 def test_frozen_evaluation_reaches_predeclared_gates_on_exact_synthetic_pages(
-    inputs, tmp_path,
+    inputs,
+    tmp_path,
 ):
     report, old, new = inputs
     suite = loaded(tmp_path, report)
@@ -164,7 +186,8 @@ def test_status_acceptance_cannot_be_negative(inputs, tmp_path):
     report, _, _ = inputs
     with pytest.raises(SearchEvaluationError, match="status accuracy"):
         loaded(
-            tmp_path, report,
+            tmp_path,
+            report,
             lambda data: data["acceptance"].update(minimum_status_accuracy=-0.01),
         )
 
@@ -173,9 +196,13 @@ def test_status_acceptance_cannot_be_negative(inputs, tmp_path):
 def test_wrong_page_threshold_must_be_bounded_integer(inputs, tmp_path, bad):
     report, _, _ = inputs
     with pytest.raises(SearchEvaluationError, match="citation budget"):
-        loaded(tmp_path, report, lambda data: data["acceptance"].update(
-            maximum_wrong_page_citations=bad,
-        ))
+        loaded(
+            tmp_path,
+            report,
+            lambda data: data["acceptance"].update(
+                maximum_wrong_page_citations=bad,
+            ),
+        )
 
 
 def test_duplicate_case_identifiers_rejected(inputs, tmp_path):
@@ -208,9 +235,13 @@ def test_invalid_source_page_labels_are_rejected(inputs, tmp_path, page):
 def test_unknown_source_role_is_not_allowed_in_gold_labels(inputs, tmp_path):
     report, _, _ = inputs
     with pytest.raises(SearchEvaluationError, match="out of range"):
-        loaded(tmp_path, report, lambda data: data["cases"][0]["expected_pages"][0].update(
-            document_id="third_party",
-        ))
+        loaded(
+            tmp_path,
+            report,
+            lambda data: data["cases"][0]["expected_pages"][0].update(
+                document_id="third_party",
+            ),
+        )
 
 
 def test_missing_expected_sources_cannot_be_labeled_as_a_match(inputs, tmp_path):
@@ -223,7 +254,8 @@ def test_abstention_label_cannot_include_expected_source_page(inputs, tmp_path):
     report, _, _ = inputs
     with pytest.raises(SearchEvaluationError, match="at least one source page"):
         loaded(
-            tmp_path, report,
+            tmp_path,
+            report,
             lambda data: data["cases"][0].update(expected_status="no_evidence"),
         )
 
@@ -249,17 +281,25 @@ def test_case_rejects_unknown_json_fields(inputs, tmp_path):
 def test_case_cannot_have_more_than_16_page_labels(inputs, tmp_path):
     report, _, _ = inputs
     with pytest.raises(SearchEvaluationError, match="at most 16"):
-        loaded(tmp_path, report, lambda data: data["cases"][0].update(
-            expected_pages=[{"document_id": "original", "page": 1}] * 17,
-        ))
+        loaded(
+            tmp_path,
+            report,
+            lambda data: data["cases"][0].update(
+                expected_pages=[{"document_id": "original", "page": 1}] * 17,
+            ),
+        )
 
 
 def test_suite_cannot_have_more_than_20_questions(inputs, tmp_path):
     report, _, _ = inputs
     with pytest.raises(SearchEvaluationError, match="1 to 20"):
-        loaded(tmp_path, report, lambda data: data.update(
-            cases=data["cases"] * 7,
-        ))
+        loaded(
+            tmp_path,
+            report,
+            lambda data: data.update(
+                cases=data["cases"] * 7,
+            ),
+        )
 
 
 def test_invalid_evaluation_source_kind_does_not_claim_independent_human_labels(inputs, tmp_path):
@@ -396,7 +436,10 @@ def test_frozen_suite_rejects_empty_suite_file(inputs, tmp_path):
 
 
 def test_cli_evaluation_is_quote_free_with_explicit_pass_fail(
-    inputs, tmp_path, monkeypatch, capsys,
+    inputs,
+    tmp_path,
+    monkeypatch,
+    capsys,
 ):
     report, old, new = inputs
     module = types.ModuleType("noticebridge.verify_report")
@@ -414,10 +457,19 @@ def test_cli_evaluation_is_quote_free_with_explicit_pass_fail(
     old_path.write_bytes(old)
     new_path.write_bytes(new)
     suite_path = make_suite(tmp_path, report)
-    assert main([
-        str(report_path), str(old_path), str(new_path),
-        "--suite", str(suite_path), "--summary-json",
-    ]) == 0
+    assert (
+        main(
+            [
+                str(report_path),
+                str(old_path),
+                str(new_path),
+                "--suite",
+                str(suite_path),
+                "--summary-json",
+            ]
+        )
+        == 0
+    )
     stdout = capsys.readouterr().out
     result = json.loads(stdout)
     assert result["passed_predeclared_gates"] is True
@@ -443,9 +495,18 @@ def test_cli_evaluation_fails_nonzero_when_gate_is_unmet(inputs, tmp_path, monke
     old_path.write_bytes(old)
     new_path.write_bytes(new)
     suite_path = make_suite(tmp_path, report, lambda data: data["cases"][0]["expected_pages"].pop())
-    assert main([
-        str(report_path), str(old_path), str(new_path), "--suite", str(suite_path),
-    ]) == 1
+    assert (
+        main(
+            [
+                str(report_path),
+                str(old_path),
+                str(new_path),
+                "--suite",
+                str(suite_path),
+            ]
+        )
+        == 1
+    )
     captured = capsys.readouterr()
     assert "FAIL" in captured.out
     assert "real-world accuracy" in captured.out

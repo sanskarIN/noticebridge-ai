@@ -1,4 +1,5 @@
 """Private blinded PDF source handoffs: integrity, ZIP safety and reproducibility."""
+
 from __future__ import annotations
 
 import copy
@@ -12,8 +13,14 @@ from pathlib import Path
 import pytest
 
 from noticebridge.review_handoff import (
-    HANDOFF_KIND, HANDOFF_VERSION, HandoffError, create_handoff,
-    handoff_summary, open_handoff, read_regular_private, write_private_archive,
+    HANDOFF_KIND,
+    HANDOFF_VERSION,
+    HandoffError,
+    create_handoff,
+    handoff_summary,
+    open_handoff,
+    read_regular_private,
+    write_private_archive,
 )
 from noticebridge.review_packets import validate_packet
 from noticebridge.review_wire import canonical_bytes, digest
@@ -36,8 +43,16 @@ def handoff(sources):
     return create_handoff(*sources)
 
 
-def rezip(data: bytes, overrides=None, *, compression=zipfile.ZIP_STORED,
-          duplicates=(), omit=(), extra=None, flags=None):
+def rezip(
+    data: bytes,
+    overrides=None,
+    *,
+    compression=zipfile.ZIP_STORED,
+    duplicates=(),
+    omit=(),
+    extra=None,
+    flags=None,
+):
     """Rebuild a deliberately malformed archive for a single trust-boundary test."""
     overrides = overrides or {}
     with zipfile.ZipFile(io.BytesIO(data), "r") as original:
@@ -74,13 +89,16 @@ def test_handoff_is_deterministic_and_has_no_paths_or_caller_names(sources):
     first = create_handoff(*sources)
     assert first == create_handoff(*sources)
     with zipfile.ZipFile(io.BytesIO(first)) as archive:
-        assert sorted(archive.namelist()) == sorted([
-            "manifest.json", "packet.json", "original.pdf", "revised.pdf",
-        ])
-        assert all(entry.date_time == (2020, 1, 1, 0, 0, 0)
-                   for entry in archive.infolist())
-        assert all(entry.compress_type == zipfile.ZIP_STORED
-                   for entry in archive.infolist())
+        assert sorted(archive.namelist()) == sorted(
+            [
+                "manifest.json",
+                "packet.json",
+                "original.pdf",
+                "revised.pdf",
+            ]
+        )
+        assert all(entry.date_time == (2020, 1, 1, 0, 0, 0) for entry in archive.infolist())
+        assert all(entry.compress_type == zipfile.ZIP_STORED for entry in archive.infolist())
 
 
 def test_summary_never_contains_private_source_text(handoff):
@@ -112,7 +130,7 @@ def test_packet_refuses_altered_expected_pdf_hash(sources, role):
         create_handoff(packet, original, revised)
 
 
-@pytest.mark.parametrize("invalid", [b"", b"not pdf", b"x%PDF-1.4", b"0" * (10*1024*1024+1)])
+@pytest.mark.parametrize("invalid", [b"", b"not pdf", b"x%PDF-1.4", b"0" * (10 * 1024 * 1024 + 1)])
 def test_invalid_original_pdf_rejected(sources, invalid):
     packet, _, revised = sources
     with pytest.raises(HandoffError):
@@ -148,11 +166,17 @@ def test_duplicate_member_rejected(handoff, name):
         open_handoff(corrupt)
 
 
-@pytest.mark.parametrize("member", [
-    ("../secret.pdf", b"%PDF-1.4"), ("/tmp/original.pdf", b"%PDF-1.4"),
-    ("coordinator-key.json", b"{}"), ("evil\\name.pdf", b"%PDF-1.4"),
-    ("notes.txt", b"private"), ("a/b/c", b"hello"),
-])
+@pytest.mark.parametrize(
+    "member",
+    [
+        ("../secret.pdf", b"%PDF-1.4"),
+        ("/tmp/original.pdf", b"%PDF-1.4"),
+        ("coordinator-key.json", b"{}"),
+        ("evil\\name.pdf", b"%PDF-1.4"),
+        ("notes.txt", b"private"),
+        ("a/b/c", b"hello"),
+    ],
+)
 def test_unknown_or_traversing_member_rejected(handoff, member):
     with pytest.raises(HandoffError, match="four unique"):
         open_handoff(rezip(handoff, extra=member))
@@ -169,24 +193,39 @@ def test_manifest_order_does_not_change_binding(handoff):
         manifest = json.loads(z.read("manifest.json"))
     manifest["members"].reverse()
     with pytest.raises(HandoffError, match="inventory"):
-        open_handoff(rezip(handoff, overrides={
-            "manifest.json": canonical_bytes(manifest) + b"\n",
-        }))
+        open_handoff(
+            rezip(
+                handoff,
+                overrides={
+                    "manifest.json": canonical_bytes(manifest) + b"\n",
+                },
+            )
+        )
 
 
-@pytest.mark.parametrize("key", [
-    "private_coordinator_key_included", "machine_labels_included",
-    "issuer_authority_verified", "reviewer_identity_verified",
-    "distribution_permission_verified",
-])
+@pytest.mark.parametrize(
+    "key",
+    [
+        "private_coordinator_key_included",
+        "machine_labels_included",
+        "issuer_authority_verified",
+        "reviewer_identity_verified",
+        "distribution_permission_verified",
+    ],
+)
 def test_import_cannot_claim_unverified_authority(handoff, key):
     with zipfile.ZipFile(io.BytesIO(handoff)) as z:
         manifest = json.loads(z.read("manifest.json"))
     manifest[key] = True
     with pytest.raises(HandoffError, match="unsupported authority"):
-        open_handoff(rezip(handoff, overrides={
-            "manifest.json": canonical_bytes(manifest) + b"\n",
-        }))
+        open_handoff(
+            rezip(
+                handoff,
+                overrides={
+                    "manifest.json": canonical_bytes(manifest) + b"\n",
+                },
+            )
+        )
 
 
 def test_requires_manual_review_flag_cannot_be_disabled(handoff):
@@ -194,9 +233,14 @@ def test_requires_manual_review_flag_cannot_be_disabled(handoff):
         manifest = json.loads(z.read("manifest.json"))
     manifest["requires_independent_manual_review"] = False
     with pytest.raises(HandoffError, match="authority"):
-        open_handoff(rezip(handoff, overrides={
-            "manifest.json": canonical_bytes(manifest) + b"\n",
-        }))
+        open_handoff(
+            rezip(
+                handoff,
+                overrides={
+                    "manifest.json": canonical_bytes(manifest) + b"\n",
+                },
+            )
+        )
 
 
 def test_zip_deflate_is_rejected_even_when_content_matches(handoff):
@@ -204,14 +248,13 @@ def test_zip_deflate_is_rejected_even_when_content_matches(handoff):
         open_handoff(rezip(handoff, compression=zipfile.ZIP_DEFLATED))
 
 
-@pytest.mark.parametrize("mode", [stat.S_IFLNK | 0o777, stat.S_IFDIR | 0o700,
-                                  stat.S_IFCHR | 0o600])
+@pytest.mark.parametrize("mode", [stat.S_IFLNK | 0o777, stat.S_IFDIR | 0o700, stat.S_IFCHR | 0o600])
 def test_zip_non_regular_files_rejected(handoff, mode):
     with pytest.raises(HandoffError, match="non-regular"):
         open_handoff(rezip(handoff, flags=mode))
 
 
-@pytest.mark.parametrize("payload", [b"", b"\x00", b"not a zip", b"PK", b"x"*200])
+@pytest.mark.parametrize("payload", [b"", b"\x00", b"not a zip", b"PK", b"x" * 200])
 def test_non_zip_and_empty_archives_fail_closed(payload):
     with pytest.raises(HandoffError):
         open_handoff(payload)
@@ -226,7 +269,7 @@ def test_wrong_archive_type_rejected(value):
 def test_private_writer_has_atomic_no_overwrite(handoff, tmp_path):
     output = tmp_path / "handoff.zip"
     assert write_private_archive(output, handoff) == digest(handoff)
-    assert read_regular_private(output, cap=len(handoff)+1) == handoff
+    assert read_regular_private(output, cap=len(handoff) + 1) == handoff
     with pytest.raises(HandoffError, match="exists"):
         write_private_archive(output, handoff)
     assert output.read_bytes() == handoff
@@ -250,7 +293,7 @@ def test_private_reader_rejects_symlink(handoff, tmp_path):
     symlink = tmp_path / "link.zip"
     symlink.symlink_to(path)
     with pytest.raises(HandoffError, match="regular"):
-        read_regular_private(symlink, cap=len(handoff)+1)
+        read_regular_private(symlink, cap=len(handoff) + 1)
 
 
 def test_private_reader_rejects_directory(tmp_path):
@@ -260,7 +303,7 @@ def test_private_reader_rejects_directory(tmp_path):
 
 def test_private_reader_rejects_oversized_file(tmp_path):
     path = tmp_path / "over.zip"
-    path.write_bytes(b"x"*129)
+    path.write_bytes(b"x" * 129)
     with pytest.raises(HandoffError, match="bounded"):
         read_regular_private(path, cap=128)
 
@@ -275,8 +318,7 @@ def test_untrusted_manifest_duplicate_keys_rejected(handoff):
 
 def test_exported_zip_has_restricted_member_permissions(handoff):
     with zipfile.ZipFile(io.BytesIO(handoff)) as archive:
-        assert all((info.external_attr >> 16) & 0o777 == 0o600
-                   for info in archive.infolist())
+        assert all((info.external_attr >> 16) & 0o777 == 0o600 for info in archive.infolist())
 
 
 def test_stored_pdf_bytes_are_not_logged_or_substituted(sources, capsys):

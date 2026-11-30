@@ -3,28 +3,37 @@
 import copy
 
 import pytest
+from test_review_packets import filled_submission, report
 
-from noticebridge.review_packets import blank_submission, build_packet
+from noticebridge.review_packets import build_packet
 from noticebridge.review_reconcile import (
-    _agreement_metrics, adjudication_form, confusion_matrix, reconcile,
-    reconciled_cases, validate_adjudication,
+    adjudication_form,
+    confusion_matrix,
+    reconcile,
+    validate_adjudication,
 )
 from noticebridge.review_wire import ReviewWireError
-from test_review_packets import filled_submission, report
 
 
 def setup():
     source_report = report()
     from test_review_packets import source
+
     source_report.findings[2].revised = source("revised", "Submit documents via the portal", page=3)
-    source_report.findings[3].original = source("original", "Candidates must present a ticket", page=3)
+    source_report.findings[3].original = source(
+        "original", "Candidates must present a ticket", page=3
+    )
     packet, key, _ = build_packet(source_report)
-    return packet, key, filled_submission(packet, "Reviewer_A"), filled_submission(packet, "Reviewer_B")
+    return (
+        packet,
+        key,
+        filled_submission(packet, "Reviewer_A"),
+        filled_submission(packet, "Reviewer_B"),
+    )
 
 
 def decision(form, index, *, relation, kind="none", inspection="both_pages_checked"):
-    form["decisions"][index].update(relation=relation, change_kind=kind,
-                                     inspection=inspection)
+    form["decisions"][index].update(relation=relation, change_kind=kind, inspection=inspection)
 
 
 def test_unanimous_human_review_has_only_recorded_not_official_consensus():
@@ -62,8 +71,9 @@ def test_disagreements_are_not_silently_resolved_by_first_vote():
 def test_matching_uncertain_votes_remain_uncertain_not_consensus():
     packet, _, a, b = setup()
     for form in (a, b):
-        decision(form, 0, relation="insufficient_context", kind="unknown",
-                 inspection="partially_checked")
+        decision(
+            form, 0, relation="insufficient_context", kind="unknown", inspection="partially_checked"
+        )
     result = reconcile(packet, a, b)
     assert result["resolution_counts"]["consensus_uncertain"] == 1
     assert result["unresolved_cases"] == 1
@@ -187,21 +197,31 @@ def test_machine_matrix_without_key_has_no_scored_cases():
 def test_coordinator_key_cannot_be_substituted_from_a_different_batch():
     packet, _, a, b = setup()
     from test_review_packets import source
+
     source_report = report()
     source_report.findings[2].revised = source("revised", "Submit documents via the portal", page=3)
-    source_report.findings[3].original = source("original", "Candidates must present a ticket", page=3)
+    source_report.findings[3].original = source(
+        "original", "Candidates must present a ticket", page=3
+    )
     changed_packet, different_key, _ = build_packet(source_report, batch_key="different")
     assert packet != changed_packet
     with pytest.raises(ReviewWireError):
         reconcile(packet, a, b, coordinator_key=different_key)
 
 
-@pytest.mark.parametrize("field,value", [
-    ("schema_version", 3), ("kind", "other"),
-    ("authority_verified", True), ("independence_attested", False),
-    ("method", "model_generated"), ("adjudicator_pseudonym", "Reviewer_A"),
-    ("packet_sha256", "a" * 64), ("unresolved_case_count", 999),
-])
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("schema_version", 3),
+        ("kind", "other"),
+        ("authority_verified", True),
+        ("independence_attested", False),
+        ("method", "model_generated"),
+        ("adjudicator_pseudonym", "Reviewer_A"),
+        ("packet_sha256", "a" * 64),
+        ("unresolved_case_count", 999),
+    ],
+)
 def test_invalid_adjudicator_root_fields_fail_closed(field, value):
     packet, _, a, b = setup()
     decision(b, 0, relation="same_requirement")
@@ -213,11 +233,16 @@ def test_invalid_adjudicator_root_fields_fail_closed(field, value):
         validate_adjudication(form, packet, a, b)
 
 
-@pytest.mark.parametrize("field,value", [
-    ("case_id", "case-" + "9" * 24), ("relation", "confirmed"),
-    ("change_kind", "unsupported"), ("inspection", "automatic"),
-    ("note", "\u202e hidden"),
-])
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("case_id", "case-" + "9" * 24),
+        ("relation", "confirmed"),
+        ("change_kind", "unsupported"),
+        ("inspection", "automatic"),
+        ("note", "\u202e hidden"),
+    ],
+)
 def test_adjudicator_answer_must_be_valid_and_known(field, value):
     packet, _, a, b = setup()
     decision(b, 0, relation="same_requirement")
@@ -234,9 +259,7 @@ def test_case_order_not_dependent_on_reviewer_list_order():
     a["decisions"].reverse()
     b["decisions"].reverse()
     result = reconcile(packet, a, b)
-    assert [c["case_id"] for c in result["cases"]] == [
-        case["case_id"] for case in packet["cases"]
-    ]
+    assert [c["case_id"] for c in result["cases"]] == [case["case_id"] for case in packet["cases"]]
 
 
 def test_source_label_values_cannot_be_changed_after_reconciliation():

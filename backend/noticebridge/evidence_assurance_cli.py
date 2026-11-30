@@ -19,7 +19,10 @@ from typing import Any
 
 from .evidence_assurance import AssuranceError, export_assurance
 from .evidence_integrity_cli import (
-    AuditCliError, _read_comparison, _read_pdf, _replay_if_requested,
+    AuditCliError,
+    _read_comparison,
+    _read_pdf,
+    _replay_if_requested,
 )
 from .review_wire import ReviewWireError, safe_json_path
 
@@ -28,10 +31,16 @@ class AssuranceCliError(ValueError):
     """Controlled errors safe to print without source text or local paths."""
 
 
-def create_assurance_file(report_path: Path, original_path: Path,
-                          revised_path: Path, output_path: Path, *,
-                          replay: bool = False, max_queue: int = 160,
-                          max_quotes: int = 1500) -> dict[str, Any]:
+def create_assurance_file(
+    report_path: Path,
+    original_path: Path,
+    revised_path: Path,
+    output_path: Path,
+    *,
+    replay: bool = False,
+    max_queue: int = 160,
+    max_quotes: int = 1500,
+) -> dict[str, Any]:
     """Validate inputs, run the native source audit and save an immutable report.
 
     The fingerprint check is performed inside the independent worker. Output
@@ -47,7 +56,9 @@ def create_assurance_file(report_path: Path, original_path: Path,
     try:
         safe_json_path(output_path)
     except ReviewWireError as exc:
-        raise AssuranceCliError("Choose a new private JSON output in an existing directory") from exc
+        raise AssuranceCliError(
+            "Choose a new private JSON output in an existing directory"
+        ) from exc
     try:
         report = _read_comparison(report_path)
         original = _read_pdf(original_path, "original")
@@ -57,8 +68,12 @@ def create_assurance_file(report_path: Path, original_path: Path,
         raise AssuranceCliError("Cannot validate the saved comparison and source PDFs") from exc
     try:
         summary = export_assurance(
-            report, original=original, revised=revised, output=output_path,
-            max_queue=max_queue, max_quotes=max_quotes,
+            report,
+            original=original,
+            revised=revised,
+            output=output_path,
+            max_queue=max_queue,
+            max_quotes=max_quotes,
         )
     except (AssuranceError, OSError) as exc:
         raise AssuranceCliError("Independent PDF assurance could not be generated") from exc
@@ -82,23 +97,46 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("report", type=Path, help="Saved NoticeBridge engine JSON")
     parser.add_argument("original", type=Path, help="Exact original local PDF")
     parser.add_argument("revised", type=Path, help="Exact revised local PDF")
-    parser.add_argument("--output", type=Path, required=True,
-                        help="New private .json path; existing files are never replaced")
-    parser.add_argument("--replay", action="store_true",
-                        help="Recompute the original deterministic comparison first")
-    parser.add_argument("--max-queue", type=int, default=160,
-                        help="Max pages in the sorted manual inspection queue")
-    parser.add_argument("--max-quotes", type=int, default=1500,
-                        help="Max recorded quotes independently checked against PDFs")
-    parser.add_argument("--summary-json", action="store_true",
-                        help="Print quote-free result counters and SHA-256 fingerprints")
-    parser.add_argument("--require-no-manual", action="store_true",
-                        help="Exit status 2 when source quotations still need human review")
+    parser.add_argument(
+        "--output",
+        type=Path,
+        required=True,
+        help="New private .json path; existing files are never replaced",
+    )
+    parser.add_argument(
+        "--replay",
+        action="store_true",
+        help="Recompute the original deterministic comparison first",
+    )
+    parser.add_argument(
+        "--max-queue", type=int, default=160, help="Max pages in the sorted manual inspection queue"
+    )
+    parser.add_argument(
+        "--max-quotes",
+        type=int,
+        default=1500,
+        help="Max recorded quotes independently checked against PDFs",
+    )
+    parser.add_argument(
+        "--summary-json",
+        action="store_true",
+        help="Print quote-free result counters and SHA-256 fingerprints",
+    )
+    parser.add_argument(
+        "--require-no-manual",
+        action="store_true",
+        help="Exit status 2 when source quotations still need human review",
+    )
     args = parser.parse_args(argv)
     try:
         summary = create_assurance_file(
-            args.report, args.original, args.revised, args.output,
-            replay=args.replay, max_queue=args.max_queue, max_quotes=args.max_quotes,
+            args.report,
+            args.original,
+            args.revised,
+            args.output,
+            replay=args.replay,
+            max_queue=args.max_queue,
+            max_quotes=args.max_quotes,
         )
     except AssuranceCliError as exc:
         print(f"Evidence assurance failed: {exc}", file=sys.stderr)
@@ -106,12 +144,15 @@ def main(argv: list[str] | None = None) -> int:
     if args.summary_json:
         print(json.dumps(summary, sort_keys=True, separators=(",", ":")))
     else:
-        print(f"Private assurance saved: {summary['total_source_pages']} source pages, "
-              f"{summary['native_bbox_matches']} direct source matches, "
-              f"{summary['manual_quote_reviews']} quote reviews required")
+        print(
+            f"Private assurance saved: {summary['total_source_pages']} source pages, "
+            f"{summary['native_bbox_matches']} direct source matches, "
+            f"{summary['manual_quote_reviews']} quote reviews required"
+        )
         print("Source authority, text completeness and release approval remain unverified.")
-    if args.require_no_manual and (summary["manual_quote_reviews"] or
-                                   summary["uninspected_by_budget"]):
+    if args.require_no_manual and (
+        summary["manual_quote_reviews"] or summary["uninspected_by_budget"]
+    ):
         return 2
     return 0
 

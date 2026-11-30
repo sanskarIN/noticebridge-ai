@@ -24,10 +24,22 @@ def register(tmp_path, pdf_bytes):
     for name, quote in (("old", "Fictional old text"), ("new", "Fictional new text")):
         (tmp_path / f"{name}.pdf").write_bytes(pdf_bytes([[quote]]))
     path = tmp_path / "register.json"
-    _write(path, {"version": 1, "cases": [{
-        "id": "sample", "source_kind": "fictional", "issuer_group": "board",
-        "event_group": "event", "original": "old.pdf", "revised": "new.pdf",
-    }]})
+    _write(
+        path,
+        {
+            "version": 1,
+            "cases": [
+                {
+                    "id": "sample",
+                    "source_kind": "fictional",
+                    "issuer_group": "board",
+                    "event_group": "event",
+                    "original": "old.pdf",
+                    "revised": "new.pdf",
+                }
+            ],
+        },
+    )
     return path
 
 
@@ -52,12 +64,18 @@ def test_intake_cannot_be_scored_even_with_completion_flag(register):
     assert output.read_bytes() == before
 
 
-@pytest.mark.parametrize("change", [
-    {"expected_pairs": []}, {"label_method": "independent_human"},
-    {"issuer_group": "bad group"}, {"event_group": None},
-    {"source_kind": "unknown"}, {"original": "../old.pdf"},
-    {"original_ocr_pages": [0]},
-])
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"expected_pairs": []},
+        {"label_method": "independent_human"},
+        {"issuer_group": "bad group"},
+        {"event_group": None},
+        {"source_kind": "unknown"},
+        {"original": "../old.pdf"},
+        {"original_ocr_pages": [0]},
+    ],
+)
 def test_intake_rejects_unapproved_or_invalid_metadata(register, change):
     payload = json.loads(register.read_bytes())
     payload["cases"][0].update(change)
@@ -71,9 +89,14 @@ def test_intake_rejects_unapproved_or_invalid_metadata(register, change):
 def test_reversed_duplicate_pair_and_non_pdf_header_rejected(register):
     payload = json.loads(register.read_bytes())
     case = payload["cases"][0]
-    payload["cases"].append({
-        **case, "id": "reversed", "original": case["revised"], "revised": case["original"],
-    })
+    payload["cases"].append(
+        {
+            **case,
+            "id": "reversed",
+            "original": case["revised"],
+            "revised": case["original"],
+        }
+    )
     _write(register, payload)
     target = register.with_name("source.json")
     with pytest.raises(ValueError, match="repeated unordered"):
@@ -142,9 +165,20 @@ def test_cli_reports_counts_not_quotes(register, capsys):
 
 def test_legacy_label_pinning_is_not_a_source_intake_shortcut(register):
     path = register.with_name("source-v1.json")
-    _write(path, {"version": 1, "cases": [{
-        "id": "sample", "original": "old.pdf", "revised": "new.pdf", "expected_pairs": [],
-    }]})
+    _write(
+        path,
+        {
+            "version": 1,
+            "cases": [
+                {
+                    "id": "sample",
+                    "original": "old.pdf",
+                    "revised": "new.pdf",
+                    "expected_pairs": [],
+                }
+            ],
+        },
+    )
     output = register.with_name("source.json")
     with pytest.raises(ValueError, match="label method"):
         pin_dataset(path, output=output, source_kind="fictional", label_method="unreviewed")

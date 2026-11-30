@@ -15,7 +15,11 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
 
-from .evidence_integrity_process import QuoteWorkerError, QuoteWorkerTimedOut, run_quote_integrity_audit
+from .evidence_integrity_process import (
+    QuoteWorkerError,
+    QuoteWorkerTimedOut,
+    run_quote_integrity_audit,
+)
 from .page_coverage import CoverageAtlasError, build_page_atlas
 from .review_wire import ReviewWireError, private_write
 
@@ -40,38 +44,55 @@ def _require(condition: bool, description: str) -> None:
         raise AssuranceError(description)
 
 
-def build_assurance(report: Any, *, original: bytes, revised: bytes,
-                    max_queue: int = 160, max_quotes: int = 1500) -> dict[str, Any]:
+def build_assurance(
+    report: Any, *, original: bytes, revised: bytes, max_queue: int = 160, max_quotes: int = 1500
+) -> dict[str, Any]:
     """Run independent native quote verification and merge page attention cues."""
     try:
         atlas = build_page_atlas(report, max_queue=max_queue)
         verified = run_quote_integrity_audit(
-            report, original=original, revised=revised, limit=max_quotes,
+            report,
+            original=original,
+            revised=revised,
+            limit=max_quotes,
         )
     except (CoverageAtlasError, QuoteWorkerError, QuoteWorkerTimedOut) as exc:
         raise AssuranceError("PDF evidence source validation could not be completed") from exc
     source_hashes = {doc["role"]: doc["sha256"] for doc in atlas["documents"]}
-    _require(verified["source_fingerprints"] == source_hashes,
-             "Independent quote source fingerprints differ from the page atlas")
-    _require(verified["authority_verified"] is False and
-             verified["confirmed_issuer_identity"] is False and
-             verified["audit_is_an_official_verdict"] is False,
-             "A lower-trust source audit attempted an official authority claim")
+    _require(
+        verified["source_fingerprints"] == source_hashes,
+        "Independent quote source fingerprints differ from the page atlas",
+    )
+    _require(
+        verified["authority_verified"] is False
+        and verified["confirmed_issuer_identity"] is False
+        and verified["audit_is_an_official_verdict"] is False,
+        "A lower-trust source audit attempted an official authority claim",
+    )
     count = verified["reference_count"]
     assessments = verified["assessments"]
-    _require(type(count) is int and type(assessments) is list
-             and count == len(assessments) + verified["skipped_count"],
-             "Independent quote assessment counts are inconsistent")
+    _require(
+        type(count) is int
+        and type(assessments) is list
+        and count == len(assessments) + verified["skipped_count"],
+        "Independent quote assessment counts are inconsistent",
+    )
     quote_pages: dict[tuple[str, int], list[dict]] = defaultdict(list)
     for assessment in assessments:
         role, page = assessment.get("role"), assessment.get("page")
-        _require(role in source_hashes and type(page) is int and
-                 1 <= page <= next(doc["page_count"] for doc in atlas["documents"]
-                                 if doc["role"] == role),
-                 "Independent quote audit cited an invalid PDF page")
-        _require(assessment.get("status") in REVIEW_PRIORITY and
-                 assessment.get("authority_verified") is False,
-                 "Independent quote audit asserted an unsupported status")
+        _require(
+            role in source_hashes
+            and type(page) is int
+            and 1
+            <= page
+            <= next(doc["page_count"] for doc in atlas["documents"] if doc["role"] == role),
+            "Independent quote audit cited an invalid PDF page",
+        )
+        _require(
+            assessment.get("status") in REVIEW_PRIORITY
+            and assessment.get("authority_verified") is False,
+            "Independent quote audit asserted an unsupported status",
+        )
         quote_pages[(role, page)].append(assessment)
     queue = []
     for page in atlas["queue"]:
@@ -91,19 +112,22 @@ def build_assurance(report: Any, *, original: bytes, revised: bytes,
             reasons.append("PDF source has no independently recoverable native text")
         if quote_attention and not any("Independent" in reason for reason in reasons):
             reasons.append("An independent native quote audit requires manual review")
-        queue.append({
-            "role": key[0], "page": key[1],
-            "source_sha256": page["source_sha256"],
-            "text_state": page["text_state"],
-            "comparison_findings": page["finding_ids"],
-            "source_review_task_associations": page["human_review_tasks"],
-            "quote_audit_counts": {label: classifications[label] for label in REVIEW_PRIORITY},
-            "quote_audit_manual_review_count": quote_attention,
-            "attention_score": page["attention_score"] + quote_score,
-            "attention_reasons": list(dict.fromkeys(reasons)),
-            "official_authority_verified": False,
-            "source_extraction_complete": False,
-        })
+        queue.append(
+            {
+                "role": key[0],
+                "page": key[1],
+                "source_sha256": page["source_sha256"],
+                "text_state": page["text_state"],
+                "comparison_findings": page["finding_ids"],
+                "source_review_task_associations": page["human_review_tasks"],
+                "quote_audit_counts": {label: classifications[label] for label in REVIEW_PRIORITY},
+                "quote_audit_manual_review_count": quote_attention,
+                "attention_score": page["attention_score"] + quote_score,
+                "attention_reasons": list(dict.fromkeys(reasons)),
+                "official_authority_verified": False,
+                "source_extraction_complete": False,
+            }
+        )
     queue.sort(key=lambda row: (-row["attention_score"], row["role"] != "original", row["page"]))
     page_refs = {(item["role"], item["page"]) for item in queue}
     unshown_quote_pages = sum(key not in page_refs for key in quote_pages)
@@ -135,12 +159,19 @@ def build_assurance(report: Any, *, original: bytes, revised: bytes,
     }
 
 
-def export_assurance(report: Any, *, original: bytes, revised: bytes,
-                     output: Path, max_queue: int = 160,
-                     max_quotes: int = 1500) -> dict[str, Any]:
+def export_assurance(
+    report: Any,
+    *,
+    original: bytes,
+    revised: bytes,
+    output: Path,
+    max_queue: int = 160,
+    max_quotes: int = 1500,
+) -> dict[str, Any]:
     """Atomic no-clobber export. Return only counts and hashes to the caller."""
-    result = build_assurance(report, original=original, revised=revised,
-                             max_queue=max_queue, max_quotes=max_quotes)
+    result = build_assurance(
+        report, original=original, revised=revised, max_queue=max_queue, max_quotes=max_quotes
+    )
     try:
         private_write(output, result, limit=32 * 1024 * 1024)
     except (ReviewWireError, OSError) as exc:

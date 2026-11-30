@@ -29,6 +29,7 @@ class PageAtlasCliError(ValueError):
 def _report(path: Path):
     try:
         from .verify_report import _load_report
+
         return _load_report(path)
     except (OSError, ImportError, ValueError) as exc:
         raise PageAtlasCliError("Saved comparison cannot be loaded as a canonical report") from exc
@@ -46,7 +47,9 @@ def export_page_atlas(report_path: Path, output_path: Path, *, max_queue: int = 
         "total_pages": atlas["summary"]["pages"],
         "page_states": atlas["summary"]["page_states"],
         "pages_needing_attention": atlas["summary"]["pages_with_attention_signals"],
-        "source_review_task_page_associations": atlas["summary"]["source_review_task_page_associations"],
+        "source_review_task_page_associations": atlas["summary"][
+            "source_review_task_page_associations"
+        ],
         "queue_pages": len(atlas["queue"]),
         "omitted_pages": atlas["summary"]["omitted_pages"],
         "issuer_identity_verified": False,
@@ -58,10 +61,15 @@ def export_page_atlas(report_path: Path, output_path: Path, *, max_queue: int = 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("report", type=Path, help="Previously saved private comparison JSON")
-    parser.add_argument("--output", type=Path, required=True,
-                        help="New local private .json file, never overwritten")
-    parser.add_argument("--max-queue", type=int, default=160,
-                        help="Number of highest-priority source pages to export")
+    parser.add_argument(
+        "--output", type=Path, required=True, help="New local private .json file, never overwritten"
+    )
+    parser.add_argument(
+        "--max-queue",
+        type=int,
+        default=160,
+        help="Number of highest-priority source pages to export",
+    )
     parser.add_argument("--summary-json", action="store_true")
     args = parser.parse_args(argv)
     try:
@@ -72,8 +80,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.summary_json:
         print(json.dumps(summary, sort_keys=True, separators=(",", ":")))
     else:
-        print(f"Saved local review queue with {summary['queue_pages']} source pages "
-              f"and {summary['pages_needing_attention']} attention signals")
+        print(
+            f"Saved local review queue with {summary['queue_pages']} source pages "
+            f"and {summary['pages_needing_attention']} attention signals"
+        )
         print("No source authority, extracted text completeness or release approval verified.")
     return 0
 

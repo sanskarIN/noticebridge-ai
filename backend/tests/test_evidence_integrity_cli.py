@@ -7,7 +7,6 @@ import hashlib
 import json
 import sys
 import types
-from pathlib import Path
 from types import SimpleNamespace
 
 import pymupdf
@@ -29,15 +28,24 @@ def files(tmp_path, monkeypatch):
     second = tmp_path / "revised.pdf"
     first.write_bytes(data)
     second.write_bytes(data)
-    source = SimpleNamespace(document_id="original", page=1, text=text,
-                             bbox=bounds, page_width=595, page_height=842,
-                             page_rotation=0, extraction_method="native")
-    documents = [SimpleNamespace(id=role, page_count=1,
-                                 sha256=hashlib.sha256(data).hexdigest())
-                 for role in ("original", "revised")]
-    report_object = SimpleNamespace(documents=documents, findings=[
-        SimpleNamespace(original=source, revised=None, supporting_evidence=[])
-    ])
+    source = SimpleNamespace(
+        document_id="original",
+        page=1,
+        text=text,
+        bbox=bounds,
+        page_width=595,
+        page_height=842,
+        page_rotation=0,
+        extraction_method="native",
+    )
+    documents = [
+        SimpleNamespace(id=role, page_count=1, sha256=hashlib.sha256(data).hexdigest())
+        for role in ("original", "revised")
+    ]
+    report_object = SimpleNamespace(
+        documents=documents,
+        findings=[SimpleNamespace(original=source, revised=None, supporting_evidence=[])],
+    )
     comparison = tmp_path / "comparison.json"
     comparison.write_text('{"fictional":true}', encoding="utf-8")
     package = types.ModuleType("noticebridge.verify_report")
@@ -50,8 +58,19 @@ def files(tmp_path, monkeypatch):
 def test_cli_produces_private_source_audit_and_quote_free_console(files, tmp_path, capsys):
     comparison, first, second, _, text = files
     destination = tmp_path / "audit.json"
-    assert cli.main([str(comparison), str(first), str(second),
-                     "--output", str(destination), "--summary-json"]) == 0
+    assert (
+        cli.main(
+            [
+                str(comparison),
+                str(first),
+                str(second),
+                "--output",
+                str(destination),
+                "--summary-json",
+            ]
+        )
+        == 0
+    )
     stdout = capsys.readouterr()
     assert text not in stdout.out and text not in stdout.err
     summary = json.loads(stdout.out)
@@ -71,8 +90,7 @@ def test_cli_produces_private_source_audit_and_quote_free_console(files, tmp_pat
 def test_cli_short_summary_is_quote_free_and_explains_limit(files, tmp_path, capsys):
     comparison, first, second, _, text = files
     destination = tmp_path / "summary.json"
-    assert cli.main([str(comparison), str(first), str(second),
-                     "--output", str(destination)]) == 0
+    assert cli.main([str(comparison), str(first), str(second), "--output", str(destination)]) == 0
     message = capsys.readouterr().out
     assert "Private source audit saved" in message
     assert "official authority" in message
@@ -113,9 +131,9 @@ def test_replay_is_explicit_and_recorded_in_private_export(files, tmp_path, monk
 
 def test_failed_replay_does_not_publish_an_audit(files, tmp_path):
     comparison, first, second, _, _ = files
-    sys.modules["noticebridge.verify_report"].verify_saved_report = (
-        lambda *_: (_ for _ in ()).throw(ValueError("Unreproducible"))
-    )
+    sys.modules["noticebridge.verify_report"].verify_saved_report = lambda *_: (
+        _ for _ in ()
+    ).throw(ValueError("Unreproducible"))
     destination = tmp_path / "never.json"
     with pytest.raises(cli.AuditCliError, match="did not reproduce"):
         cli.audit_saved_comparison(comparison, first, second, destination, replay=True)
@@ -124,8 +142,8 @@ def test_failed_replay_does_not_publish_an_audit(files, tmp_path):
 
 def test_malformed_report_does_not_publish_audit(files, tmp_path):
     comparison, first, second, _, _ = files
-    sys.modules["noticebridge.verify_report"]._load_report = (
-        lambda *_: (_ for _ in ()).throw(ValueError("private quoted text"))
+    sys.modules["noticebridge.verify_report"]._load_report = lambda *_: (_ for _ in ()).throw(
+        ValueError("private quoted text")
     )
     destination = tmp_path / "never.json"
     with pytest.raises(cli.AuditCliError, match="missing or invalid") as exc:
@@ -138,8 +156,11 @@ def test_malformed_report_does_not_publish_audit(files, tmp_path):
 def test_invalid_or_oversized_pdf_does_not_start_quote_worker(files, tmp_path, bad, monkeypatch):
     comparison, first, second, _, _ = files
     second.write_bytes(bad)
-    monkeypatch.setattr(cli, "run_quote_integrity_audit", lambda *_args, **_opts:
-                        pytest.fail("Invalid PDF must not reach worker"))
+    monkeypatch.setattr(
+        cli,
+        "run_quote_integrity_audit",
+        lambda *_args, **_opts: pytest.fail("Invalid PDF must not reach worker"),
+    )
     with pytest.raises(cli.AuditCliError):
         cli.audit_saved_comparison(comparison, first, second, tmp_path / "never.json")
 
@@ -151,8 +172,7 @@ def test_mismatched_pdf_hash_is_rejected_without_quote_leak(files, tmp_path, cap
     second.write_bytes(other.tobytes())
     other.close()
     destination = tmp_path / "never.json"
-    assert cli.main([str(comparison), str(first), str(second),
-                     "--output", str(destination)]) == 1
+    assert cli.main([str(comparison), str(first), str(second), "--output", str(destination)]) == 1
     captured = capsys.readouterr()
     assert text not in captured.err and "Other private PDF" not in captured.err
     assert "Isolated source quote audit" in captured.err
@@ -165,8 +185,19 @@ def test_require_no_manual_returns_two_but_preserves_audit_output(files, tmp_pat
     modified.extraction_method = "ocr"
     report.findings[0].original = modified
     destination = tmp_path / "ocr.json"
-    assert cli.main([str(comparison), str(first), str(second),
-                     "--output", str(destination), "--require-no-manual"]) == 2
+    assert (
+        cli.main(
+            [
+                str(comparison),
+                str(first),
+                str(second),
+                "--output",
+                str(destination),
+                "--require-no-manual",
+            ]
+        )
+        == 2
+    )
     assert destination.is_file()
     output = json.loads(destination.read_text())
     assert output["audit"]["status_counts"]["ocr_requires_manual_review"] == 1
@@ -177,8 +208,7 @@ def test_require_no_manual_returns_two_but_preserves_audit_output(files, tmp_pat
 def test_quote_limits_are_validated_strictly(files, tmp_path, bad):
     comparison, first, second, _, _ = files
     with pytest.raises(cli.AuditCliError, match="limit"):
-        cli.audit_saved_comparison(comparison, first, second, tmp_path / "never.json",
-                                   limit=bad)
+        cli.audit_saved_comparison(comparison, first, second, tmp_path / "never.json", limit=bad)
 
 
 def test_output_path_must_be_json(files, tmp_path):
@@ -190,10 +220,16 @@ def test_output_path_must_be_json(files, tmp_path):
 def test_cli_worker_error_prints_only_sanitized_error(files, tmp_path, monkeypatch, capsys):
     comparison, first, second, _, text = files
     from noticebridge.evidence_integrity_process import QuoteWorkerError
-    monkeypatch.setattr(cli, "run_quote_integrity_audit", lambda *_args, **_opts:
-                        (_ for _ in ()).throw(QuoteWorkerError(text)))
-    assert cli.main([str(comparison), str(first), str(second),
-                     "--output", str(tmp_path / "no.json")]) == 1
+
+    monkeypatch.setattr(
+        cli,
+        "run_quote_integrity_audit",
+        lambda *_args, **_opts: (_ for _ in ()).throw(QuoteWorkerError(text)),
+    )
+    assert (
+        cli.main([str(comparison), str(first), str(second), "--output", str(tmp_path / "no.json")])
+        == 1
+    )
     message = capsys.readouterr().err
     assert text not in message
     assert "could not validate" in message

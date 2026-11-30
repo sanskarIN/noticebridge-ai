@@ -22,6 +22,7 @@ Example::
 Source quotations are private and must never be printed in terminal summaries.
 Human pseudonyms, labels and agreement never establish official authority.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -30,12 +31,18 @@ import sys
 from pathlib import Path
 
 from .adjudication_queue import (
-    AdjudicationQueueError, adjudication_summary, build_adjudication_queue,
-    complete_adjudication, public_adjudication_progress, verify_adjudication_queue,
+    AdjudicationQueueError,
+    build_adjudication_queue,
+    complete_adjudication,
+    public_adjudication_progress,
+    verify_adjudication_queue,
 )
 from .review_packets import validate_packet, validate_submission
 from .review_wire import (
-    ReviewWireError, canonical_digest, private_read, private_write_bundle,
+    ReviewWireError,
+    canonical_digest,
+    private_read,
+    private_write_bundle,
 )
 
 
@@ -47,7 +54,9 @@ def _read(path: Path) -> object:
     try:
         return private_read(path)
     except ReviewWireError as exc:
-        raise AdjudicationCliError("A private adjudication JSON file is invalid or unavailable") from exc
+        raise AdjudicationCliError(
+            "A private adjudication JSON file is invalid or unavailable"
+        ) from exc
 
 
 def _packet(path: Path) -> dict:
@@ -74,13 +83,19 @@ def _publish(items: list[tuple[Path, object]]) -> None:
         raise AdjudicationCliError("Private export could not be saved without overwrite") from exc
 
 
-def prepare(packet_path: Path, first_path: Path, second_path: Path, *,
-            adjudicator: str, queue_output: Path, blind_output: Path,
-            coordinator_output: Path) -> dict:
+def prepare(
+    packet_path: Path,
+    first_path: Path,
+    second_path: Path,
+    *,
+    adjudicator: str,
+    queue_output: Path,
+    blind_output: Path,
+    coordinator_output: Path,
+) -> dict:
     packet, first, second = _inputs(packet_path, first_path, second_path)
-    queue, blind, coordinator = build_adjudication_queue(packet,first,second,adjudicator)
-    _publish([(queue_output, queue), (blind_output, blind),
-              (coordinator_output, coordinator)])
+    queue, blind, coordinator = build_adjudication_queue(packet, first, second, adjudicator)
+    _publish([(queue_output, queue), (blind_output, blind), (coordinator_output, coordinator)])
     return {
         "operation": "prepare-blind-adjudication",
         "source_fingerprints": packet["source_fingerprints"],
@@ -96,26 +111,42 @@ def prepare(packet_path: Path, first_path: Path, second_path: Path, *,
     }
 
 
-def verify(packet_path: Path, first_path: Path, second_path: Path, *,
-           queue_path: Path, blind_path: Path, coordinator_path: Path,
-           third_path: Path | None = None) -> dict:
-    packet, first, second = _inputs(packet_path,first_path,second_path)
+def verify(
+    packet_path: Path,
+    first_path: Path,
+    second_path: Path,
+    *,
+    queue_path: Path,
+    blind_path: Path,
+    coordinator_path: Path,
+    third_path: Path | None = None,
+) -> dict:
+    packet, first, second = _inputs(packet_path, first_path, second_path)
     queue, blind, coordinator = (_read(queue_path), _read(blind_path), _read(coordinator_path))
-    verify_adjudication_queue(queue,blind,coordinator,packet,first,second)
+    verify_adjudication_queue(queue, blind, coordinator, packet, first, second)
     submission = _read(third_path) if third_path is not None else None
-    progress = public_adjudication_progress(queue,blind,submission)
+    progress = public_adjudication_progress(queue, blind, submission)
     return {"operation": "verify-blind-adjudication", **progress}
 
 
-def finalize(packet_path: Path, first_path: Path, second_path: Path, *,
-             queue_path: Path, blind_path: Path, coordinator_path: Path,
-             third_path: Path, adjudication_output: Path,
-             reconciliation_output: Path) -> dict:
+def finalize(
+    packet_path: Path,
+    first_path: Path,
+    second_path: Path,
+    *,
+    queue_path: Path,
+    blind_path: Path,
+    coordinator_path: Path,
+    third_path: Path,
+    adjudication_output: Path,
+    reconciliation_output: Path,
+) -> dict:
     packet, first, second = _inputs(packet_path, first_path, second_path)
     queue, blind, coordinator = (_read(queue_path), _read(blind_path), _read(coordinator_path))
     third = _read(third_path)
     formal, reconciled = complete_adjudication(
-        queue,blind,coordinator,packet,first,second,third)
+        queue, blind, coordinator, packet, first, second, third
+    )
     _publish([(adjudication_output, formal), (reconciliation_output, reconciled)])
     return {
         "operation": "finalize-manual-adjudication",
@@ -144,8 +175,9 @@ def _parse(argv: list[str] | None) -> argparse.Namespace:
     p.add_argument("--blinded", type=Path, required=True)
     p.add_argument("--coordinator", type=Path, required=True)
     for name in ("verify", "finalize"):
-        command = sub.add_parser(name, parents=[common],
-                                 help=f"{name} private third-review workflow")
+        command = sub.add_parser(
+            name, parents=[common], help=f"{name} private third-review workflow"
+        )
         for flag in ("queue", "blinded", "coordinator"):
             command.add_argument(f"--{flag}", type=Path, required=True)
         command.add_argument("--third", type=Path, required=name == "finalize")
@@ -160,17 +192,31 @@ def main(argv: list[str] | None = None) -> int:
     options = dict(packet_path=args.packet, first_path=args.first, second_path=args.second)
     try:
         if args.command == "prepare":
-            result = prepare(**options, adjudicator=args.adjudicator,
-                             queue_output=args.queue, blind_output=args.blinded,
-                             coordinator_output=args.coordinator)
+            result = prepare(
+                **options,
+                adjudicator=args.adjudicator,
+                queue_output=args.queue,
+                blind_output=args.blinded,
+                coordinator_output=args.coordinator,
+            )
         elif args.command == "verify":
-            result = verify(**options, queue_path=args.queue, blind_path=args.blinded,
-                            coordinator_path=args.coordinator, third_path=args.third)
+            result = verify(
+                **options,
+                queue_path=args.queue,
+                blind_path=args.blinded,
+                coordinator_path=args.coordinator,
+                third_path=args.third,
+            )
         else:
-            result = finalize(**options, queue_path=args.queue,
-                              blind_path=args.blinded, coordinator_path=args.coordinator,
-                              third_path=args.third, adjudication_output=args.adjudication,
-                              reconciliation_output=args.reconciliation)
+            result = finalize(
+                **options,
+                queue_path=args.queue,
+                blind_path=args.blinded,
+                coordinator_path=args.coordinator,
+                third_path=args.third,
+                adjudication_output=args.adjudication,
+                reconciliation_output=args.reconciliation,
+            )
     except (AdjudicationCliError, AdjudicationQueueError) as exc:
         print(f"Adjudication failed: {str(exc)[:200]}", file=sys.stderr)
         return 1

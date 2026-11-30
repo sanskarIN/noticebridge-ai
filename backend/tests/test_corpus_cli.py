@@ -23,15 +23,41 @@ def pdf(tmp_path, name="notice.pdf", sentence="Registration deadline is 30 March
     return path
 
 
-def add_arguments(root, source, out, *, cohort="development", issuer="college",
-                  family="admissions-2026", role="original", text=True):
+def add_arguments(
+    root,
+    source,
+    out,
+    *,
+    cohort="development",
+    issuer="college",
+    family="admissions-2026",
+    role="original",
+    text=True,
+):
     return [
-        "add", "--registry", str(root), "--output", str(out),
-        "--source", str(source), "--pages", "1",
-        "--issuer", issuer, "--event-family", family,
-        "--role", role, "--cohort", cohort,
-        "--source-url", "https://college.edu.in/notices/2026.pdf",
-        "--retrieved", "2026-11-30", "--published", "2026-11-15",
+        "add",
+        "--registry",
+        str(root),
+        "--output",
+        str(out),
+        "--source",
+        str(source),
+        "--pages",
+        "1",
+        "--issuer",
+        issuer,
+        "--event-family",
+        family,
+        "--role",
+        role,
+        "--cohort",
+        cohort,
+        "--source-url",
+        "https://college.edu.in/notices/2026.pdf",
+        "--retrieved",
+        "2026-11-30",
+        "--published",
+        "2026-11-15",
         *([] if text else ["--no-text-index"]),
     ]
 
@@ -93,8 +119,7 @@ def test_freeze_prevents_further_additions(tmp_path, capsys):
     second = tmp_path / "second.json"
     corpus_cli.main(add_arguments(root, src, second))
     frozen = tmp_path / "frozen.json"
-    assert corpus_cli.main(["freeze", "--registry", str(second),
-                            "--output", str(frozen)]) == 0
+    assert corpus_cli.main(["freeze", "--registry", str(second), "--output", str(frozen)]) == 0
     result = read_output(capsys)
     assert result["action"] == "freeze"
     assert result["release_approved"] is False
@@ -109,15 +134,39 @@ def test_verify_checks_source_bytes_by_identifier(tmp_path, capsys):
     second = tmp_path / "v2.json"
     corpus_cli.main(add_arguments(root, src, second))
     record = read_registry(second).sources[0]
-    assert corpus_cli.main(["verify", "--registry", str(second),
-                            "--source", str(src), "--source-id", record.source_id]) == 0
+    assert (
+        corpus_cli.main(
+            [
+                "verify",
+                "--registry",
+                str(second),
+                "--source",
+                str(src),
+                "--source-id",
+                record.source_id,
+            ]
+        )
+        == 0
+    )
     result = read_output(capsys)
     assert result["action"] == "verify"
     assert result["byte_fingerprint_matches"] is True
     assert result["source_authenticity_verified"] is False
     src.write_bytes(src.read_bytes() + b"tampered")
-    assert corpus_cli.main(["verify", "--registry", str(second),
-                            "--source", str(src), "--source-id", record.source_id]) == 0
+    assert (
+        corpus_cli.main(
+            [
+                "verify",
+                "--registry",
+                str(second),
+                "--source",
+                str(src),
+                "--source-id",
+                record.source_id,
+            ]
+        )
+        == 0
+    )
     assert read_output(capsys)["byte_fingerprint_matches"] is False
 
 
@@ -127,9 +176,21 @@ def test_verify_reindex_checks_native_text_signature(tmp_path, capsys):
     second = tmp_path / "v2.json"
     corpus_cli.main(add_arguments(root, src, second))
     record = read_registry(second).sources[0]
-    assert corpus_cli.main(["verify", "--registry", str(second),
-                            "--source", str(src), "--source-id", record.source_id,
-                            "--reindex"]) == 0
+    assert (
+        corpus_cli.main(
+            [
+                "verify",
+                "--registry",
+                str(second),
+                "--source",
+                str(src),
+                "--source-id",
+                record.source_id,
+                "--reindex",
+            ]
+        )
+        == 0
+    )
     result = read_output(capsys)
     assert result["native_text_reindexed"] is True
 
@@ -137,8 +198,20 @@ def test_verify_reindex_checks_native_text_signature(tmp_path, capsys):
 def test_unknown_source_id_fails_without_quoting_local_pdf(tmp_path, capsys):
     root = init(tmp_path)
     src = pdf(tmp_path)
-    assert corpus_cli.main(["verify", "--registry", str(root),
-                            "--source", str(src), "--source-id", "src-" + "f" * 24]) == 1
+    assert (
+        corpus_cli.main(
+            [
+                "verify",
+                "--registry",
+                str(root),
+                "--source",
+                str(src),
+                "--source-id",
+                "src-" + "f" * 24,
+            ]
+        )
+        == 1
+    )
     message = capsys.readouterr()
     assert "not present" in message.err
     assert "Registration deadline" not in message.err
@@ -181,8 +254,11 @@ def test_near_duplicate_command_never_claims_semantic_equivalence(tmp_path, caps
     assert corpus_cli.main(["near-duplicates", "--registry", str(root)]) == 0
     result = read_output(capsys)
     assert result == {
-        "action": "near-duplicates", "pairs": [], "candidate_pairs": 0,
-        "source_authenticity_verified": False, "semantics_verified": False,
+        "action": "near-duplicates",
+        "pairs": [],
+        "candidate_pairs": 0,
+        "source_authenticity_verified": False,
+        "semantics_verified": False,
     }
 
 
@@ -190,19 +266,38 @@ def test_batch_manifest_creates_atomic_successful_registry_snapshot(tmp_path, ca
     root = init(tmp_path)
     src = pdf(tmp_path)
     manifest = tmp_path / "batch.json"
-    manifest.write_text(json.dumps({
-        "kind": "noticebridge-local-corpus-batch", "schema_version": 1,
-        "sources": [{
-            "path": "notice.pdf", "page_count": 1, "issuer_id": "college",
-            "event_family": "admissions-2026", "notice_role": "original",
-            "cohort": "development", "source_url": "https://college.edu.in/notice.pdf",
-            "retrieved_on": "2026-11-30", "published_on": None,
-            "rights": "unknown", "permission_note": "", "index_text": True,
-        }],
-    }), encoding="utf-8")
+    manifest.write_text(
+        json.dumps(
+            {
+                "kind": "noticebridge-local-corpus-batch",
+                "schema_version": 1,
+                "sources": [
+                    {
+                        "path": "notice.pdf",
+                        "page_count": 1,
+                        "issuer_id": "college",
+                        "event_family": "admissions-2026",
+                        "notice_role": "original",
+                        "cohort": "development",
+                        "source_url": "https://college.edu.in/notice.pdf",
+                        "retrieved_on": "2026-11-30",
+                        "published_on": None,
+                        "rights": "unknown",
+                        "permission_note": "",
+                        "index_text": True,
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
     result = tmp_path / "v2.json"
-    assert corpus_cli.main(["batch", "--registry", str(root),
-                            "--manifest", str(manifest), "--output", str(result)]) == 0
+    assert (
+        corpus_cli.main(
+            ["batch", "--registry", str(root), "--manifest", str(manifest), "--output", str(result)]
+        )
+        == 0
+    )
     outcome = read_output(capsys)
     assert outcome["sources_added"] == 1
     assert len(read_registry(result).sources) == 1
@@ -212,16 +307,24 @@ def test_batch_with_missing_source_does_not_modify_existing_registry(tmp_path, c
     root = init(tmp_path)
     original = root.read_bytes()
     batch = tmp_path / "batch.json"
-    batch.write_text(json.dumps({"kind": "noticebridge-local-corpus-batch",
-                                 "schema_version": 1, "sources": []}), encoding="utf-8")
+    batch.write_text(
+        json.dumps({"kind": "noticebridge-local-corpus-batch", "schema_version": 1, "sources": []}),
+        encoding="utf-8",
+    )
     result = tmp_path / "broken.json"
-    assert corpus_cli.main(["batch", "--registry", str(root),
-                            "--manifest", str(batch), "--output", str(result)]) == 1
+    assert (
+        corpus_cli.main(
+            ["batch", "--registry", str(root), "--manifest", str(batch), "--output", str(result)]
+        )
+        == 1
+    )
     assert not result.exists()
     assert root.read_bytes() == original
 
 
-@pytest.mark.parametrize("action", ["init", "add", "batch", "freeze", "audit", "near-duplicates", "verify"])
+@pytest.mark.parametrize(
+    "action", ["init", "add", "batch", "freeze", "audit", "near-duplicates", "verify"]
+)
 def test_command_requires_its_documented_flags(action):
     with pytest.raises(SystemExit) as exc:
         corpus_cli.main([action])
@@ -232,7 +335,9 @@ def test_subprocess_success_is_json_not_source_quotes(tmp_path):
     path = tmp_path / "new.json"
     run = subprocess.run(
         [sys.executable, "-m", "noticebridge.corpus_cli", "init", "--output", str(path)],
-        text=True, capture_output=True, timeout=15,
+        text=True,
+        capture_output=True,
+        timeout=15,
     )
     assert run.returncode == 0
     assert not run.stderr
@@ -244,7 +349,9 @@ def test_subprocess_error_is_bounded_and_no_private_quote(tmp_path):
     root = tmp_path / "missing.json"
     run = subprocess.run(
         [sys.executable, "-m", "noticebridge.corpus_cli", "audit", "--registry", str(root)],
-        text=True, capture_output=True, timeout=15,
+        text=True,
+        capture_output=True,
+        timeout=15,
     )
     assert run.returncode == 1
     assert "PRIVATE ONLY" not in run.stdout + run.stderr

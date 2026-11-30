@@ -20,7 +20,9 @@ from typing import Any
 
 from .evidence_integrity import MAX_PDF_BYTES, MAX_QUOTE_REFERENCES
 from .evidence_integrity_process import (
-    QuoteWorkerError, QuoteWorkerTimedOut, run_quote_integrity_audit,
+    QuoteWorkerError,
+    QuoteWorkerTimedOut,
+    run_quote_integrity_audit,
 )
 from .review_wire import ReviewWireError, private_write, safe_json_path
 
@@ -50,6 +52,7 @@ def _read_comparison(path: Path) -> Any:
     # Lazily import the application verifier so the quote worker can be unit
     # tested independently of the core comparison engine installation.
     from .verify_report import _load_report
+
     try:
         return _load_report(path)
     except (ValueError, OSError) as exc:
@@ -60,16 +63,22 @@ def _replay_if_requested(report: Any, *, original: bytes, revised: bytes, replay
     if not replay:
         return
     from .verify_report import verify_saved_report
+
     try:
         verify_saved_report(report, original, revised)
     except (ValueError, RuntimeError) as exc:
         raise AuditCliError("Saved comparison did not reproduce from the supplied PDFs") from exc
 
 
-def audit_saved_comparison(report_path: Path, original_path: Path,
-                           revised_path: Path, output_path: Path, *,
-                           replay: bool = False,
-                           limit: int = MAX_QUOTE_REFERENCES) -> dict[str, Any]:
+def audit_saved_comparison(
+    report_path: Path,
+    original_path: Path,
+    revised_path: Path,
+    output_path: Path,
+    *,
+    replay: bool = False,
+    limit: int = MAX_QUOTE_REFERENCES,
+) -> dict[str, Any]:
     """Bounded source audit, no network, no export overwrite, no authority claim."""
     if type(limit) is not int or not 1 <= limit <= MAX_QUOTE_REFERENCES:
         raise AuditCliError("The source-audit quote limit is invalid")
@@ -82,8 +91,7 @@ def audit_saved_comparison(report_path: Path, original_path: Path,
     revised = _read_pdf(revised_path, "revised")
     _replay_if_requested(report, original=original, revised=revised, replay=replay)
     try:
-        audit = run_quote_integrity_audit(report, original=original, revised=revised,
-                                          limit=limit)
+        audit = run_quote_integrity_audit(report, original=original, revised=revised, limit=limit)
     except (QuoteWorkerError, QuoteWorkerTimedOut) as exc:
         raise AuditCliError("Isolated source quote audit could not validate these PDFs") from exc
     # The child has been strictly validated against exact request fingerprints
@@ -125,21 +133,43 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("report", type=Path, help="Previously generated private evidence JSON")
     parser.add_argument("original", type=Path, help="Exact original PDF bytes")
     parser.add_argument("revised", type=Path, help="Exact revised PDF bytes")
-    parser.add_argument("--output", required=True, type=Path,
-                        help="New private .json result path; never overwrites existing files")
-    parser.add_argument("--replay", action="store_true",
-                        help="First reproduce the original comparison deterministically")
-    parser.add_argument("--max-quotes", type=int, default=MAX_QUOTE_REFERENCES,
-                        metavar="COUNT", help="Cap the number of independently checked quotations")
-    parser.add_argument("--summary-json", action="store_true",
-                        help="Print only quote-free summary counters and hashes")
-    parser.add_argument("--require-no-manual", action="store_true",
-                        help="Exit status 2 if any quote is uncertain, OCR or skipped")
+    parser.add_argument(
+        "--output",
+        required=True,
+        type=Path,
+        help="New private .json result path; never overwrites existing files",
+    )
+    parser.add_argument(
+        "--replay",
+        action="store_true",
+        help="First reproduce the original comparison deterministically",
+    )
+    parser.add_argument(
+        "--max-quotes",
+        type=int,
+        default=MAX_QUOTE_REFERENCES,
+        metavar="COUNT",
+        help="Cap the number of independently checked quotations",
+    )
+    parser.add_argument(
+        "--summary-json",
+        action="store_true",
+        help="Print only quote-free summary counters and hashes",
+    )
+    parser.add_argument(
+        "--require-no-manual",
+        action="store_true",
+        help="Exit status 2 if any quote is uncertain, OCR or skipped",
+    )
     arguments = parser.parse_args(argv)
     try:
         result = audit_saved_comparison(
-            arguments.report, arguments.original, arguments.revised, arguments.output,
-            replay=arguments.replay, limit=arguments.max_quotes,
+            arguments.report,
+            arguments.original,
+            arguments.revised,
+            arguments.output,
+            replay=arguments.replay,
+            limit=arguments.max_quotes,
         )
     except AuditCliError as exc:
         print(f"Source audit failed: {exc}", file=sys.stderr)
@@ -147,10 +177,12 @@ def main(argv: list[str] | None = None) -> int:
     if arguments.summary_json:
         print(json.dumps(result, sort_keys=True, separators=(",", ":")))
     else:
-        print(f"Private source audit saved: {result['native_bbox_matches']} direct native "
-              f"box matches / {result['reference_count']} references; "
-              f"{result['manual_review_count']} manual reviews, "
-              f"{result['skipped_count']} skipped")
+        print(
+            f"Private source audit saved: {result['native_bbox_matches']} direct native "
+            f"box matches / {result['reference_count']} references; "
+            f"{result['manual_review_count']} manual reviews, "
+            f"{result['skipped_count']} skipped"
+        )
         print("This audit cannot authenticate a publisher or establish official authority.")
     if arguments.require_no_manual and result["review_required"]:
         return 2

@@ -6,12 +6,11 @@ import hashlib
 import json
 import sys
 import types
-from pathlib import Path
 
 import pytest
+from test_change_timeline import finding, report
 
 from noticebridge import change_timeline_cli as cli
-from test_change_timeline import finding, report
 
 
 @pytest.fixture
@@ -62,11 +61,13 @@ def test_no_overwrite_even_if_the_output_is_valid_json(inputs, tmp_path):
 def test_full_cli_replay_can_be_explicitly_requested(inputs, tmp_path, monkeypatch):
     comparison, first, second, saved = inputs
     calls = []
-    monkeypatch.setattr(sys.modules["noticebridge.verify_report"], "verify_saved_report",
-                        lambda r, a, b: calls.append((r, a, b)))
+    monkeypatch.setattr(
+        sys.modules["noticebridge.verify_report"],
+        "verify_saved_report",
+        lambda r, a, b: calls.append((r, a, b)),
+    )
     output = tmp_path / "replayed.json"
-    summary = cli.export_timeline(comparison, output, original_path=first,
-                                  revised_path=second)
+    summary = cli.export_timeline(comparison, output, original_path=first, revised_path=second)
     assert summary["replay_checked"]
     assert len(calls) == 1 and calls[0][0] is saved
     assert json.loads(output.read_text())["replay_checked"] is True
@@ -74,12 +75,14 @@ def test_full_cli_replay_can_be_explicitly_requested(inputs, tmp_path, monkeypat
 
 def test_failed_replay_does_not_write_file(inputs, tmp_path, monkeypatch):
     comparison, first, second, _ = inputs
-    monkeypatch.setattr(sys.modules["noticebridge.verify_report"], "verify_saved_report",
-                        lambda *_: (_ for _ in ()).throw(ValueError("private error")))
+    monkeypatch.setattr(
+        sys.modules["noticebridge.verify_report"],
+        "verify_saved_report",
+        lambda *_: (_ for _ in ()).throw(ValueError("private error")),
+    )
     destination = tmp_path / "do-not-create.json"
     with pytest.raises(cli.TimelineCliError, match="reproduce") as error:
-        cli.export_timeline(comparison, destination, original_path=first,
-                            revised_path=second)
+        cli.export_timeline(comparison, destination, original_path=first, revised_path=second)
     assert not destination.exists()
     assert "private error" not in str(error.value)
 
@@ -104,16 +107,27 @@ def test_date_window_filters_revised_not_original_date(inputs, tmp_path):
 def test_date_window_includes_selected_revised_date(inputs, tmp_path):
     comparison, _, _, _ = inputs
     destination = tmp_path / "filtered.json"
-    result = cli.export_timeline(comparison, destination,
-                                 first="2026-12-25", last="2026-12-25")
+    result = cli.export_timeline(comparison, destination, first="2026-12-25", last="2026-12-25")
     assert result["selected_events"] == 1
 
 
 def test_bad_date_window_is_sanitized_before_export(inputs, tmp_path, capsys):
     comparison, _, _, _ = inputs
     dest = tmp_path / "never.json"
-    assert cli.main([str(comparison), "--output", str(dest),
-                     "--first-date", "unknown", "--last-date", "2026-12-31"]) == 1
+    assert (
+        cli.main(
+            [
+                str(comparison),
+                "--output",
+                str(dest),
+                "--first-date",
+                "unknown",
+                "--last-date",
+                "2026-12-31",
+            ]
+        )
+        == 1
+    )
     assert not dest.exists()
     assert "cannot produce" in capsys.readouterr().err
 
@@ -130,8 +144,11 @@ def test_finding_with_private_pdf_quote_does_not_leak_to_console(inputs, tmp_pat
 
 def test_invalid_comparison_is_sanitized(inputs, tmp_path, monkeypatch):
     comparison, _, _, _ = inputs
-    monkeypatch.setattr(sys.modules["noticebridge.verify_report"], "_load_report",
-                        lambda path: (_ for _ in ()).throw(ValueError("Private evidence quote")))
+    monkeypatch.setattr(
+        sys.modules["noticebridge.verify_report"],
+        "_load_report",
+        lambda path: (_ for _ in ()).throw(ValueError("Private evidence quote")),
+    )
     destination = tmp_path / "never.json"
     with pytest.raises(cli.TimelineCliError) as error:
         cli.export_timeline(comparison, destination)

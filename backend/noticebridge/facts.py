@@ -13,18 +13,46 @@ from decimal import Decimal, InvalidOperation
 from .models import ParsedValue, ValueChange, ValueKind
 
 MONTHS = {
-    "jan": 1, "january": 1, "जनवरी": 1,
-    "feb": 2, "february": 2, "फरवरी": 2, "फ़रवरी": 2,
-    "mar": 3, "march": 3, "मार्च": 3,
-    "apr": 4, "april": 4, "अप्रैल": 4,
-    "may": 5, "मई": 5,
-    "jun": 6, "june": 6, "जून": 6,
-    "jul": 7, "july": 7, "जुलाई": 7,
-    "aug": 8, "august": 8, "अगस्त": 8,
-    "sep": 9, "sept": 9, "september": 9, "सितंबर": 9, "सितम्बर": 9,
-    "oct": 10, "october": 10, "अक्टूबर": 10,
-    "nov": 11, "november": 11, "नवंबर": 11, "नवम्बर": 11,
-    "dec": 12, "december": 12, "दिसंबर": 12, "दिसम्बर": 12,
+    "jan": 1,
+    "january": 1,
+    "जनवरी": 1,
+    "feb": 2,
+    "february": 2,
+    "फरवरी": 2,
+    "फ़रवरी": 2,
+    "mar": 3,
+    "march": 3,
+    "मार्च": 3,
+    "apr": 4,
+    "april": 4,
+    "अप्रैल": 4,
+    "may": 5,
+    "मई": 5,
+    "jun": 6,
+    "june": 6,
+    "जून": 6,
+    "jul": 7,
+    "july": 7,
+    "जुलाई": 7,
+    "aug": 8,
+    "august": 8,
+    "अगस्त": 8,
+    "sep": 9,
+    "sept": 9,
+    "september": 9,
+    "सितंबर": 9,
+    "सितम्बर": 9,
+    "oct": 10,
+    "october": 10,
+    "अक्टूबर": 10,
+    "nov": 11,
+    "november": 11,
+    "नवंबर": 11,
+    "नवम्बर": 11,
+    "dec": 12,
+    "december": 12,
+    "दिसंबर": 12,
+    "दिसम्बर": 12,
 }
 
 MONTH_NAMES = sorted(MONTHS, key=len, reverse=True)
@@ -94,7 +122,8 @@ CLOCK_ZONE = re.compile(
 )
 RANGE_CONNECTOR = r"(?:[-–—]|\bto)"
 CLOCK_RANGE_PREFIX = re.compile(
-    rf"(?<!{WORD_CHAR})\d{{1,2}}\s*{RANGE_CONNECTOR}\s*$", re.IGNORECASE,
+    rf"(?<!{WORD_CHAR})\d{{1,2}}\s*{RANGE_CONNECTOR}\s*$",
+    re.IGNORECASE,
 )
 CLOCK_RANGE_SUFFIX = re.compile(rf"^\s*{RANGE_CONNECTOR}\s*\d", re.IGNORECASE)
 
@@ -132,16 +161,23 @@ def parse_date(token: str) -> ParsedValue:
             if ordinal.casefold() != expected:
                 return ParsedValue(kind="date", raw=raw, confidence="invalid")
         canonical = (
-            _valid_date(int(named[f"{order}_year"]), month, day)
-            if month is not None else None
+            _valid_date(int(named[f"{order}_year"]), month, day) if month is not None else None
         )
-        return ParsedValue(kind="date", raw=raw, canonical=canonical,
-                           confidence="parsed" if canonical else "invalid")
+        return ParsedValue(
+            kind="date",
+            raw=raw,
+            canonical=canonical,
+            confidence="parsed" if canonical else "invalid",
+        )
     if ISO_DATE.fullmatch(cleaned):
         year, month, day = map(int, cleaned.split("-"))
         canonical = _valid_date(year, month, day)
-        return ParsedValue(kind="date", raw=raw, canonical=canonical,
-                           confidence="parsed" if canonical else "invalid")
+        return ParsedValue(
+            kind="date",
+            raw=raw,
+            canonical=canonical,
+            confidence="parsed" if canonical else "invalid",
+        )
     numeric = NUMERIC_DATE.fullmatch(cleaned)
     if numeric is None:
         return ParsedValue(kind="date", raw=raw, confidence="invalid")
@@ -151,8 +187,9 @@ def parse_date(token: str) -> ParsedValue:
     if month_first and month_first != day_first:
         # This prototype does not infer US ordering from the source locale.
         return ParsedValue(kind="date", raw=raw, confidence="ambiguous")
-    return ParsedValue(kind="date", raw=raw, canonical=day_first,
-                       confidence="parsed" if day_first else "invalid")
+    return ParsedValue(
+        kind="date", raw=raw, canonical=day_first, confidence="parsed" if day_first else "invalid"
+    )
 
 
 def date_tokens(text: str) -> list[ParsedValue]:
@@ -166,9 +203,9 @@ def single_clock_token(text: str) -> re.Match[str] | None:
     if (
         clock is None
         or next(clocks, None) is not None
-        or text[:clock.start()].endswith(("+", "-", "−"))
-        or CLOCK_RANGE_PREFIX.search(text[:clock.start()])
-        or CLOCK_RANGE_SUFFIX.match(text[clock.end():])
+        or text[: clock.start()].endswith(("+", "-", "−"))
+        or CLOCK_RANGE_PREFIX.search(text[: clock.start()])
+        or CLOCK_RANGE_SUFFIX.match(text[clock.end() :])
     ):
         return None
     return clock
@@ -187,8 +224,9 @@ def parse_clock(token: re.Match[str]) -> ParsedValue:
     elif len(token["hour"]) == 1 and hour != 0:
         # A single-digit hour without AM/PM leaves morning vs evening unclear.
         return ParsedValue(kind="time", raw=raw, confidence="ambiguous")
-    return ParsedValue(kind="time", raw=raw, canonical=f"{hour:02d}:{minute:02d}",
-                       confidence="parsed")
+    return ParsedValue(
+        kind="time", raw=raw, canonical=f"{hour:02d}:{minute:02d}", confidence="parsed"
+    )
 
 
 def amount_tokens(text: str) -> list[ParsedValue]:
@@ -205,25 +243,30 @@ def amount_tokens(text: str) -> list[ParsedValue]:
                 and len(groups[-1]) == 3
                 and all(len(g) == 2 for g in groups[1:-1])
             )
-            or (
-                1 <= len(groups[0]) <= 3
-                and all(len(g) == 3 for g in groups[1:])
-            )
+            or (1 <= len(groups[0]) <= 3 and all(len(g) == 3 for g in groups[1:]))
         )
         try:
             amount = Decimal(digits.replace(",", "")) if valid_grouping else None
             canonical = f"INR {amount:.2f}" if amount is not None else None
         except InvalidOperation:
             canonical = None
-        values.append(ParsedValue(
-            kind="amount", raw=token, canonical=canonical,
-            confidence="parsed" if canonical is not None else "invalid",
-        ))
+        values.append(
+            ParsedValue(
+                kind="amount",
+                raw=token,
+                canonical=canonical,
+                confidence="parsed" if canonical is not None else "invalid",
+            )
+        )
     return values
 
 
 def field_changes(
-    original: str, revised: str, *, category: str, pairing_confirmed: bool = True,
+    original: str,
+    revised: str,
+    *,
+    category: str,
+    pairing_confirmed: bool = True,
 ) -> list[ValueChange]:
     """Return auditable field deltas, not semantic or authority conclusions."""
     token_sets: list[tuple[ValueKind, list[ParsedValue], list[ParsedValue]]] = []

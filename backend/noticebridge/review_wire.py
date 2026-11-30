@@ -51,8 +51,9 @@ def canonical_bytes(value: object) -> bytes:
     JSON hashing detects accidental substitution, but does NOT authenticate a
     person, a reviewer, an organization or a notice issuer.
     """
-    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"),
-                      allow_nan=False).encode("utf-8")
+    return json.dumps(
+        value, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False
+    ).encode("utf-8")
 
 
 def canonical_digest(value: object) -> str:
@@ -108,8 +109,10 @@ def _check_shape(value: object, *, budget: list[int]) -> None:
     if isinstance(value, dict):
         require(len(value) <= MAX_EVENTS, "Too many review object properties")
         for key, child in value.items():
-            require(isinstance(key, str) and len(key) <= MAX_STRING_CHARS,
-                    "Invalid review JSON property name")
+            require(
+                isinstance(key, str) and len(key) <= MAX_STRING_CHARS,
+                "Invalid review JSON property name",
+            )
             _check_shape(child, budget=budget)
     elif isinstance(value, list):
         require(len(value) <= MAX_EVENTS, "Too many review list members")
@@ -120,12 +123,18 @@ def _check_shape(value: object, *, budget: list[int]) -> None:
 
 
 def strict_json(raw: bytes, *, limit: int = MAX_JSON_BYTES) -> object:
-    require(type(raw) is bytes and 0 < len(raw) <= limit,
-            "Review JSON must be nonempty and within the size limit")
+    require(
+        type(raw) is bytes and 0 < len(raw) <= limit,
+        "Review JSON must be nonempty and within the size limit",
+    )
     _check_depth(raw)
     try:
-        result = json.loads(raw.decode("utf-8"), object_pairs_hook=_pairs,
-                            parse_constant=_reject_constant, parse_float=_finite_float)
+        result = json.loads(
+            raw.decode("utf-8"),
+            object_pairs_hook=_pairs,
+            parse_constant=_reject_constant,
+            parse_float=_finite_float,
+        )
     except ReviewWireError:
         raise
     except (UnicodeDecodeError, ValueError, RecursionError) as exc:
@@ -136,15 +145,15 @@ def strict_json(raw: bytes, *, limit: int = MAX_JSON_BYTES) -> object:
 
 def shape(value: object, required: Iterable[str], *, label: str) -> dict[str, Any]:
     required_keys = set(required)
-    require(type(value) is dict and value.keys() == required_keys,
-            f"Invalid {label} fields")
+    require(type(value) is dict and value.keys() == required_keys, f"Invalid {label} fields")
     return value
 
 
-def text_field(value: object, *, label: str, limit: int = 500,
-               allow_empty: bool = False) -> str:
-    require(type(value) is str and len(value) <= limit and (allow_empty or bool(value.strip())),
-            f"Invalid {label}")
+def text_field(value: object, *, label: str, limit: int = 500, allow_empty: bool = False) -> str:
+    require(
+        type(value) is str and len(value) <= limit and (allow_empty or bool(value.strip())),
+        f"Invalid {label}",
+    )
     # Normalize for display without altering evidence quotations: only reject
     # format controls in reviewer names, tags and notes, not source PDF quotes.
     require("\x00" not in value, f"Invalid {label}")
@@ -154,8 +163,10 @@ def text_field(value: object, *, label: str, limit: int = 500,
 def clean_note(value: object, *, limit: int = 1000) -> str:
     note = text_field(value, label="review note", limit=limit, allow_empty=True)
     require(not any(char in BIDI for char in note), "Review note has unsafe display controls")
-    require(not any(unicodedata.category(char) == "Cc" and char not in "\n\t"
-                    for char in note), "Review note has invalid control characters")
+    require(
+        not any(unicodedata.category(char) == "Cc" and char not in "\n\t" for char in note),
+        "Review note has invalid control characters",
+    )
     return note.strip()
 
 
@@ -165,14 +176,15 @@ def sha256_field(value: object, *, label: str) -> str:
 
 
 def case_id_field(value: object) -> str:
-    require(type(value) is str and CASE_ID.fullmatch(value) is not None,
-            "Invalid review case ID")
+    require(type(value) is str and CASE_ID.fullmatch(value) is not None, "Invalid review case ID")
     return value
 
 
 def reviewer_id_field(value: object) -> str:
-    require(type(value) is str and REVIEWER_ID.fullmatch(value) is not None,
-            "Invalid reviewer pseudonym")
+    require(
+        type(value) is str and REVIEWER_ID.fullmatch(value) is not None,
+        "Invalid reviewer pseudonym",
+    )
     return value
 
 
@@ -183,18 +195,21 @@ def token_field(value: object, *, label: str) -> str:
 
 def source_filename(value: object) -> str:
     filename = text_field(value, label="source display filename", limit=MAX_FILENAME_CHARS)
-    require("/" not in filename and "\\" not in filename and not any(c in BIDI for c in filename),
-            "Invalid source display filename")
-    require(not filename.startswith(".") and filename.casefold().endswith(".pdf"),
-            "Source display filename must end in PDF")
+    require(
+        "/" not in filename and "\\" not in filename and not any(c in BIDI for c in filename),
+        "Invalid source display filename",
+    )
+    require(
+        not filename.startswith(".") and filename.casefold().endswith(".pdf"),
+        "Source display filename must end in PDF",
+    )
     return filename
 
 
 def safe_json_path(path: Path) -> None:
     require(path.suffix.casefold() == ".json", "Private review output must end in .json")
     require(path.parent.is_dir(), "Private review output directory does not exist")
-    require(not path.is_symlink() and not path.exists(),
-            "Private review output already exists")
+    require(not path.is_symlink() and not path.exists(), "Private review output already exists")
 
 
 def private_write(path: Path, value: object, *, limit: int = MAX_JSON_BYTES) -> str:
@@ -209,9 +224,9 @@ def private_write(path: Path, value: object, *, limit: int = MAX_JSON_BYTES) -> 
     safe_json_path(path)
     temporary: Path | None = None
     try:
-        with tempfile.NamedTemporaryFile(mode="w+b", prefix=".noticebridge-review-",
-                                         suffix=".tmp", dir=path.parent,
-                                         delete=False) as stream:
+        with tempfile.NamedTemporaryFile(
+            mode="w+b", prefix=".noticebridge-review-", suffix=".tmp", dir=path.parent, delete=False
+        ) as stream:
             temporary = Path(stream.name)
             os.fchmod(stream.fileno(), 0o600) if hasattr(os, "fchmod") else None
             count = stream.write(content)
@@ -250,8 +265,10 @@ def private_read(path: Path, *, limit: int = MAX_JSON_BYTES) -> object:
             opened = os.fstat(source.fileno())
             require(stat.S_ISREG(opened.st_mode), "Private input changed into a non-regular file")
             if os.name == "posix":
-                require((entry.st_ino, entry.st_dev) == (opened.st_ino, opened.st_dev),
-                        "Private input was substituted while opening")
+                require(
+                    (entry.st_ino, entry.st_dev) == (opened.st_ino, opened.st_dev),
+                    "Private input was substituted while opening",
+                )
             content = source.read(limit + 1)
     except ReviewWireError:
         raise
@@ -272,8 +289,9 @@ def manifest_header(kind: str, fingerprints: tuple[str, str]) -> dict[str, Any]:
     }
 
 
-def private_write_bundle(entries: Iterable[tuple[Path, object]],
-                         *, limit_each: int = MAX_JSON_BYTES) -> list[str]:
+def private_write_bundle(
+    entries: Iterable[tuple[Path, object]], *, limit_each: int = MAX_JSON_BYTES
+) -> list[str]:
     """Publish multiple related local JSON files with no overwrite.
 
     Every destination is preflighted before any name is created.  All contents
@@ -285,8 +303,10 @@ def private_write_bundle(entries: Iterable[tuple[Path, object]],
     """
     planned = list(entries)
     require(1 <= len(planned) <= 8, "Invalid private export file count")
-    require(len({os.path.abspath(str(path)) for path, _ in planned}) == len(planned),
-            "Private export destinations must differ")
+    require(
+        len({os.path.abspath(str(path)) for path, _ in planned}) == len(planned),
+        "Private export destinations must differ",
+    )
     staged: list[tuple[Path, Path, bytes]] = []
     published: list[tuple[Path, Path]] = []
     for destination, _ in planned:
@@ -294,11 +314,13 @@ def private_write_bundle(entries: Iterable[tuple[Path, object]],
     try:
         for destination, value in planned:
             content = canonical_bytes(value) + b"\n"
-            require(0 < len(content) <= limit_each,
-                    "Private export item exceeds the size limit")
+            require(0 < len(content) <= limit_each, "Private export item exceeds the size limit")
             with tempfile.NamedTemporaryFile(
-                mode="w+b", prefix=".noticebridge-review-", suffix=".tmp",
-                dir=destination.parent, delete=False,
+                mode="w+b",
+                prefix=".noticebridge-review-",
+                suffix=".tmp",
+                dir=destination.parent,
+                delete=False,
             ) as stream:
                 temporary = Path(stream.name)
                 staged.append((temporary, destination, content))
@@ -314,8 +336,11 @@ def private_write_bundle(entries: Iterable[tuple[Path, object]],
     except (OSError, ReviewWireError) as exc:
         for temporary, destination in published:
             try:
-                if (destination.exists() and temporary.exists() and
-                    os.path.samefile(temporary, destination)):
+                if (
+                    destination.exists()
+                    and temporary.exists()
+                    and os.path.samefile(temporary, destination)
+                ):
                     destination.unlink()
             except OSError:
                 pass

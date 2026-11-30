@@ -42,8 +42,12 @@ STATUS_NAMES = {
     "missing_information": "Unmatched passage (not proof of cancellation)",
 }
 CATEGORY_NAMES = {
-    "deadline": "deadline", "fee": "fee", "eligibility": "eligibility",
-    "time": "time", "instruction": "instruction", "general": "general",
+    "deadline": "deadline",
+    "fee": "fee",
+    "eligibility": "eligibility",
+    "time": "time",
+    "instruction": "instruction",
+    "general": "general",
 }
 ALIASES: dict[str, str] = {}
 for family in (
@@ -68,16 +72,35 @@ STOP_WORDS = frozenset(
     "the their this those to updated version what when where which who why with "
     "would you your notice notices change changed changes comparison compare "
     "difference differences information recorded give tell now then there was "
-    "were should need need to that all more first next last original summarize summary overview"
-    .split()
+    "were should need need to that all more first next last original summarize summary overview".split()
 )
-BROAD_WORDS = frozenset({
-    "deadline", "fee", "eligibility", "instruction", "time", "date", "amount",
-    "review", "possible", "confirmed", "missing", "authority", "original", "revised",
-})
-BIDI_CONTROLS = frozenset(chr(point) for point in [
-    0x200E, 0x200F, *range(0x202A, 0x202F), *range(0x2066, 0x206A),
-])
+BROAD_WORDS = frozenset(
+    {
+        "deadline",
+        "fee",
+        "eligibility",
+        "instruction",
+        "time",
+        "date",
+        "amount",
+        "review",
+        "possible",
+        "confirmed",
+        "missing",
+        "authority",
+        "original",
+        "revised",
+    }
+)
+BIDI_CONTROLS = frozenset(
+    chr(point)
+    for point in [
+        0x200E,
+        0x200F,
+        *range(0x202A, 0x202F),
+        *range(0x2066, 0x206A),
+    ]
+)
 
 
 @dataclass(frozen=True)
@@ -143,9 +166,9 @@ class Answer:
         return {
             "status": self.status,
             "title": self.title,
-            "lines": self.lines if with_quotations else [
-                "Report-derived answer; inspect the private JSON export for quotations."
-            ],
+            "lines": self.lines
+            if with_quotations
+            else ["Report-derived answer; inspect the private JSON export for quotations."],
             "bullets": self.bullets if with_quotations else [],
             "finding_ids": list(self.finding_ids),
             "citations": citations,
@@ -170,10 +193,12 @@ def normalize(value: str) -> str:
     """Unicode-aware English-first normalization without executing source text."""
     value = unicodedata.normalize("NFKC", value).casefold()
     value = "".join(char for char in value if char not in BIDI_CONTROLS)
-    return " ".join("".join(
-        char if (char.isalnum() or unicodedata.category(char).startswith("M")) else " "
-        for char in value
-    ).split())
+    return " ".join(
+        "".join(
+            char if (char.isalnum() or unicodedata.category(char).startswith("M")) else " "
+            for char in value
+        ).split()
+    )
 
 
 def tokens(value: str) -> tuple[str, ...]:
@@ -228,30 +253,73 @@ def parse_query(question: str, *, preceding: str | None = None) -> Query:
     first = _has(clean, ("original", "previous", "old", "earlier", "first notice"))
     second = _has(clean, ("revised", "updated", "new", "latest", "after", "second notice"))
     role = None if first == second else "original" if first else "revised"
-    comparison = _has(clean, (
-        "change", "changed", "changes", "compare", "comparison", "difference",
-        "differences", "versus", "vs",
-    )) or (first and second)
+    comparison = _has(
+        clean,
+        (
+            "change",
+            "changed",
+            "changes",
+            "compare",
+            "comparison",
+            "difference",
+            "differences",
+            "versus",
+            "vs",
+        ),
+    ) or (first and second)
     id_match = re.search(r"\b(?:finding|case|item)\s*#?\s*(f[0-9]{1,7}|ai[0-9]{1,7})\b", clean)
     finding_id = id_match.group(1) if id_match else None
     has_identifying_terms = any(word not in BROAD_WORDS for word in important)
     focus = "findings"
-    if _has(clean, (
-        "official", "officially", "authentic", "authority",
-        "verified", "verified by", "government verified",
-                    "can i rely", "safe to act", "is this correct")):
+    if _has(
+        clean,
+        (
+            "official",
+            "officially",
+            "authentic",
+            "authority",
+            "verified",
+            "verified by",
+            "government verified",
+            "can i rely",
+            "safe to act",
+            "is this correct",
+        ),
+    ):
         focus = "authority"
-    elif _has(clean, ("coverage", "ocr", "unreadable", "scan", "scanned", "empty page",
-                      "missing text", "which pages need checking", "pages need checking")):
+    elif _has(
+        clean,
+        (
+            "coverage",
+            "ocr",
+            "unreadable",
+            "scan",
+            "scanned",
+            "empty page",
+            "missing text",
+            "which pages need checking",
+            "pages need checking",
+        ),
+    ):
         focus = "coverage"
-    elif _has(clean, ("next steps", "what should i do next", "what to verify next",
-                      "what should i verify", "action plan", "verification tasks")):
+    elif _has(
+        clean,
+        (
+            "next steps",
+            "what should i do next",
+            "what to verify next",
+            "what should i verify",
+            "action plan",
+            "verification tasks",
+        ),
+    ):
         focus = "actions"
     elif _has(clean, ("review", "unverified", "uncertain", "human check")) and category is None:
         focus = "review"
     elif (
         _has(clean, ("summary", "summarize", "overview", "all changes", "what changed"))
-        and category is None and not has_identifying_terms
+        and category is None
+        and not has_identifying_terms
     ):
         focus = "overview"
     inherited = False
@@ -267,15 +335,28 @@ def parse_query(question: str, *, preceding: str | None = None) -> Query:
             inherited = True
     specific = tuple(word for word in important if word not in BROAD_WORDS)
     is_count = _has(clean, ("how many", "number of", "count of", "total findings"))
-    return Query(question, clean, words, important, specific, category, status,
-                 focus, role, finding_id, comparison, is_count, inherited)
+    return Query(
+        question,
+        clean,
+        words,
+        important,
+        specific,
+        category,
+        status,
+        focus,
+        role,
+        finding_id,
+        comparison,
+        is_count,
+        inherited,
+    )
 
 
 def _safe_excerpt(value: str, limit: int = MAX_SOURCE_QUOTE) -> str:
     flat = " ".join(value.split())
     if len(flat) <= limit:
         return flat
-    return flat[:limit - 1].rstrip() + "…"
+    return flat[: limit - 1].rstrip() + "…"
 
 
 def _documents(report: ComparisonReport) -> dict[str, Any]:
@@ -293,8 +374,9 @@ def valid_citation(source: Evidence | None, report: ComparisonReport) -> bool:
     if not isinstance(source.text, str) or not source.text.strip() or len(source.text) > 5000:
         return False
     bbox = source.bbox
-    if len(bbox) != 4 or not all(type(value) in (float, int) and math.isfinite(value)
-                                  for value in bbox):
+    if len(bbox) != 4 or not all(
+        type(value) in (float, int) and math.isfinite(value) for value in bbox
+    ):
         return False
     if not (bbox[0] < bbox[2] and bbox[1] < bbox[3]):
         return False
@@ -304,7 +386,9 @@ def valid_citation(source: Evidence | None, report: ComparisonReport) -> bool:
 
 
 def _evidence(
-    finding: Finding, report: ComparisonReport, role: Role | None = None,
+    finding: Finding,
+    report: ComparisonReport,
+    role: Role | None = None,
 ) -> list[Evidence]:
     result = []
     seen: set[tuple[str, int, str, tuple[float, ...]]] = set()
@@ -321,8 +405,15 @@ def _evidence(
 
 
 def _citation(finding_id: str, source: Evidence) -> Citation:
-    return Citation(finding_id, source.document_id, source.filename, source.page,
-                    _safe_excerpt(source.text), source.extraction_method, tuple(source.bbox))
+    return Citation(
+        finding_id,
+        source.document_id,
+        source.filename,
+        source.page,
+        _safe_excerpt(source.text),
+        source.extraction_method,
+        tuple(source.bbox),
+    )
 
 
 @dataclass
@@ -362,8 +453,13 @@ def index_report(report: ComparisonReport, limit: int = MAX_REPORT_INDEX) -> Rep
         weights[finding.category] = max(weights.get(finding.category, 0.0), 2.0)
         entries.append(FindingEntry(finding, tuple(source), weights, index))
         frequency.update(weights)
-    return ReportSearchIndex(report, entries, frequency,
-                             inspected < len(report.findings), len(report.findings) - inspected)
+    return ReportSearchIndex(
+        report,
+        entries,
+        frequency,
+        inspected < len(report.findings),
+        len(report.findings) - inspected,
+    )
 
 
 def _score(index: ReportSearchIndex, query: Query) -> list[tuple[float, FindingEntry]]:
@@ -376,8 +472,10 @@ def _score(index: ReportSearchIndex, query: Query) -> list[tuple[float, FindingE
             continue
         if query.status and finding.status != query.status:
             continue
-        if query.role and not query.comparison and not any(
-            e.document_id == query.role for e in entry.source
+        if (
+            query.role
+            and not query.comparison
+            and not any(e.document_id == query.role for e in entry.source)
         ):
             continue
         hits = [word for word in terms if word in entry.term_weights]
@@ -387,8 +485,10 @@ def _score(index: ReportSearchIndex, query: Query) -> list[tuple[float, FindingE
         if not hits and not query.category and not query.status:
             continue
         value = sum(
-            entry.term_weights[word] * math.log(1 + (total - index.frequencies[word] + .5) /
-                                                 (index.frequencies[word] + .5))
+            entry.term_weights[word]
+            * math.log(
+                1 + (total - index.frequencies[word] + 0.5) / (index.frequencies[word] + 0.5)
+            )
             for word in hits
         )
         if query.category:
@@ -404,8 +504,13 @@ def _score(index: ReportSearchIndex, query: Query) -> list[tuple[float, FindingE
 
 
 def _unknown(message: str, *, limited: bool = False) -> Answer:
-    return Answer("no_evidence", "No supporting finding", [message, NO_EVIDENCE_NOTICE],
-                  limitations=[VERIFY_NOTICE], index_limited=limited)
+    return Answer(
+        "no_evidence",
+        "No supporting finding",
+        [message, NO_EVIDENCE_NOTICE],
+        limitations=[VERIFY_NOTICE],
+        index_limited=limited,
+    )
 
 
 def _overview(report: ComparisonReport, limited: bool, omitted: int) -> Answer:
@@ -447,10 +552,15 @@ def _coverage(report: ComparisonReport) -> Answer:
 
 
 def _authority() -> Answer:
-    return Answer("summary", "Issuer authority is not verified", [
-        "Neither the uploaded order nor a report hash certifies an official publication.",
-        "Check the issuer's official notice publication channel and later amendments.",
-    ], limitations=[VERIFY_NOTICE])
+    return Answer(
+        "summary",
+        "Issuer authority is not verified",
+        [
+            "Neither the uploaded order nor a report hash certifies an official publication.",
+            "Check the issuer's official notice publication channel and later amendments.",
+        ],
+        limitations=[VERIFY_NOTICE],
+    )
 
 
 def _review(report: ComparisonReport, *, actions: bool) -> Answer:
@@ -468,8 +578,9 @@ def _review(report: ComparisonReport, *, actions: bool) -> Answer:
         if not evidence:
             continue
         seen.add(task.finding_id)
-        important = (finding.status == "contradiction" or
-                     (finding.category == "deadline" and finding.status != "confirmed_change"))
+        important = finding.status == "contradiction" or (
+            finding.category == "deadline" and finding.status != "confirmed_change"
+        )
         priority = (
             0 if important else 1 if finding.category in ("deadline", "fee", "eligibility") else 2
         )
@@ -538,15 +649,22 @@ def _render_finding(finding: Finding) -> str:
         prefix += " Source amendment wording still needs inspection."
     if not finding.original or not finding.revised:
         prefix += " An unmatched statement does not prove introduction or cancellation."
-    if any(source.extraction_method == "ocr" for source in (
-        finding.original, finding.revised, *finding.supporting_evidence,
-    ) if source is not None):
+    if any(
+        source.extraction_method == "ocr"
+        for source in (
+            finding.original,
+            finding.revised,
+            *finding.supporting_evidence,
+        )
+        if source is not None
+    ):
         prefix += " Machine OCR transcription must be checked visually."
     return prefix
 
 
-def _answer_found(index: ReportSearchIndex, query: Query,
-                  entries: list[FindingEntry], max_sources: int) -> Answer:
+def _answer_found(
+    index: ReportSearchIndex, query: Query, entries: list[FindingEntry], max_sources: int
+) -> Answer:
     answer = Answer("report_match", "Matching report findings")
     answer.examined = len(entries)
     answer.index_limited = index.truncated
@@ -563,35 +681,50 @@ def _answer_found(index: ReportSearchIndex, query: Query,
                 continue
             if len(answer.citations) < max_sources:
                 answer.citations.append(_citation(finding.id, source))
-    if any(entry.finding.status != "confirmed_change" or
-           entry.finding.match_method != "deterministic" for entry in entries):
+    if any(
+        entry.finding.status != "confirmed_change" or entry.finding.match_method != "deterministic"
+        for entry in entries
+    ):
         answer.lines.append(
             "Possible or unmatched pairings must not be interpreted as confirmed official changes."
         )
     if index.truncated:
         answer.lines.append(f"The local search omitted {index.omitted} later finding(s).")
     if not answer.citations:
-        return _unknown("No source quotation was recorded for the requested PDF role.",
-                        limited=index.truncated)
+        return _unknown(
+            "No source quotation was recorded for the requested PDF role.", limited=index.truncated
+        )
     answer.limitations.append(VERIFY_NOTICE)
     return answer
 
 
 def _count(index: ReportSearchIndex, query: Query) -> Answer:
-    matching = [item for item in index.report.findings if
-                (not query.category or item.category == query.category) and
-                (not query.status or item.status == query.status)]
-    return Answer("summary", "Recorded finding count", [
-        f"The report contains {len(matching)} finding(s) matching the requested category/status.",
-        "This is not a count of legally effective or independently verified changes.",
-    ], limitations=[VERIFY_NOTICE])
+    matching = [
+        item
+        for item in index.report.findings
+        if (not query.category or item.category == query.category)
+        and (not query.status or item.status == query.status)
+    ]
+    return Answer(
+        "summary",
+        "Recorded finding count",
+        [
+            f"The report contains {len(matching)} finding(s) matching the requested category/status.",
+            "This is not a count of legally effective or independently verified changes.",
+        ],
+        limitations=[VERIFY_NOTICE],
+    )
 
 
-def ask_report(report: ComparisonReport, question: str, *,
-               previous_question: str | None = None,
-               search_index: ReportSearchIndex | None = None,
-               max_findings: int = MAX_FINDING_MATCHES,
-               max_sources: int = MAX_SOURCE_CITATIONS) -> Answer:
+def ask_report(
+    report: ComparisonReport,
+    question: str,
+    *,
+    previous_question: str | None = None,
+    search_index: ReportSearchIndex | None = None,
+    max_findings: int = MAX_FINDING_MATCHES,
+    max_sources: int = MAX_SOURCE_CITATIONS,
+) -> Answer:
     """Return deterministic evidence references or abstain if unsupported."""
     query = parse_query(question, preceding=previous_question)
     index = search_index or index_report(report)
@@ -619,11 +752,12 @@ def ask_report(report: ComparisonReport, question: str, *,
         if not match:
             return _unknown(
                 f"The finding ID {query.finding_id} is not available in this source index.",
-                            limited=index.truncated)
+                limited=index.truncated,
+            )
         return _answer_found(index, query, [match], max_sources)
     ranking = _score(index, query)
     if not ranking:
         return _unknown("No report finding supports this question.", limited=index.truncated)
-    threshold = max(.7, ranking[0][0] * (.25 if query.specific else .1))
+    threshold = max(0.7, ranking[0][0] * (0.25 if query.specific else 0.1))
     selected = [entry for score, entry in ranking if score >= threshold][:max_findings]
     return _answer_found(index, query, selected, max_sources)

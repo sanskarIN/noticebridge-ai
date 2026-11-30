@@ -1,17 +1,27 @@
 """Fail-closed JSON parsing and private atomic no-overwrite export."""
 
-import copy
 import json
 import os
-from pathlib import Path
 
 import pytest
 
 from noticebridge.review_wire import (
-    MAX_JSON_BYTES, ReviewWireError, _check_depth, canonical_bytes,
-    canonical_digest, clean_note, digest, manifest_header, private_read,
-    private_write, private_write_bundle, reviewer_id_field, safe_json_path,
-    sha256_field, shape, source_filename, strict_json, text_field,
+    MAX_JSON_BYTES,
+    ReviewWireError,
+    _check_depth,
+    canonical_bytes,
+    canonical_digest,
+    clean_note,
+    digest,
+    manifest_header,
+    private_read,
+    private_write,
+    private_write_bundle,
+    reviewer_id_field,
+    shape,
+    source_filename,
+    strict_json,
+    text_field,
 )
 
 
@@ -36,21 +46,40 @@ def test_strict_json_preserves_int_float_and_boolean_types():
     assert result["null"] is None
 
 
-@pytest.mark.parametrize("raw", [
-    b"", b"null null", b"[1,", b"{bad}", b"not json",
-    b'{"a":1,"a":2}', b'{"outer":{"nested":1,"nested":2}}',
-    b'{"value":NaN}', b'{"value":Infinity}', b'{"value":-Infinity}',
-    b'{"value":1e400}', b'\xff\xfe',
-    b'{"bad": [1, 2}', b'"not closed', b'[[[', b'[{]]}',
-])
+@pytest.mark.parametrize(
+    "raw",
+    [
+        b"",
+        b"null null",
+        b"[1,",
+        b"{bad}",
+        b"not json",
+        b'{"a":1,"a":2}',
+        b'{"outer":{"nested":1,"nested":2}}',
+        b'{"value":NaN}',
+        b'{"value":Infinity}',
+        b'{"value":-Infinity}',
+        b'{"value":1e400}',
+        b"\xff\xfe",
+        b'{"bad": [1, 2}',
+        b'"not closed',
+        b"[[[",
+        b"[{]]}",
+    ],
+)
 def test_strict_json_rejects_invalid_or_ambiguous_payloads(raw):
     with pytest.raises(ReviewWireError):
         strict_json(raw)
 
 
-@pytest.mark.parametrize("raw", [
-    b'"a[]{}\\\"b"', b'"\\\\[]"', b'{"key":"{value}"}',
-])
+@pytest.mark.parametrize(
+    "raw",
+    [
+        b'"a[]{}\\"b"',
+        b'"\\\\[]"',
+        b'{"key":"{value}"}',
+    ],
+)
 def test_depth_scanner_does_not_confuse_json_string_delimiters(raw):
     _check_depth(raw)
     assert strict_json(raw) is not None
@@ -101,8 +130,9 @@ def test_multiline_human_review_note_is_accepted_without_rewriting_words():
     assert clean_note("  PDF checked.\nHeader differs.  ") == "PDF checked.\nHeader differs."
 
 
-@pytest.mark.parametrize("name", ["../old.pdf", "C:\\secret.pdf", ".private.pdf",
-                                   "notice.txt", "a\u202e.pdf", ""])
+@pytest.mark.parametrize(
+    "name", ["../old.pdf", "C:\\secret.pdf", ".private.pdf", "notice.txt", "a\u202e.pdf", ""]
+)
 def test_source_filenames_are_display_only_and_safe(name):
     with pytest.raises(ReviewWireError):
         source_filename(name)
@@ -183,6 +213,7 @@ def test_private_bundle_cleans_up_staging_when_second_serialization_fails(tmp_pa
 
 def test_private_bundle_does_not_clobber_second_item_in_publication_race(tmp_path, monkeypatch):
     import noticebridge.review_wire as wire
+
     first, second = tmp_path / "packet.json", tmp_path / "key.json"
     actual_link = wire.os.link
 

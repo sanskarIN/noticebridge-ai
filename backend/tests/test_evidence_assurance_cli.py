@@ -9,11 +9,11 @@ import sys
 from pathlib import Path
 
 import pytest
+from test_evidence_assurance import comparison
 
 from noticebridge import evidence_assurance_cli as cli
 from noticebridge.evidence_assurance import AssuranceError
 from noticebridge.evidence_integrity_cli import AuditCliError
-from test_evidence_assurance import comparison
 
 
 @pytest.fixture
@@ -40,8 +40,14 @@ def test_real_pdf_worker_and_cli_file_round_trip(paths, canonical):
     assert summary["independent_quote_checks"] == 2
     assert summary["native_bbox_matches"] == 2
     assert summary["manual_quote_reviews"] == 0
-    assert summary["source_fingerprints"]["original"] == hashlib.sha256(original.read_bytes()).hexdigest()
-    assert summary["source_fingerprints"]["revised"] == hashlib.sha256(revised.read_bytes()).hexdigest()
+    assert (
+        summary["source_fingerprints"]["original"]
+        == hashlib.sha256(original.read_bytes()).hexdigest()
+    )
+    assert (
+        summary["source_fingerprints"]["revised"]
+        == hashlib.sha256(revised.read_bytes()).hexdigest()
+    )
     assert summary["no_source_quotes_exported"] is True
     assert summary["issuer_identity_verified"] is False
     assert summary["release_approved"] is False
@@ -88,12 +94,23 @@ def test_failed_source_read_is_sanitized(paths, canonical):
     assert not output.exists()
 
 
-@pytest.mark.parametrize("kwargs", [
-    {"replay": 1}, {"replay": None}, {"max_queue": 0}, {"max_queue": -1},
-    {"max_queue": 161}, {"max_queue": True}, {"max_queue": 1.5},
-    {"max_quotes": 0}, {"max_quotes": -1}, {"max_quotes": 1501},
-    {"max_quotes": True}, {"max_quotes": 3.0},
-])
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"replay": 1},
+        {"replay": None},
+        {"max_queue": 0},
+        {"max_queue": -1},
+        {"max_queue": 161},
+        {"max_queue": True},
+        {"max_queue": 1.5},
+        {"max_quotes": 0},
+        {"max_quotes": -1},
+        {"max_quotes": 1501},
+        {"max_quotes": True},
+        {"max_quotes": 3.0},
+    ],
+)
 def test_invalid_budgets_do_not_read_any_report(paths, monkeypatch, kwargs):
     _, original, revised, output = paths
 
@@ -106,11 +123,17 @@ def test_invalid_budgets_do_not_read_any_report(paths, monkeypatch, kwargs):
     assert not output.exists()
 
 
-@pytest.mark.parametrize("invalid_path", [
-    "assurance.txt", "nested/assurance.json", "existing.json",
-])
-def test_invalid_destination_fails_before_loading_report(tmp_path, paths,
-                                                            monkeypatch, invalid_path):
+@pytest.mark.parametrize(
+    "invalid_path",
+    [
+        "assurance.txt",
+        "nested/assurance.json",
+        "existing.json",
+    ],
+)
+def test_invalid_destination_fails_before_loading_report(
+    tmp_path, paths, monkeypatch, invalid_path
+):
     _, original, revised, _ = paths
     target = tmp_path / invalid_path
     if invalid_path == "existing.json":
@@ -136,7 +159,11 @@ def test_optional_replay_runs_before_source_audit(paths, canonical, monkeypatch)
 
     monkeypatch.setattr(cli, "_replay_if_requested", traced)
     summary = cli.create_assurance_file(
-        Path("report.json"), original, revised, output, replay=True,
+        Path("report.json"),
+        original,
+        revised,
+        output,
+        replay=True,
     )
     assert calls == [(True, original.stat().st_size, revised.stat().st_size)]
     assert summary["deterministic_comparison_replayed"] is True
@@ -161,8 +188,12 @@ def test_failed_replay_does_not_invoke_native_worker(paths, canonical, monkeypat
 
 def test_no_report_logging_in_machine_json(paths, canonical, capsys):
     _, original, revised, output = paths
-    assert cli.main(["record.json", str(original), str(revised),
-                     "--output", str(output), "--summary-json"]) == 0
+    assert (
+        cli.main(
+            ["record.json", str(original), str(revised), "--output", str(output), "--summary-json"]
+        )
+        == 0
+    )
     captured = capsys.readouterr()
     data = json.loads(captured.out)
     assert data["operation"] == "independent-evidence-assurance"
@@ -176,8 +207,7 @@ def test_no_report_logging_in_machine_json(paths, canonical, capsys):
 
 def test_human_facing_output_omits_source_passages(paths, canonical, capsys):
     _, original, revised, output = paths
-    assert cli.main(["report.json", str(original), str(revised),
-                     "--output", str(output)]) == 0
+    assert cli.main(["report.json", str(original), str(revised), "--output", str(output)]) == 0
     output_text = capsys.readouterr().out
     assert "Private assurance saved" in output_text
     assert "source authority" in output_text.lower()
@@ -187,23 +217,44 @@ def test_human_facing_output_omits_source_passages(paths, canonical, capsys):
 
 def test_require_no_manual_zero_review_succeeds(paths, canonical):
     _, original, revised, output = paths
-    assert cli.main(["report.json", str(original), str(revised),
-                     "--output", str(output), "--require-no-manual"]) == 0
+    assert (
+        cli.main(
+            [
+                "report.json",
+                str(original),
+                str(revised),
+                "--output",
+                str(output),
+                "--require-no-manual",
+            ]
+        )
+        == 0
+    )
 
 
 def test_require_no_manual_reports_review_with_status_two(paths, canonical, capsys):
     report, original, revised, output = paths
     report.findings[0].original.text = "Fictional source statement not present"
-    assert cli.main(["report.json", str(original), str(revised),
-                     "--output", str(output), "--require-no-manual"]) == 2
+    assert (
+        cli.main(
+            [
+                "report.json",
+                str(original),
+                str(revised),
+                "--output",
+                str(output),
+                "--require-no-manual",
+            ]
+        )
+        == 2
+    )
     assert output.exists()
     assert "Fictional source statement" not in capsys.readouterr().out
 
 
 def test_limit_one_explicitly_records_uninspected_quotes(paths, canonical):
     _, original, revised, output = paths
-    result = cli.create_assurance_file(Path("report.json"), original, revised,
-                                       output, max_quotes=1)
+    result = cli.create_assurance_file(Path("report.json"), original, revised, output, max_quotes=1)
     assert result["independent_quote_checks"] == 1
     payload = json.loads(output.read_text())
     assert payload["independent_quote_audit"]["uninspected_by_budget"] == 1
@@ -211,12 +262,27 @@ def test_limit_one_explicitly_records_uninspected_quotes(paths, canonical):
 
 
 def test_skipped_quote_makes_require_no_manual_fail_even_when_checked_quote_passes(
-    paths, canonical, capsys,
+    paths,
+    canonical,
+    capsys,
 ):
     _, original, revised, output = paths
-    assert cli.main(["report.json", str(original), str(revised),
-                     "--output", str(output), "--max-quotes", "1",
-                     "--require-no-manual", "--summary-json"]) == 2
+    assert (
+        cli.main(
+            [
+                "report.json",
+                str(original),
+                str(revised),
+                "--output",
+                str(output),
+                "--max-quotes",
+                "1",
+                "--require-no-manual",
+                "--summary-json",
+            ]
+        )
+        == 2
+    )
     result = json.loads(capsys.readouterr().out)
     assert result["native_bbox_matches"] == 1
     assert result["manual_quote_reviews"] == 0
@@ -256,11 +322,24 @@ def test_subprocess_bad_argument_does_not_print_pdf_name_or_quote(tmp_path):
     # Argument validation happens before importing either optional PDF source.
     original = tmp_path / "restricted.pdf"
     original.write_bytes(b"%PDF-confidential")
-    result = subprocess.run([
-        sys.executable, "-m", "noticebridge.evidence_assurance_cli",
-        "private-review.json", str(original), str(original),
-        "--output", str(tmp_path / "result.json"), "--max-quotes", "0",
-    ], capture_output=True, text=True, check=False, timeout=20)
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "noticebridge.evidence_assurance_cli",
+            "private-review.json",
+            str(original),
+            str(original),
+            "--output",
+            str(tmp_path / "result.json"),
+            "--max-quotes",
+            "0",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=20,
+    )
     assert result.returncode == 1
     assert "restricted.pdf" not in result.stdout + result.stderr
     assert "confidential" not in result.stdout + result.stderr
@@ -269,8 +348,7 @@ def test_subprocess_bad_argument_does_not_print_pdf_name_or_quote(tmp_path):
 
 def test_cli_missing_report_exits_one_without_dumping_local_paths(paths, capsys):
     _, original, revised, output = paths
-    assert cli.main(["missing.json", str(original), str(revised),
-                     "--output", str(output)]) == 1
+    assert cli.main(["missing.json", str(original), str(revised), "--output", str(output)]) == 1
     captured = capsys.readouterr()
     assert "failed" in captured.err.lower()
     assert str(original) not in captured.err
