@@ -11,6 +11,7 @@ import json
 import math
 import os
 import re
+import stat
 import tempfile
 import unicodedata
 from pathlib import Path
@@ -232,11 +233,29 @@ def private_write(path: Path, value: object, *, limit: int = MAX_JSON_BYTES) -> 
 
 
 def private_read(path: Path, *, limit: int = MAX_JSON_BYTES) -> object:
+    """Read an explicit, bounded regular file without following path symlinks.
+
+    Checking a file extension alone is not enough: a local attacker could
+    replace a path with a symlink, pipe or device before an operator imports a
+    supposedly private PDF-review JSON file. Verify both its directory entry
+    and its opened handle without exposing its contents through errors.
+    """
     require(path.suffix.casefold() == ".json", "Review input must be a JSON file")
     try:
-        with path.open("rb") as source:
+        entry = path.lstat()
+        require(stat.S_ISREG(entry.st_mode), "Private review input is not a regular file")
+        require(0 < entry.st_size <= limit, "Private review input exceeds the size budget")
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        with os.fdopen(fd, "rb") as source:
+            opened = os.fstat(source.fileno())
+            require(stat.S_ISREG(opened.st_mode), "Private input changed into a non-regular file")
+            if os.name == "posix":
+                require((entry.st_ino, entry.st_dev) == (opened.st_ino, opened.st_dev),
+                        "Private input was substituted while opening")
             content = source.read(limit + 1)
-    except OSError as exc:
+    except ReviewWireError:
+        raise
+    except (OSError, ValueError) as exc:
         raise ReviewWireError("Unable to read private review JSON") from exc
     return strict_json(content, limit=limit)
 

@@ -1,0 +1,115 @@
+{
+  "kind": "noticebridge-private-comparison-drift",
+  "schema_version": 1,
+  "source_documents": [
+    {
+      "role": "original",
+      "sha256": "0682c5f2076f099c34cfdd15a9e063849ed437a49677e6fcc5b4198c76575be5",
+      "page_count": 3
+    },
+    {
+      "role": "revised",
+      "sha256": "1e4de31f94535968f4e4ca8fd577a4598e984bc5c89dae095924e944c121c7a3",
+      "page_count": 3
+    }
+  ],
+  "comparison_sha256": "2bdef53b2a0fcd52a6f3a0ae6b96b28a7031fd713aa719c651d13350d3c0ae21",
+  "baseline_findings": 2,
+  "candidate_findings": 3,
+  "counts": {
+    "new_evidence": 1,
+    "removed_evidence": 0,
+    "ambiguous_duplicate_evidence": 0,
+    "changed_machine_conclusion": 1,
+    "unchanged_evidence_and_conclusion": 1
+  },
+  "coverage": {
+    "baseline": "all_pages_have_text",
+    "candidate": "all_pages_have_text",
+    "changed": false
+  },
+  "semantic_assistance": {
+    "baseline": "not_requested",
+    "candidate": "not_requested",
+    "changed": false
+  },
+  "warnings_changed": true,
+  "changes": [
+    {
+      "evidence_sha256": "47957c47f07ab2e595f5a892153dd68e2ce21026d1b4bd9d668dce8c64d63c2a",
+      "disposition": "new_evidence",
+      "baseline_ids": [],
+      "candidate_ids": [
+        "f43"
+      ],
+      "baseline_statuses": [],
+      "candidate_statuses": [
+        "missing_information"
+      ],
+      "baseline_methods": [],
+      "candidate_methods": [
+        "deterministic"
+      ],
+      "source_pages": [
+        {
+          "role": "revised",
+          "page": 1,
+          "extraction": "native"
+        }
+      ],
+      "human_review_required": true,
+      "source_authority_verified": false
+    },
+    {
+      "evidence_sha256": "5c4ce970be482c911df124932d474c7161cffdf30bbf1cf4644c5585e994fa64",
+      "disposition": "changed_machine_conclusion",
+      "baseline_ids": [
+        "f1"
+      ],
+      "candidate_ids": [
+        "f41"
+      ],
+      "baseline_statuses": [
+        "confirmed_change"
+      ],
+      "candidate_statuses": [
+        "possible_change"
+      ],
+      "baseline_methods": [
+        "deterministic"
+      ],
+      "candidate_methods": [
+        "deterministic"
+      ],
+      "source_pages": [
+        {
+          "role": "original",
+          "page": 1,
+          "extraction": "native"
+        },
+        {
+          "role": "revised",
+          "page": 1,
+          "extraction": "native"
+        }
+      ],
+      "human_review_required": true,
+      "source_authority_verified": false
+    }
+  ],
+  "carry_forward_review_ids": [
+    "f42"
+  ],
+  "previously_reviewed_count": 2,
+  "review_marks_not_carried": 1,
+  "candidate_review_tasks_pending": 2,
+  "human_review_required": true,
+  "official_authority_verified": false,
+  "release_approved": false,
+  "limitations": [
+    "A stable evidence digest does not authenticate issuer identity.",
+    "Only identical source bytes, quotations, positions and machine conclusions can retain a human review mark.",
+    "A changed or omitted finding may reflect extraction or matcher behavior; it does not prove a real notice change.",
+    "The input reports were not re-extracted from source PDF bytes here."
+  ]
+}

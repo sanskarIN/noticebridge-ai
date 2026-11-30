@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable
 
-from .review_wire import ReviewWireError, canonical_digest, sha256_field, strict_json
+from .review_wire import HEX64, ReviewWireError, canonical_digest, sha256_field, strict_json
 
 MANIFEST_KIND = "noticebridge-private-source-artifact-manifest"
 MAX_MANIFEST_ITEMS = 2048
@@ -35,6 +35,8 @@ ARTIFACT_ROLES = frozenset({
     "release_gate_plan", "release_gate_assessment", "question_evaluation",
     "source_search_evaluation", "change_timeline", "manual_evidence_notes",
     "page_atlas", "independent_assurance",
+    "review_journal", "review_round_plan", "review_round_assessment",
+    "source_correction_ledger", "source_quality_assessment",
 })
 ROLE_KIND = {
     "revision_chain_index": "noticebridge-private-revision-chain-index",
@@ -44,6 +46,11 @@ ROLE_KIND = {
     "review_reconciliation": "noticebridge-human-review-reconciliation",
     "page_atlas": "noticebridge-private-page-extraction-atlas",
     "independent_assurance": "noticebridge-independent-evidence-assurance",
+    "review_journal": "noticebridge-private-review-journal",
+    "review_round_plan": "noticebridge-private-blinded-review-rounds",
+    "review_round_assessment": "noticebridge-private-review-round-assessment",
+    "source_correction_ledger": "noticebridge-private-source-correction-ledger",
+    "source_quality_assessment": "noticebridge-private-source-quality-assessment",
 }
 SOURCE_ROLES = {"original_pdf", "revised_pdf"}
 MAX_REFERENCES = 64
@@ -129,6 +136,149 @@ def _strict_document(content: bytes, *, role: str) -> dict[str, Any]:
                  and data.get("official_changes_verified") is False
                  and data.get("release_approved") is False,
                  "Assurance artifact is missing source-validation limitations")
+    if role == "review_journal":
+        _require(data.get("human_review_only") is True
+                 and data.get("reviewer_identity_authenticated") is False
+                 and data.get("journal_chain_is_a_signature") is False
+                 and type(data.get("events")) is list
+                 and len(data["events"]) <= 16000,
+                 "Private review journal cannot assert identity or signed provenance")
+        # The independent packet is needed to verify genesis and decisions.
+        # Here we check the local event chain without pretending that this
+        # self-contained chain authenticates a reviewer or a publisher.
+        previous = data.get("genesis_sha256")
+        _require(type(previous) is str and HEX64.fullmatch(previous) is not None,
+                 "Private review journal genesis hash is malformed")
+        for index, event in enumerate(data["events"], start=1):
+            _require(type(event) is dict and event.keys() == {
+                "sequence", "previous_sha256", "action", "case_id", "payload", "event_sha256",
+            } and type(event["sequence"]) is int and event["sequence"] == index
+                     and event["previous_sha256"] == previous,
+                     "Private review journal event sequence is inconsistent")
+            body = {key: value for key, value in event.items() if key != "event_sha256"}
+            _require(type(event["event_sha256"]) is str and
+                     event["event_sha256"] == canonical_digest(body),
+                     "Private review journal event digest differs")
+            previous = event["event_sha256"]
+        _require(data.get("head_sha256") == previous,
+                 "Private review journal head differs from its history")
+    if role == "source_correction_ledger":
+        _require(
+            data.get("schema_version") == 1
+            and data.get("source_authority_verified") is False
+            and data.get("source_pdf_modified") is False
+            and data.get("machine_findings_modified") is False
+            and data.get("reviewer_identity_authenticated") is False
+            and data.get("release_approved") is False,
+            "Source correction ledger cannot self-certify issuer or identity",
+        )
+        fingerprints = data.get("source_fingerprints")
+        _require(
+            type(fingerprints) is dict
+            and set(fingerprints) == {"original", "revised"},
+            "Source correction ledger must bind both source roles",
+        )
+        for digest in fingerprints.values():
+            try:
+                sha256_field(digest, label="correction source fingerprint")
+            except ReviewWireError as exc:
+                raise EvidenceManifestError("Invalid correction source hash") from exc
+        previous = data.get("genesis_sha256")
+        try:
+            sha256_field(previous, label="correction genesis digest")
+        except ReviewWireError as exc:
+            raise EvidenceManifestError("Invalid correction genesis hash") from exc
+        events = data.get("events")
+        _require(type(events) is list and len(events) <= 12000,
+                 "Source correction history exceeds the event budget")
+        for index, event in enumerate(events, start=1):
+            _require(
+                type(event) is dict
+                and event.keys() == {
+                    "sequence", "previous_sha256", "action", "correction_id",
+                    "anchor", "data", "event_sha256",
+                }
+                and type(event["sequence"]) is int
+                and event["sequence"] == index
+                and event["previous_sha256"] == previous,
+                "Source correction event sequence is inconsistent",
+            )
+            _require(type(event["anchor"]) is dict and
+                     set(event["anchor"]) == {"case_id", "reference_index", "role",
+                                               "page", "quote_sha256", "extraction"},
+                     "Source correction event anchor is invalid")
+            _require(type(event["data"]) is dict,
+                     "Source correction event data must be an object")
+            body = {key: value for key, value in event.items()
+                    if key != "event_sha256"}
+            _require(type(event["event_sha256"]) is str
+                     and event["event_sha256"] == canonical_digest(body),
+                     "Source correction history has a mismatched event digest")
+            previous = event["event_sha256"]
+        _require(data.get("head_sha256") == previous,
+                 "Source correction ledger head differs from its history")
+    if role == "source_quality_assessment":
+        _require(
+            data.get("schema_version") == 1
+            and data.get("all_source_issues_cleared") is False
+            and data.get("source_authority_verified") is False
+            and data.get("human_identity_authenticated") is False
+            and data.get("real_world_accuracy_proven") is False
+            and data.get("release_approved") is False,
+            "Source quality assessment claims unsupported authority",
+        )
+        rows = data.get("cases")
+        number = data.get("case_count")
+        counts = data.get("priority_counts")
+        signals = data.get("risk_flag_counts")
+        _require(
+            type(number) is int and 1 <= number <= 4000
+            and type(rows) is list and len(rows) == number
+            and type(counts) is dict and type(signals) is dict,
+            "Source quality assessment does not cover source cases",
+        )
+        _require(
+            all(type(value) is int and value >= 0 for value in counts.values())
+            and sum(counts.values()) == number
+            and all(key in {"blocked", "reinspection_required", "verify_source",
+                            "source_review_pending"} for key in counts),
+            "Source quality priority counters are contradictory",
+        )
+        _require(
+            all(type(value) is int and 0 <= value <= number for value in signals.values()),
+            "Source quality risk counters are invalid",
+        )
+        _require(type(data.get("anomaly_count")) is int and
+                 type(data.get("open_anomaly_count")) is int and
+                 0 <= data["open_anomaly_count"] <= data["anomaly_count"] <= 4000,
+                 "Source quality anomaly summary is invalid")
+        for row in rows:
+            _require(
+                type(row) is dict
+                and row.get("source_authority_verified") is False
+                and row.get("reviewer_identity_authenticated") is False
+                and row.get("source_audit_status") in counts
+                and type(row.get("source_quote_fingerprints")) is list
+                and 1 <= len(row["source_quote_fingerprints"]) <= 16,
+                "Private quality row cannot verify an authority or have invalid references",
+            )
+            for sha in row["source_quote_fingerprints"]:
+                try:
+                    sha256_field(sha, label="quality source quote hash")
+                except ReviewWireError as exc:
+                    raise EvidenceManifestError("Private quality source quote hash is invalid") from exc
+    if role == "review_round_plan":
+        _require(data.get("machine_predictions_used_for_assignment") is False
+                 and data.get("reviewer_identity_authenticated") is False
+                 and data.get("source_authority_verified") is False
+                 and data.get("release_approved") is False,
+                 "Review-round plan asserts unsupported authority")
+    if role == "review_round_assessment":
+        _require(data.get("reviewer_identity_authenticated") is False
+                 and data.get("source_authority_verified") is False
+                 and data.get("real_world_accuracy_proven") is False
+                 and data.get("release_approved") is False,
+                 "Review-round assessment asserts unsupported conclusions")
     if "authority_verified" in data:
         _require(data["authority_verified"] is False,
                  "Artifact attempts to assert source authority")
@@ -144,7 +294,8 @@ def _strict_document(content: bytes, *, role: str) -> dict[str, Any]:
 def _cross_references(data: dict[str, Any]) -> dict[str, str]:
     """Keep only known public-shape SHA digest fields, never original metadata."""
     candidates = ("chain_sha256", "corpus_sha256", "plan_sha256", "packet_sha256",
-                  "assessment_sha256", "comparison_sha256", "source_sha256")
+                  "assessment_sha256", "comparison_sha256", "source_sha256",
+                  "root_packet_sha256")
     result = {}
     for key in candidates:
         if key not in data:
@@ -338,6 +489,7 @@ def validate_manifest(raw: object) -> dict[str, Any]:
         for ref_name, value in refs.items():
             _require(type(ref_name) is str and ref_name in {
                 "chain_sha256", "corpus_sha256", "plan_sha256", "packet_sha256",
+                "root_packet_sha256",
                 "assessment_sha256", "comparison_sha256", "source_sha256",
                 "source_original_sha256", "source_revised_sha256",
             }, "Invalid exported source reference label")

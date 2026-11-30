@@ -197,3 +197,38 @@ export async function loadJsonFile(file: File, maximumBytes: number): Promise<{
   catch { throw new ReviewJsonError('Review file must use valid UTF-8'); }
   return { raw, value: parseStrictJson(content) };
 }
+
+
+/** Canonical JSON for restricted event protocols, compatible with Python's
+ * json.dumps(sort_keys=True, separators=(',', ':'), ensure_ascii=False).
+ * This is not a general PDF-report serializer: floating point coordinates
+ * need source bytes, not a JS reserialization. Event numbers are safe ints.
+ */
+export function canonicalReviewData(value: unknown): string {
+  if (value === null) return 'null';
+  if (typeof value === 'string') {
+    if (/\uD800(?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/u.test(value)) {
+      throw new ReviewJsonError('Malformed surrogate in private review text');
+    }
+    return JSON.stringify(value);
+  }
+  if (typeof value === 'boolean') return value ? 'true' : 'false';
+  if (typeof value === 'number') {
+    if (!Number.isSafeInteger(value)) {
+      throw new ReviewJsonError('Non-integral or unsafe number in review event');
+    }
+    return String(value);
+  }
+  if (Array.isArray(value)) return `[${value.map(canonicalReviewData).join(',')}]`;
+  if (value === undefined || typeof value !== 'object' ||
+      Object.getPrototypeOf(value) !== Object.prototype) {
+    throw new ReviewJsonError('Unsupported private review JSON value');
+  }
+  const object = value as Record<string, unknown>;
+  return `{${Object.keys(object).sort().map(key =>
+    `${canonicalReviewData(key)}:${canonicalReviewData(object[key])}`).join(',')}}`;
+}
+
+export async function canonicalReviewDigest(value: unknown): Promise<string> {
+  return sha256(new TextEncoder().encode(canonicalReviewData(value)));
+}

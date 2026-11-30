@@ -1,0 +1,2194 @@
+{
+  "candidate_count": 40,
+  "issuer_authenticated": false,
+  "kind": "noticebridge-private-evidence-location-review",
+  "limitations": [
+    "A lexical match in PDF text cannot establish that the same requirement was found.",
+    "PDF text reading order and displayed layout can disagree.",
+    "OCR passages and missing text still require source-page visual inspection.",
+    "Suggested locations are never applied to the original comparison report."
+  ],
+  "proposal_status_counts": {
+    "manual_ocr_location_review": 0,
+    "native_candidate_locations": 12,
+    "no_native_candidate": 0
+  },
+  "proposals": [
+    {
+      "authority_verified": false,
+      "document_role": "original",
+      "human_visual_verification_required": true,
+      "native_page_limit_reached": false,
+      "original_extraction": "native",
+      "potential_locations": [
+        {
+          "candidate_extraction": "native",
+          "candidate_quote_sha256": "0c6182110f29732e05158162fc318b5b6f63129ea162e872a4a474927b115a08",
+          "claimed_page": 1,
+          "combined_score": 1.0,
+          "evidence_auto_corrected": false,
+          "human_visual_verification_required": true,
+          "issuer_authority_verified": false,
+          "original_source_role": "original",
+          "page_distance": 0,
+          "reference_id": "quote-5231db9782fa6aeea27011b2",
+          "suggested_bbox": [
+            54.0,
+            84.18,
+            378.04,
+            99.29
+          ],
+          "suggested_page": 1,
+          "token_order_score": 1.0,
+          "token_overlap": 1.0
+        },
+        {
+          "candidate_extraction": "native",
+          "candidate_quote_sha256": "fc46ac32217261a3281ad2f97cf7cc59c6eeb35792154ed9ffa97f8f483ff1a9",
+          "claimed_page": 1,
+          "combined_score": 0.909091,
+          "evidence_auto_corrected": false,
+          "human_visual_verification_required": true,
+          "issuer_authority_verified": false,
+          "original_source_role": "original",
+          "page_distance": 1,
+          "reference_id": "quote-5231db9782fa6aeea27011b2",
+          "suggested_bbox": [
+            54.0,
+            84.18,
+            378.04,
+            99.29
+          ],
+          "suggested_page": 2,
+          "token_order_score": 0.909091,
+          "token_overlap": 0.909091
+        },
+        {
+          "candidate_extraction": "native",
+          "candidate_quote_sha256": "b7cc4440d4b66a8ced7fa397e58656dad1745d230ad4ce856ebebc2d05ffd31c",
+          "claimed_page": 1,
+          "combined_score": 0.571429,
+          "evidence_auto_corrected": false,
+          "human_visual_verification_required": true,
+          "issuer_authority_verified": false,
+          "original_source_role": "original",
+          "page_distance": 0,
+          "reference_id": "quote-5231db9782fa6aeea27011b2",
+          "suggested_bbox": [
+            54.0,
+            154.18,
+            352.97,
+            169.29
+          ],
+          "suggested_page": 1,
+          "token_order_score": 0.571429,
+          "token_overlap": 0.571429
+        }
+      ],
+      "quote_sha256": "0c6182110f29732e05158162fc318b5b6f63129ea162e872a4a474927b115a08",
+      "reference_id": "quote-5231db9782fa6aeea27011b2",
+      "reported_bbox": [
+        54.0,
+        310.0,
+        430.0,
+        329.0
+      ],
+      "reported_page": 1,
+      "status": "native_candidate_locations"
+    },
+    {
+      "authority_verified": false,
+      "document_role": "revised",
+      "human_visual_verification_required": true,
+      "native_page_limit_reached": false,
+      "original_extraction": "native",
+      "potential_locations": [
+        {
+          "candidate_extraction": "native",
+          "candidate_quote_sha256": "c26f0b3d08197de0b4a55332c161d53ead7e570d5f400dc72ee40e6487ed968e",
+          "claimed_page": 1,
+          "combined_score": 1.0,
+          "evidence_auto_corrected": false,
+          "human_visual_verification_required": true,
+          "issuer_authority_verified": false,
+          "original_source_role": "revised",
+          "page_distance": 0,
+          "reference_id": "quote-8f997b249f2c984e9b01e0d8",
+          "suggested_bbox": [
+            54.0,
+            84.18,
+            378.04,
+            99.29
+          ],
+          "suggested_page": 1,
+          "token_order_score": 1.0,
+          "token_overlap": 1.0
+        },
+        {
+          "candidate_extraction": "native",
+          "candidate_quote_sha256": "f561a50e4a7ef9fc8fa75570c82222e3a5aeac983282c3d38acc50d9d9f02ff7",
+          "claimed_page": 1,
+          "combined_score": 0.909091,
+          "evidence_auto_corrected": false,
+          "human_visual_verification_required": true,
+          "issuer_authority_verified": false,
+          "original_source_role": "revised",
+          "page_distance": 1,
+          "reference_id": "quote-8f997b249f2c984e9b01e0d8",
+          "suggested_bbox": [
+            54.0,
+            84.18,
+            378.04,
+            99.29
+          ],
+          "suggested_page": 2,
+          "token_order_score": 0.909091,
+          "token_overlap": 0.909091
+        },
+        {
+          "candidate_extraction": "native",
+          "candidate_quote_sha256": "10eacd94ed7f7a15c9b490ca2b43f539bd997cdb0412872ce893c001abb55892",
+          "claimed_page": 1,
+          "combined_score": 0.571429,
+          "evidence_auto_corrected": false,
+          "human_visual_verification_required": true,
+          "issuer_authority_verified": false,
+          "original_source_role": "revised",
+          "page_distance": 0,
+          "reference_id": "quote-8f997b249f2c984e9b01e0d8",
+          "suggested_bbox": [
+            54.0,
+            154.18,
+            352.97,
+            169.29
+          ],
+          "suggested_page": 1,
+          "token_order_score": 0.571429,
+          "token_overlap": 0.571429
+        }
+      ],
+      "quote_sha256": "c26f0b3d08197de0b4a55332c161d53ead7e570d5f400dc72ee40e6487ed968e",
+      "reference_id": "quote-8f997b249f2c984e9b01e0d8",
+      "reported_bbox": [
+        54.0,
+        310.0,
+        430.0,
+        329.0
+      ],
+      "reported_page": 1,
+      "status": "native_candidate_locations"
+    },
+    {
+      "authority_verified": false,
+      "document_role": "original",
+      "human_visual_verification_required": true,
+      "native_page_limit_reached": false,
+      "original_extraction": "native",
+      "potential_locations": [
+        {
+          "candidate_extraction": "native",
+          "candidate_quote_sha256": "b7cc4440d4b66a8ced7fa397e58656dad1745d230ad4ce856ebebc2d05ffd31c",
+          "claimed_page": 1,
+          "combined_score": 1.0,
+          "evidence_auto_corrected": false,
+          "human_visual_verification_required": true,
+          "issuer_authority_verified": false,
+          "original_source_role": "original",
+          "page_distance": 0,
+          "reference_id": "quote-f003a51916fa964c7e9d4ebc",
+          "suggested_bbox": [
+            54.0,
+            154.18,
+            352.97,
+            169.29
+          ],
+          "suggested_page": 1,
+          "token_order_score": 1.0,
+          "token_overlap": 1.0
+        },
+        {
+          "candidate_extraction": "native",
+          "candidate_quote_sha256": "6c88f3898e6373dc67fea611491e6f8164a307c228d806cfefe29b7530c52280",
+          "claimed_page": 1,
+          "combined_score": 0.9,
+          "evidence_auto_corrected": false,
+          "human_visual_verification_required": true,
+          "issuer_authority_verified": false,
+          "original_source_role": "original",
+          "page_distance": 1,
+          "reference_id": "quote-f003a51916fa964c7e9d4ebc",
+          "suggested_bbox": [
+            54.0,
+            154.18,
+            352.97,
+            169.29
+          ],
+          "suggested_page": 2,
+          "token_order_score": 0.9,
+          "token_overlap": 0.9
+        },
+        {
+          "candidate_extraction": "native",
+          "candidate_quote_sha256": "0c6182110f29732e05158162fc318b5b6f63129ea162e872a4a474927b115a08",
+          "claimed_page": 1,
+          "combined_score": 0.571429,
+          "evidence_auto_corrected": false,
+          "human_visual_verification_required": true,
+          "issuer_authority_verified": false,
+          "original_source_role": "original",
+          "page_distance": 0,
+          "reference_id": "quote-f003a51916fa964c7e9d4ebc",
+          "suggested_bbox": [
+            54.0,
+            84.18,
+            378.04,
+            99.29
+          ],
+          "suggested_page": 1,
+          "token_order_score": 0.571429,
+          "token_overlap": 0.571429
+        }
+      ],
+      "quote_sha256": "b7cc4440d4b66a8ced7fa397e58656dad1745d230ad4ce856ebebc2d05ffd31c",
+      "reference_id": "quote-f003a51916fa964c7e9d4ebc",
+      "reported_bbox": [
+        54.0,
+        355.0,
+        440.0,
+        374.0
+      ],
+      "reported_page": 1,
+      "status": "native_candidate_locations"
+    },
+    {
+      "authority_verified": false,
+      "document_role": "revised",
+      "human_visual_verification_required": true,
+      "native_page_limit_reached": false,
+      "original_extraction": "native",
+      "potential_locations": [
+        {
+          "candidate_extraction": "native",
+          "candidate_quote_sha256": "10eacd94ed7f7a15c9b490ca2b43f539bd997cdb0412872ce893c001abb55892",
+          "claimed_page": 1,
+          "combined_score": 1.0,
+          "evidence_auto_corrected": false,
+          "human_visual_verification_required": true,
+          "issuer_authority_verified": false,
+          "original_source_role": "revised",
+          "page_distance": 0,
+          "reference_id": "quote-5448d1ba188fc503983f9f13",
+          "suggested_bbox": [
+            54.0,
+            154.18,
+            352.97,
+            169.29
+          ],
+          "suggested_page": 1,
+          "token_order_score": 1.0,
+          "token_overlap": 1.0
+        },
+        {
+          "candidate_extraction": "native",
+          "candidate_quote_sha256": "e7c5cb298d35452fd6808ea1a8c3352309ef28766b7aad22984d73df00a57c07",
+          "claimed_page": 1,
+          "combined_score": 0.9,
+          "evidence_auto_corrected": false,
+          "human_visual_verification_required": true,
+          "issuer_authority_verified": false,
+          "original_source_role": "revised",
+          "page_distance": 1,
+          "reference_id": "quote-5448d1ba188fc503983f9f13",
+          "suggested_bbox": [
+            54.0,
+            154.18,
+            352.97,
+            169.29
+          ],
+          "suggested_page": 2,
+          "token_order_score": 0.9,
+          "token_overlap": 0.9
+        },
+        {
+          "candidate_extraction": "native",
+          "candidate_quote_sha256": "c26f0b3d08197de0b4a55332c161d53ead7e570d5f400dc72ee40e6487ed968e",
+          "claimed_page": 1,
+          "combined_score": 0.571429,
+          "evidence_auto_corrected": false,
+          "human_visual_verification_required": true,
+          "issuer_authority_verified": false,
+          "original_source_role": "revised",
+          "page_distance": 0,
+          "reference_id": "quote-5448d1ba188fc503983f9f13",
+          "suggested_bbox": [
+            54.0,
+            84.18,
+            378.04,
+            99.29
+          ],
+          "suggested_page": 1,
+          "token_order_score": 0.571429,
+          "token_overlap": 0.571429
+        }
+      ],
+      "quote_sha256": "10eacd94ed7f7a15c9b490ca2b43f539bd997cdb0412872ce893c001abb55892",
+      "reference_id": "quote-5448d1ba188fc503983f9f13",
+      "reported_bbox": [
+        54.0,
+        355.0,
+        440.0,
+        374.0
+      ],
+      "reported_page": 1,
+      "status": "native_candidate_locations"
+    },
+    {
+      "authority_verified": false,
+      "document_role": "original",
+      "human_visual_verification_required": true,
+      "native_page_limit_reached": false,
+      "original_extraction": "native",
+      "potential_locations": [
+        {
+          "candidate_extraction": "native",
+          "candidate_quote_sha256": "fc46ac32217261a3281ad2f97cf7cc59c6eeb35792154ed9ffa97f8f483ff1a9",
+          "claimed_page": 2,
+          "combined_score": 1.0,
+          "evidence_auto_corrected": false,
+          "human_visual_verification_required": true,
+          "issuer_authority_verified": false,
+          "original_source_role": "original",
+          "page_distance": 0,
+          "reference_id": "quote-008e63779bb2961ee2e869bf",
+          "suggested_bbox": [
+            54.0,
+            84.18,
+            378.04,
+            99.29
+          ],
+          "suggested_page": 2,
+          "token_order_score": 1.0,
+          "token_overlap": 1.0
+        },
+        {
+          "candidate_extraction": "native",
+          "candidate_quote_sha256": "0c6182110f29732e05158162fc318b5b6f63129ea162e872a4a474927b115a08",
+          "claimed_page": 2,
+          "combined_score": 0.909091,
+          "evidence_auto_corrected": false,
+          "human_visual_verification_required": true,
+          "issuer_authority_verified": false,
+          "original_source_role": "original",
+          "page_distance": 1,
+          "reference_id": "quote-008e63779bb2961ee2e869bf",
+          "suggested_bbox": [
+            54.0,
+            84.18,
+            378.04,
+            99.29
+          ],
+          "suggested_page": 1,
+          "token_order_score": 0.909091,
+          "token_overlap": 0.909091
+        },
+        {
+          "candidate_extraction": "native",
+          "candidate_quote_sha256": "33b2339c1d7c3a7c80f801fcff4a6531015a3288357f8ac7ef6c995c8c38dea2",
+          "claimed_page": 2,
+          "combined_score": 0.909091,
+          "evidence_auto_corrected": false,
+          "human_visual_verification_required": true,
+          "issuer_authority_verified": false,
+          "original_source_role": "original",
+          "page_distance": 1,
+          "reference_id": "quote-008e63779bb2961ee2e869bf",
+          "suggested_bbox": [
+            54.0,
+            84.18,
+            378.04,
+            99.29
+          ],
+          "suggested_page": 3,
+          "token_order_score": 0.909091,
+          "token_overlap": 0.909091
+        },
+        {
+          "candidate_extraction": "native",
+          "candidate_quote_sha256": "6c88f3898e6373dc67fea611491e6f8164a307c228d806cfefe29b7530c52280",
+          "claimed_page": 2,
+          "combined_score": 0.571429,
+          "evidence_auto_corrected": false,
+          "human_visual_verification_required": true,
+          "issuer_authority_verified": false,
+          "original_source_role": "original",
+          "page_distance": 0,
+          "reference_id": "quote-008e63779bb2961ee2e869bf",
+          "suggested_bbox": [
+            54.0,
+            154.18,
+            352.97,
+            169.29
+          ],
+          "suggested_page": 2,
+          "token_order_score": 0.571429,
+          "token_overlap": 0.571429
+        }
+      ],
+      "quote_sha256": "fc46ac32217261a3281ad2f97cf7cc59c6eeb35792154ed9ffa97f8f483ff1a9",
+      "reference_id": "quote-008e63779bb2961ee2e869bf",
+      "reported_bbox": [
+        54.0,
+        310.0,
+        430.0,
+        329.0
+      ],
+      "reported_page": 2,
+      "status": "native_candidate_locations"
+    },
+    {
+      "authority_verified": false,
+      "document_role": "revised",
+      "human_visual_verification_required": true,
+      "native_page_limit_reached": false,
+      "original_extraction": "native",
+      "potential_locations": [
+        {
+          "candidate_extraction": "native",
+          "candidate_quote_sha256": "f561a50e4a7ef9fc8fa75570c82222e3a5aeac983282c3d38acc50d9d9f02ff7",
+          "claimed_page": 2,
+          "combined_score": 1.0,
+          "evidence_auto_corrected": false,
+          "human_visual_verification_required": true,
+          "issuer_authority_verified": false,
+          "original_source_role": "revised",
+          "page_distance": 0,
+          "reference_id": "quote-3ef971e686612b6fa2a3b42b",
+          "suggested_bbox": [
+            54.0,
+            84.18,
+            378.04,
+            99.29
+          ],
+          "suggested_page": 2,
+          "token_order_score": 1.0,
+          "token_overlap": 1.0
+        },
+        {
+          "candidate_extraction": "native",
+          "candidate_quote_sha256": "c26f0b3d08197de0b4a55332c161d53ead7e570d5f400dc72ee40e6487ed968e",
+          "claimed_page": 2,
+          "combined_score": 0.909091,
+          "evidence_auto_corrected": false,
+          "human_visual_verification_required": true,
+          "issuer_authority_verified": false,
+          "original_source_role": "revised",
+          "page_distance": 1,
+          "reference_id": "quote-3ef971e686612b6fa2a3b42b",
+          "suggested_bbox": [
+            54.0,
+            84.18,
+            378.04,
+            99.29
+          ],
+          "suggested_page": 1,
+          "token_order_score": 0.909091,
+          "token_overlap": 0.909091
+        },
+        {
+          "candidate_extraction": "native",
+          "candidate_quote_sha256": "cbbecb64704279b7490fe3e233259c11b421b1f4095783c9d2cb6f7f9f42e861",
+          "claimed_page": 2,
+          "combined_score": 0.909091,
+          "evidence_auto_corrected": false,
+          "human_visual_verification_required": true,
+          "issuer_authority_verified": false,
+          "original_source_role": "revised",
+          "page_distance": 1,
+          "reference_id": "quote-3ef971e686612b6fa2a3b42b",
+          "suggested_bbox": [
+            54.0,
+            84.18,
+            378.04,
+            99.29
+          ],
+          "suggested_page": 3,
+          "token_order_score": 0.909091,
+          "token_overlap": 0.909091
+        },
+        {
+          "candidate_extraction": "native",
+          "candidate_quote_sha256": "e7c5cb298d35452fd6808ea1a8c3352309ef28766b7aad22984d73df00a57c07",
+          "claimed_page": 2,
+          "combined_score": 0.571429,
+          "evidence_auto_corrected": false,
+          "human_visual_verification_required": true,
+          "issuer_authority_verified": false,
+          "original_source_role": "revised",
+          "page_distance": 0,
+          "reference_id": "quote-3ef971e686612b6fa2a3b42b",
+          "suggested_bbox": [
+            54.0,
+            154.18,
+            352.97,
+            169.29
+          ],
+          "suggested_page": 2,
+          "token_order_score": 0.571429,
+          "token_overlap": 0.571429
+        }
+      ],
+      "quote_sha256": "f561a50e4a7ef9fc8fa75570c82222e3a5aeac983282c3d38acc50d9d9f02ff7",
+      "reference_id": "quote-3ef971e686612b6fa2a3b42b",
+      "reported_bbox": [
+        54.0,
+        310.0,
+        430.0,
+        329.0
+      ],
+      "reported_page": 2,
+      "status": "native_candidate_locations"
+    },
+    {
+      "authority_verified": false,
+      "document_role": "original",
+      "human_visual_verification_required": true,
+      "native_page_limit_reached": false,
+      "original_extraction": "native",
+      "potential_locations": [
+        {
+          "candidate_extraction": "native",
+          "candidate_quote_sha256": "6c88f3898e6373dc67fea611491e6f8164a307c228d806cfefe29b7530c52280",
+          "claimed_page": 2,
+          "combined_score": 1.0,
+          "evidence_auto_corrected": false,
+          "human_visual_verification_required": true,
+          "issuer_authority_verified": false,
+          "original_source_role": "original",
+          "page_distance": 0,
+          "reference_id": "quote-bbeab9b4370b932a82191e24",
+          "suggested_bbox": [
+            54.0,
+            154.18,
+            352.97,
+            169.29
+          ],
+          "suggested_page": 2,
+          "token_order_score": 1.0,
+          "token_overlap": 1.0
+        },
+        {
+          "candidate_extraction": "native",
+          "candidate_quote_sha256": "b7cc4440d4b66a8ced7fa397e58656dad1745d230ad4ce856ebebc2d05ffd31c",
+          "claimed_page": 2,
+          "combined_score": 0.9,
+          "evidence_auto_corrected": false,
+          "human_visual_verification_required": true,
+          "issuer_authority_verified": false,
+          "original_source_role": "original",
+          "page_distance": 1,
+          "reference_id": "quote-bbeab9b4370b932a82191e24",
+          "suggested_bbox": [
+            54.0,
+            154.18,
+            352.97,
+            169.29
+          ],
+          "suggested_page": 1,
+          "token_order_score": 0.9,
+          "token_overlap": 0.9
+        },
+        {
+          "candidate_extraction": "native",
+          "candidate_quote_sha256": "0ae5da9c062f4622c1dead75f1485988ae17f6824d1bf895c5500975a4b291e9",
+          "claimed_page": 2,
+          "combined_score": 0.9,
+          "evidence_auto_corrected": false,
+          "human_visual_verification_required": true,
+          "issuer_authority_verified": false,
+          "original_source_role": "original",
+          "page_distance": 1,
+          "reference_id": "quote-bbeab9b4370b932a82191e24",
+          "suggested_bbox": [
+            54.0,
+            154.18,
+            352.97,
+            169.29
+          ],
+          "suggested_page": 3,
+          "token_order_score": 0.9,
+          "token_overlap": 0.9
+        },
+        {
+          "candidate_extraction": "native",
+          "candidate_quote_sha256": "fc46ac32217261a3281ad2f97cf7cc59c6eeb35792154ed9ffa97f8f483ff1a9",
+          "claimed_page": 2,
+          "combined_score": 0.571429,
+          "evidence_auto_corrected": false,
+          "human_visual_verification_required": true,
+          "issuer_authority_verified": false,
+          "original_source_role": "original",
+          "page_distance": 0,
+          "reference_id": "quote-bbeab9b4370b932a82191e24",
+          "suggested_bbox": [
+            54.0,
+            84.18,
+            378.04,
+            99.29
+          ],
+          "suggested_page": 2,
+          "token_order_score": 0.571429,
+          "token_overlap": 0.571429
+        }
+      ],
+      "quote_sha256": "6c88f3898e6373dc67fea611491e6f8164a307c228d806cfefe29b7530c52280",
+      "reference_id": "quote-bbeab9b4370b932a82191e24",
+      "reported_bbox": [
+        54.0,
+        355.0,
+        440.0,
+        374.0
+      ],
+      "reported_page": 2,
+      "status": "native_candidate_locations"
+    },
+    {
+      "authority_verified": false,
+      "document_role": "revised",
+      "human_visual_verification_required": true,
+      "native_page_limit_reached": false,
+      "original_extraction": "native",
+      "potential_locations": [
+        {
+          "candidate_extraction": "native",
+          "candidate_quote_sha256": "e7c5cb298d35452fd6808ea1a8c3352309ef28766b7aad22984d73df00a57c07",
+          "claimed_page": 2,
+          "combined_score": 1.0,
+          "evidence_auto_corrected": false,
+          "human_visual_verification_required": true,
+          "issuer_authority_verified": false,
+          "original_source_role": "revised",
+          "page_distance": 0,
+          "reference_id": "quote-e741b868231f23e4f08ee978",
+          "suggested_bbox": [
+            54.0,
+            154.18,
+            352.97,
+            169.29
+          ],
+          "suggested_page": 2,
+          "token_order_score": 1.0,
+          "token_overlap": 1.0
+        },
+        {
+          "candidate_extraction": "native",
+          "candidate_quote_sha256": "10eacd94ed7f7a15c9b490ca2b43f539bd997cdb0412872ce893c001abb55892",
+          "claimed_page": 2,
+          "combined_score": 0.9,
+          "evidence_auto_corrected": false,
+          "human_visual_verification_required": true,
+          "issuer_authority_verified": false,
+          "original_source_role": "revised",
+          "page_distance": 1,
+          "reference_id": "quote-e741b868231f23e4f08ee978",
+          "suggested_bbox": [
+            54.0,
+            154.18,
+            352.97,
+            169.29
+          ],
+          "suggested_page": 1,
+          "token_order_score": 0.9,
+          "token_overlap": 0.9
+        },
+        {
+          "candidate_extraction": "native",
+          "candidate_quote_sha256": "a23ccaf5296a4390e6b511fb877af10fa220d8525353a2bc73ed8c6513c21c38",
+          "claimed_page": 2,
+          "combined_score": 0.9,
+          "evidence_auto_corrected": false,
+          "human_visual_verification_required": true,
+          "issuer_authority_verified": false,
+          "original_source_role": "revised",
+          "page_distance": 1,
+          "reference_id": "quote-e741b868231f23e4f08ee978",
+          "suggested_bbox": [
+            54.0,
+            154.18,
+            352.97,
+            169.29
+          ],
+          "suggested_page": 3,
+          "token_order_score": 0.9,
+          "token_overlap": 0.9
+        },
+        {
+          "candidate_extraction": "native",
+          "candidate_quote_sha256": "f561a50e4a7ef9fc8fa75570c82222e3a5aeac983282c3d38acc50d9d9f02ff7",
+          "claimed_page": 2,
+          "combined_score": 0.571429,
+          "evidence_auto_corrected": false,
+          "human_visual_verification_required": true,
+          "issuer_authority_verified": false,
+          "original_source_role": "revised",
+          "page_distance": 0,
+          "reference_id": "quote-e741b868231f23e4f08ee978",
+          "suggested_bbox": [
+            54.0,
+            84.18,
+            378.04,
+            99.29
+          ],
+          "suggested_page": 2,
+          "token_order_score": 0.571429,
+          "token_overlap": 0.571429
+        }
+      ],
+      "quote_sha256": "e7c5cb298d35452fd6808ea1a8c3352309ef28766b7aad22984d73df00a57c07",
+      "reference_id": "quote-e741b868231f23e4f08ee978",
+      "reported_bbox": [
+        54.0,
+        355.0,
+        440.0,
+        374.0
+      ],
+      "reported_page": 2,
+      "status": "native_candidate_locations"
+    },
+    {
+      "authority_verified": false,
+      "document_role": "original",
+      "human_visual_verification_required": true,
+      "native_page_limit_reached": false,
+      "original_extraction": "native",
+      "potential_locations": [
+        {
+          "candidate_extraction": "native",
+          "candidate_quote_sha256": "33b2339c1d7c3a7c80f801fcff4a6531015a3288357f8ac7ef6c995c8c38dea2",
+          "claimed_page": 3,
+          "combined_score": 1.0,
+          "evidence_auto_corrected": false,
+          "human_visual_verification_required": true,
+          "issuer_authority_verified": false,
+          "original_source_role": "original",
+          "page_distance": 0,
+          "reference_id": "quote-421e4ee59dcb2ac641365d20",
+          "suggested_bbox": [
+            54.0,
+            84.18,
+            378.04,
+            99.29
+          ],
+          "suggested_page": 3,
+          "token_order_score": 1.0,
+          "token_overlap": 1.0
+        },
+        {
+          "candidate_extraction": "native",
+          "candidate_quote_sha256": "fc46ac32217261a3281ad2f97cf7cc59c6eeb35792154ed9ffa97f8f483ff1a9",
+          "claimed_page": 3,
+          "combined_score": 0.909091,
+          "evidence_auto_corrected": false,
+          "human_visual_verification_required": true,
+          "issuer_authority_verified": false,
+          "original_source_role": "original",
+          "page_distance": 1,
+          "reference_id": "quote-421e4ee59dcb2ac641365d20",
+          "suggested_bbox": [
+            54.0,
+            84.18,
+            378.04,
+            99.29
+          ],
+          "suggested_page": 2,
+          "token_order_score": 0.909091,
+          "token_overlap": 0.909091
+        },
+        {
+          "candidate_extraction": "native",
+          "candidate_quote_sha256": "0ae5da9c062f4622c1dead75f1485988ae17f6824d1bf895c5500975a4b291e9",
+          "claimed_page": 3,
+          "combined_score": 0.571429,
+          "evidence_auto_corrected": false,
+          "human_visual_verification_required": true,
+          "issuer_authority_verified": false,
+          "original_source_role": "original",
+          "page_distance": 0,
+          "reference_id": "quote-421e4ee59dcb2ac641365d20",
+          "suggested_bbox": [
+            54.0,
+            154.18,
+            352.97,
+            169.29
+          ],
+          "suggested_page": 3,
+          "token_order_score": 0.571429,
+          "token_overlap": 0.571429
+        }
+      ],
+      "quote_sha256": "33b2339c1d7c3a7c80f801fcff4a6531015a3288357f8ac7ef6c995c8c38dea2",
+      "reference_id": "quote-421e4ee59dcb2ac641365d20",
+      "reported_bbox": [
+        54.0,
+        310.0,
+        430.0,
+        329.0
+      ],
+      "reported_page": 3,
+      "status": "native_candidate_locations"
+    },
+    {
+      "authority_verified": false,
+      "document_role": "revised",
+      "human_visual_verification_required": true,
+      "native_page_limit_reached": false,
+      "original_extraction": "native",
+      "potential_locations": [
+        {
+          "candidate_extraction": "native",
+          "candidate_quote_sha256": "cbbecb64704279b7490fe3e233259c11b421b1f4095783c9d2cb6f7f9f42e861",
+          "claimed_page": 3,
+          "combined_score": 1.0,
+          "evidence_auto_corrected": false,
+          "human_visual_verification_required": true,
+          "issuer_authority_verified": false,
+          "original_source_role": "revised",
+          "page_distance": 0,
+          "reference_id": "quote-a58bde87db43ed872d91c3f0",
+          "suggested_bbox": [
+            54.0,
+            84.18,
+            378.04,
+            99.29
+          ],
+          "suggested_page": 3,
+          "token_order_score": 1.0,
+          "token_overlap": 1.0
+        },
+        {
+          "candidate_extraction": "native",
+          "candidate_quote_sha256": "f561a50e4a7ef9fc8fa75570c82222e3a5aeac983282c3d38acc50d9d9f02ff7",
+          "claimed_page": 3,
+          "combined_score": 0.909091,
+          "evidence_auto_corrected": false,
+          "human_visual_verification_required": true,
+          "issuer_authority_verified": false,
+          "original_source_role": "revised",
+          "page_distance": 1,
+          "reference_id": "quote-a58bde87db43ed872d91c3f0",
+          "suggested_bbox": [
+            54.0,
+            84.18,
+            378.04,
+            99.29
+          ],
+          "suggested_page": 2,
+          "token_order_score": 0.909091,
+          "token_overlap": 0.909091
+        },
+        {
+          "candidate_extraction": "native",
+          "candidate_quote_sha256": "a23ccaf5296a4390e6b511fb877af10fa220d8525353a2bc73ed8c6513c21c38",
+          "claimed_page": 3,
+          "combined_score": 0.571429,
+          "evidence_auto_corrected": false,
+          "human_visual_verification_required": true,
+          "issuer_authority_verified": false,
+          "original_source_role": "revised",
+          "page_distance": 0,
+          "reference_id": "quote-a58bde87db43ed872d91c3f0",
+          "suggested_bbox": [
+            54.0,
+            154.18,
+            352.97,
+            169.29
+          ],
+          "suggested_page": 3,
+          "token_order_score": 0.571429,
+          "token_overlap": 0.571429
+        }
+      ],
+      "quote_sha256": "cbbecb64704279b7490fe3e233259c11b421b1f4095783c9d2cb6f7f9f42e861",
+      "reference_id": "quote-a58bde87db43ed872d91c3f0",
+      "reported_bbox": [
+        54.0,
+        310.0,
+        430.0,
+        329.0
+      ],
+      "reported_page": 3,
+      "status": "native_candidate_locations"
+    },
+    {
+      "authority_verified": false,
+      "document_role": "original",
+      "human_visual_verification_required": true,
+      "native_page_limit_reached": false,
+      "original_extraction": "native",
+      "potential_locations": [
+        {
+          "candidate_extraction": "native",
+          "candidate_quote_sha256": "0ae5da9c062f4622c1dead75f1485988ae17f6824d1bf895c5500975a4b291e9",
+          "claimed_page": 3,
+          "combined_score": 1.0,
+          "evidence_auto_corrected": false,
+          "human_visual_verification_required": true,
+          "issuer_authority_verified": false,
+          "original_source_role": "original",
+          "page_distance": 0,
+          "reference_id": "quote-639df3afe4d4412c76030950",
+          "suggested_bbox": [
+            54.0,
+            154.18,
+            352.97,
+            169.29
+          ],
+          "suggested_page": 3,
+          "token_order_score": 1.0,
+          "token_overlap": 1.0
+        },
+        {
+          "candidate_extraction": "native",
+          "candidate_quote_sha256": "6c88f3898e6373dc67fea611491e6f8164a307c228d806cfefe29b7530c52280",
+          "claimed_page": 3,
+          "combined_score": 0.9,
+          "evidence_auto_corrected": false,
+          "human_visual_verification_required": true,
+          "issuer_authority_verified": false,
+          "original_source_role": "original",
+          "page_distance": 1,
+          "reference_id": "quote-639df3afe4d4412c76030950",
+          "suggested_bbox": [
+            54.0,
+            154.18,
+            352.97,
+            169.29
+          ],
+          "suggested_page": 2,
+          "token_order_score": 0.9,
+          "token_overlap": 0.9
+        },
+        {
+          "candidate_extraction": "native",
+          "candidate_quote_sha256": "33b2339c1d7c3a7c80f801fcff4a6531015a3288357f8ac7ef6c995c8c38dea2",
+          "claimed_page": 3,
+          "combined_score": 0.571429,
+          "evidence_auto_corrected": false,
+          "human_visual_verification_required": true,
+          "issuer_authority_verified": false,
+          "original_source_role": "original",
+          "page_distance": 0,
+          "reference_id": "quote-639df3afe4d4412c76030950",
+          "suggested_bbox": [
+            54.0,
+            84.18,
+            378.04,
+            99.29
+          ],
+          "suggested_page": 3,
+          "token_order_score": 0.571429,
+          "token_overlap": 0.571429
+        }
+      ],
+      "quote_sha256": "0ae5da9c062f4622c1dead75f1485988ae17f6824d1bf895c5500975a4b291e9",
+      "reference_id": "quote-639df3afe4d4412c76030950",
+      "reported_bbox": [
+        54.0,
+        355.0,
+        440.0,
+        374.0
+      ],
+      "reported_page": 3,
+      "status": "native_candidate_locations"
+    },
+    {
+      "authority_verified": false,
+      "document_role": "revised",
+      "human_visual_verification_required": true,
+      "native_page_limit_reached": false,
+      "original_extraction": "native",
+      "potential_locations": [
+        {
+          "candidate_extraction": "native",
+          "candidate_quote_sha256": "a23ccaf5296a4390e6b511fb877af10fa220d8525353a2bc73ed8c6513c21c38",
+          "claimed_page": 3,
+          "combined_score": 1.0,
+          "evidence_auto_corrected": false,
+          "human_visual_verification_required": true,
+          "issuer_authority_verified": false,
+          "original_source_role": "revised",
+          "page_distance": 0,
+          "reference_id": "quote-f02118630898d88812ddeb0a",
+          "suggested_bbox": [
+            54.0,
+            154.18,
+            352.97,
+            169.29
+          ],
+          "suggested_page": 3,
+          "token_order_score": 1.0,
+          "token_overlap": 1.0
+        },
+        {
+          "candidate_extraction": "native",
+          "candidate_quote_sha256": "e7c5cb298d35452fd6808ea1a8c3352309ef28766b7aad22984d73df00a57c07",
+          "claimed_page": 3,
+          "combined_score": 0.9,
+          "evidence_auto_corrected": false,
+          "human_visual_verification_required": true,
+          "issuer_authority_verified": false,
+          "original_source_role": "revised",
+          "page_distance": 1,
+          "reference_id": "quote-f02118630898d88812ddeb0a",
+          "suggested_bbox": [
+            54.0,
+            154.18,
+            352.97,
+            169.29
+          ],
+          "suggested_page": 2,
+          "token_order_score": 0.9,
+          "token_overlap": 0.9
+        },
+        {
+          "candidate_extraction": "native",
+          "candidate_quote_sha256": "cbbecb64704279b7490fe3e233259c11b421b1f4095783c9d2cb6f7f9f42e861",
+          "claimed_page": 3,
+          "combined_score": 0.571429,
+          "evidence_auto_corrected": false,
+          "human_visual_verification_required": true,
+          "issuer_authority_verified": false,
+          "original_source_role": "revised",
+          "page_distance": 0,
+          "reference_id": "quote-f02118630898d88812ddeb0a",
+          "suggested_bbox": [
+            54.0,
+            84.18,
+            378.04,
+            99.29
+          ],
+          "suggested_page": 3,
+          "token_order_score": 0.571429,
+          "token_overlap": 0.571429
+        }
+      ],
+      "quote_sha256": "a23ccaf5296a4390e6b511fb877af10fa220d8525353a2bc73ed8c6513c21c38",
+      "reference_id": "quote-f02118630898d88812ddeb0a",
+      "reported_bbox": [
+        54.0,
+        355.0,
+        440.0,
+        374.0
+      ],
+      "reported_page": 3,
+      "status": "native_candidate_locations"
+    }
+  ],
+  "reference_count": 12,
+  "release_approved": false,
+  "schema_version": 1,
+  "skipped_by_budget": 0,
+  "source_evidence_replaced": false,
+  "source_fingerprints": {
+    "original": "a3c9f0a7262b0214b5e6c6f08cbddcf951f698343c92756b4f4aab851bbd6964",
+    "revised": "6c43856a8ad78b16944252396b1d9d426d6c72b5c5208c0c14caa2ff56760ee8"
+  },
+  "source_roles": {
+    "original": {
+      "inspected_reference_count": 6,
+      "kind": "noticebridge-native-quotation-location-proposals",
+      "native_source_authority_verified": false,
+      "original_evidence_modified": false,
+      "proposals": [
+        {
+          "authority_verified": false,
+          "document_role": "original",
+          "human_visual_verification_required": true,
+          "native_page_limit_reached": false,
+          "original_extraction": "native",
+          "potential_locations": [
+            {
+              "candidate_extraction": "native",
+              "candidate_quote_sha256": "0c6182110f29732e05158162fc318b5b6f63129ea162e872a4a474927b115a08",
+              "claimed_page": 1,
+              "combined_score": 1.0,
+              "evidence_auto_corrected": false,
+              "human_visual_verification_required": true,
+              "issuer_authority_verified": false,
+              "original_source_role": "original",
+              "page_distance": 0,
+              "reference_id": "quote-5231db9782fa6aeea27011b2",
+              "suggested_bbox": [
+                54.0,
+                84.18,
+                378.04,
+                99.29
+              ],
+              "suggested_page": 1,
+              "token_order_score": 1.0,
+              "token_overlap": 1.0
+            },
+            {
+              "candidate_extraction": "native",
+              "candidate_quote_sha256": "fc46ac32217261a3281ad2f97cf7cc59c6eeb35792154ed9ffa97f8f483ff1a9",
+              "claimed_page": 1,
+              "combined_score": 0.909091,
+              "evidence_auto_corrected": false,
+              "human_visual_verification_required": true,
+              "issuer_authority_verified": false,
+              "original_source_role": "original",
+              "page_distance": 1,
+              "reference_id": "quote-5231db9782fa6aeea27011b2",
+              "suggested_bbox": [
+                54.0,
+                84.18,
+                378.04,
+                99.29
+              ],
+              "suggested_page": 2,
+              "token_order_score": 0.909091,
+              "token_overlap": 0.909091
+            },
+            {
+              "candidate_extraction": "native",
+              "candidate_quote_sha256": "b7cc4440d4b66a8ced7fa397e58656dad1745d230ad4ce856ebebc2d05ffd31c",
+              "claimed_page": 1,
+              "combined_score": 0.571429,
+              "evidence_auto_corrected": false,
+              "human_visual_verification_required": true,
+              "issuer_authority_verified": false,
+              "original_source_role": "original",
+              "page_distance": 0,
+              "reference_id": "quote-5231db9782fa6aeea27011b2",
+              "suggested_bbox": [
+                54.0,
+                154.18,
+                352.97,
+                169.29
+              ],
+              "suggested_page": 1,
+              "token_order_score": 0.571429,
+              "token_overlap": 0.571429
+            }
+          ],
+          "quote_sha256": "0c6182110f29732e05158162fc318b5b6f63129ea162e872a4a474927b115a08",
+          "reference_id": "quote-5231db9782fa6aeea27011b2",
+          "reported_bbox": [
+            54.0,
+            310.0,
+            430.0,
+            329.0
+          ],
+          "reported_page": 1,
+          "status": "native_candidate_locations"
+        },
+        {
+          "authority_verified": false,
+          "document_role": "original",
+          "human_visual_verification_required": true,
+          "native_page_limit_reached": false,
+          "original_extraction": "native",
+          "potential_locations": [
+            {
+              "candidate_extraction": "native",
+              "candidate_quote_sha256": "b7cc4440d4b66a8ced7fa397e58656dad1745d230ad4ce856ebebc2d05ffd31c",
+              "claimed_page": 1,
+              "combined_score": 1.0,
+              "evidence_auto_corrected": false,
+              "human_visual_verification_required": true,
+              "issuer_authority_verified": false,
+              "original_source_role": "original",
+              "page_distance": 0,
+              "reference_id": "quote-f003a51916fa964c7e9d4ebc",
+              "suggested_bbox": [
+                54.0,
+                154.18,
+                352.97,
+                169.29
+              ],
+              "suggested_page": 1,
+              "token_order_score": 1.0,
+              "token_overlap": 1.0
+            },
+            {
+              "candidate_extraction": "native",
+              "candidate_quote_sha256": "6c88f3898e6373dc67fea611491e6f8164a307c228d806cfefe29b7530c52280",
+              "claimed_page": 1,
+              "combined_score": 0.9,
+              "evidence_auto_corrected": false,
+              "human_visual_verification_required": true,
+              "issuer_authority_verified": false,
+              "original_source_role": "original",
+              "page_distance": 1,
+              "reference_id": "quote-f003a51916fa964c7e9d4ebc",
+              "suggested_bbox": [
+                54.0,
+                154.18,
+                352.97,
+                169.29
+              ],
+              "suggested_page": 2,
+              "token_order_score": 0.9,
+              "token_overlap": 0.9
+            },
+            {
+              "candidate_extraction": "native",
+              "candidate_quote_sha256": "0c6182110f29732e05158162fc318b5b6f63129ea162e872a4a474927b115a08",
+              "claimed_page": 1,
+              "combined_score": 0.571429,
+              "evidence_auto_corrected": false,
+              "human_visual_verification_required": true,
+              "issuer_authority_verified": false,
+              "original_source_role": "original",
+              "page_distance": 0,
+              "reference_id": "quote-f003a51916fa964c7e9d4ebc",
+              "suggested_bbox": [
+                54.0,
+                84.18,
+                378.04,
+                99.29
+              ],
+              "suggested_page": 1,
+              "token_order_score": 0.571429,
+              "token_overlap": 0.571429
+            }
+          ],
+          "quote_sha256": "b7cc4440d4b66a8ced7fa397e58656dad1745d230ad4ce856ebebc2d05ffd31c",
+          "reference_id": "quote-f003a51916fa964c7e9d4ebc",
+          "reported_bbox": [
+            54.0,
+            355.0,
+            440.0,
+            374.0
+          ],
+          "reported_page": 1,
+          "status": "native_candidate_locations"
+        },
+        {
+          "authority_verified": false,
+          "document_role": "original",
+          "human_visual_verification_required": true,
+          "native_page_limit_reached": false,
+          "original_extraction": "native",
+          "potential_locations": [
+            {
+              "candidate_extraction": "native",
+              "candidate_quote_sha256": "fc46ac32217261a3281ad2f97cf7cc59c6eeb35792154ed9ffa97f8f483ff1a9",
+              "claimed_page": 2,
+              "combined_score": 1.0,
+              "evidence_auto_corrected": false,
+              "human_visual_verification_required": true,
+              "issuer_authority_verified": false,
+              "original_source_role": "original",
+              "page_distance": 0,
+              "reference_id": "quote-008e63779bb2961ee2e869bf",
+              "suggested_bbox": [
+                54.0,
+                84.18,
+                378.04,
+                99.29
+              ],
+              "suggested_page": 2,
+              "token_order_score": 1.0,
+              "token_overlap": 1.0
+            },
+            {
+              "candidate_extraction": "native",
+              "candidate_quote_sha256": "0c6182110f29732e05158162fc318b5b6f63129ea162e872a4a474927b115a08",
+              "claimed_page": 2,
+              "combined_score": 0.909091,
+              "evidence_auto_corrected": false,
+              "human_visual_verification_required": true,
+              "issuer_authority_verified": false,
+              "original_source_role": "original",
+              "page_distance": 1,
+              "reference_id": "quote-008e63779bb2961ee2e869bf",
+              "suggested_bbox": [
+                54.0,
+                84.18,
+                378.04,
+                99.29
+              ],
+              "suggested_page": 1,
+              "token_order_score": 0.909091,
+              "token_overlap": 0.909091
+            },
+            {
+              "candidate_extraction": "native",
+              "candidate_quote_sha256": "33b2339c1d7c3a7c80f801fcff4a6531015a3288357f8ac7ef6c995c8c38dea2",
+              "claimed_page": 2,
+              "combined_score": 0.909091,
+              "evidence_auto_corrected": false,
+              "human_visual_verification_required": true,
+              "issuer_authority_verified": false,
+              "original_source_role": "original",
+              "page_distance": 1,
+              "reference_id": "quote-008e63779bb2961ee2e869bf",
+              "suggested_bbox": [
+                54.0,
+                84.18,
+                378.04,
+                99.29
+              ],
+              "suggested_page": 3,
+              "token_order_score": 0.909091,
+              "token_overlap": 0.909091
+            },
+            {
+              "candidate_extraction": "native",
+              "candidate_quote_sha256": "6c88f3898e6373dc67fea611491e6f8164a307c228d806cfefe29b7530c52280",
+              "claimed_page": 2,
+              "combined_score": 0.571429,
+              "evidence_auto_corrected": false,
+              "human_visual_verification_required": true,
+              "issuer_authority_verified": false,
+              "original_source_role": "original",
+              "page_distance": 0,
+              "reference_id": "quote-008e63779bb2961ee2e869bf",
+              "suggested_bbox": [
+                54.0,
+                154.18,
+                352.97,
+                169.29
+              ],
+              "suggested_page": 2,
+              "token_order_score": 0.571429,
+              "token_overlap": 0.571429
+            }
+          ],
+          "quote_sha256": "fc46ac32217261a3281ad2f97cf7cc59c6eeb35792154ed9ffa97f8f483ff1a9",
+          "reference_id": "quote-008e63779bb2961ee2e869bf",
+          "reported_bbox": [
+            54.0,
+            310.0,
+            430.0,
+            329.0
+          ],
+          "reported_page": 2,
+          "status": "native_candidate_locations"
+        },
+        {
+          "authority_verified": false,
+          "document_role": "original",
+          "human_visual_verification_required": true,
+          "native_page_limit_reached": false,
+          "original_extraction": "native",
+          "potential_locations": [
+            {
+              "candidate_extraction": "native",
+              "candidate_quote_sha256": "6c88f3898e6373dc67fea611491e6f8164a307c228d806cfefe29b7530c52280",
+              "claimed_page": 2,
+              "combined_score": 1.0,
+              "evidence_auto_corrected": false,
+              "human_visual_verification_required": true,
+              "issuer_authority_verified": false,
+              "original_source_role": "original",
+              "page_distance": 0,
+              "reference_id": "quote-bbeab9b4370b932a82191e24",
+              "suggested_bbox": [
+                54.0,
+                154.18,
+                352.97,
+                169.29
+              ],
+              "suggested_page": 2,
+              "token_order_score": 1.0,
+              "token_overlap": 1.0
+            },
+            {
+              "candidate_extraction": "native",
+              "candidate_quote_sha256": "b7cc4440d4b66a8ced7fa397e58656dad1745d230ad4ce856ebebc2d05ffd31c",
+              "claimed_page": 2,
+              "combined_score": 0.9,
+              "evidence_auto_corrected": false,
+              "human_visual_verification_required": true,
+              "issuer_authority_verified": false,
+              "original_source_role": "original",
+              "page_distance": 1,
+              "reference_id": "quote-bbeab9b4370b932a82191e24",
+              "suggested_bbox": [
+                54.0,
+                154.18,
+                352.97,
+                169.29
+              ],
+              "suggested_page": 1,
+              "token_order_score": 0.9,
+              "token_overlap": 0.9
+            },
+            {
+              "candidate_extraction": "native",
+              "candidate_quote_sha256": "0ae5da9c062f4622c1dead75f1485988ae17f6824d1bf895c5500975a4b291e9",
+              "claimed_page": 2,
+              "combined_score": 0.9,
+              "evidence_auto_corrected": false,
+              "human_visual_verification_required": true,
+              "issuer_authority_verified": false,
+              "original_source_role": "original",
+              "page_distance": 1,
+              "reference_id": "quote-bbeab9b4370b932a82191e24",
+              "suggested_bbox": [
+                54.0,
+                154.18,
+                352.97,
+                169.29
+              ],
+              "suggested_page": 3,
+              "token_order_score": 0.9,
+              "token_overlap": 0.9
+            },
+            {
+              "candidate_extraction": "native",
+              "candidate_quote_sha256": "fc46ac32217261a3281ad2f97cf7cc59c6eeb35792154ed9ffa97f8f483ff1a9",
+              "claimed_page": 2,
+              "combined_score": 0.571429,
+              "evidence_auto_corrected": false,
+              "human_visual_verification_required": true,
+              "issuer_authority_verified": false,
+              "original_source_role": "original",
+              "page_distance": 0,
+              "reference_id": "quote-bbeab9b4370b932a82191e24",
+              "suggested_bbox": [
+                54.0,
+                84.18,
+                378.04,
+                99.29
+              ],
+              "suggested_page": 2,
+              "token_order_score": 0.571429,
+              "token_overlap": 0.571429
+            }
+          ],
+          "quote_sha256": "6c88f3898e6373dc67fea611491e6f8164a307c228d806cfefe29b7530c52280",
+          "reference_id": "quote-bbeab9b4370b932a82191e24",
+          "reported_bbox": [
+            54.0,
+            355.0,
+            440.0,
+            374.0
+          ],
+          "reported_page": 2,
+          "status": "native_candidate_locations"
+        },
+        {
+          "authority_verified": false,
+          "document_role": "original",
+          "human_visual_verification_required": true,
+          "native_page_limit_reached": false,
+          "original_extraction": "native",
+          "potential_locations": [
+            {
+              "candidate_extraction": "native",
+              "candidate_quote_sha256": "33b2339c1d7c3a7c80f801fcff4a6531015a3288357f8ac7ef6c995c8c38dea2",
+              "claimed_page": 3,
+              "combined_score": 1.0,
+              "evidence_auto_corrected": false,
+              "human_visual_verification_required": true,
+              "issuer_authority_verified": false,
+              "original_source_role": "original",
+              "page_distance": 0,
+              "reference_id": "quote-421e4ee59dcb2ac641365d20",
+              "suggested_bbox": [
+                54.0,
+                84.18,
+                378.04,
+                99.29
+              ],
+              "suggested_page": 3,
+              "token_order_score": 1.0,
+              "token_overlap": 1.0
+            },
+            {
+              "candidate_extraction": "native",
+              "candidate_quote_sha256": "fc46ac32217261a3281ad2f97cf7cc59c6eeb35792154ed9ffa97f8f483ff1a9",
+              "claimed_page": 3,
+              "combined_score": 0.909091,
+              "evidence_auto_corrected": false,
+              "human_visual_verification_required": true,
+              "issuer_authority_verified": false,
+              "original_source_role": "original",
+              "page_distance": 1,
+              "reference_id": "quote-421e4ee59dcb2ac641365d20",
+              "suggested_bbox": [
+                54.0,
+                84.18,
+                378.04,
+                99.29
+              ],
+              "suggested_page": 2,
+              "token_order_score": 0.909091,
+              "token_overlap": 0.909091
+            },
+            {
+              "candidate_extraction": "native",
+              "candidate_quote_sha256": "0ae5da9c062f4622c1dead75f1485988ae17f6824d1bf895c5500975a4b291e9",
+              "claimed_page": 3,
+              "combined_score": 0.571429,
+              "evidence_auto_corrected": false,
+              "human_visual_verification_required": true,
+              "issuer_authority_verified": false,
+              "original_source_role": "original",
+              "page_distance": 0,
+              "reference_id": "quote-421e4ee59dcb2ac641365d20",
+              "suggested_bbox": [
+                54.0,
+                154.18,
+                352.97,
+                169.29
+              ],
+              "suggested_page": 3,
+              "token_order_score": 0.571429,
+              "token_overlap": 0.571429
+            }
+          ],
+          "quote_sha256": "33b2339c1d7c3a7c80f801fcff4a6531015a3288357f8ac7ef6c995c8c38dea2",
+          "reference_id": "quote-421e4ee59dcb2ac641365d20",
+          "reported_bbox": [
+            54.0,
+            310.0,
+            430.0,
+            329.0
+          ],
+          "reported_page": 3,
+          "status": "native_candidate_locations"
+        },
+        {
+          "authority_verified": false,
+          "document_role": "original",
+          "human_visual_verification_required": true,
+          "native_page_limit_reached": false,
+          "original_extraction": "native",
+          "potential_locations": [
+            {
+              "candidate_extraction": "native",
+              "candidate_quote_sha256": "0ae5da9c062f4622c1dead75f1485988ae17f6824d1bf895c5500975a4b291e9",
+              "claimed_page": 3,
+              "combined_score": 1.0,
+              "evidence_auto_corrected": false,
+              "human_visual_verification_required": true,
+              "issuer_authority_verified": false,
+              "original_source_role": "original",
+              "page_distance": 0,
+              "reference_id": "quote-639df3afe4d4412c76030950",
+              "suggested_bbox": [
+                54.0,
+                154.18,
+                352.97,
+                169.29
+              ],
+              "suggested_page": 3,
+              "token_order_score": 1.0,
+              "token_overlap": 1.0
+            },
+            {
+              "candidate_extraction": "native",
+              "candidate_quote_sha256": "6c88f3898e6373dc67fea611491e6f8164a307c228d806cfefe29b7530c52280",
+              "claimed_page": 3,
+              "combined_score": 0.9,
+              "evidence_auto_corrected": false,
+              "human_visual_verification_required": true,
+              "issuer_authority_verified": false,
+              "original_source_role": "original",
+              "page_distance": 1,
+              "reference_id": "quote-639df3afe4d4412c76030950",
+              "suggested_bbox": [
+                54.0,
+                154.18,
+                352.97,
+                169.29
+              ],
+              "suggested_page": 2,
+              "token_order_score": 0.9,
+              "token_overlap": 0.9
+            },
+            {
+              "candidate_extraction": "native",
+              "candidate_quote_sha256": "33b2339c1d7c3a7c80f801fcff4a6531015a3288357f8ac7ef6c995c8c38dea2",
+              "claimed_page": 3,
+              "combined_score": 0.571429,
+              "evidence_auto_corrected": false,
+              "human_visual_verification_required": true,
+              "issuer_authority_verified": false,
+              "original_source_role": "original",
+              "page_distance": 0,
+              "reference_id": "quote-639df3afe4d4412c76030950",
+              "suggested_bbox": [
+                54.0,
+                84.18,
+                378.04,
+                99.29
+              ],
+              "suggested_page": 3,
+              "token_order_score": 0.571429,
+              "token_overlap": 0.571429
+            }
+          ],
+          "quote_sha256": "0ae5da9c062f4622c1dead75f1485988ae17f6824d1bf895c5500975a4b291e9",
+          "reference_id": "quote-639df3afe4d4412c76030950",
+          "reported_bbox": [
+            54.0,
+            355.0,
+            440.0,
+            374.0
+          ],
+          "reported_page": 3,
+          "status": "native_candidate_locations"
+        }
+      ],
+      "release_approved": false,
+      "schema_version": 1,
+      "source_page_count": 3,
+      "source_role": "original",
+      "source_sha256": "a3c9f0a7262b0214b5e6c6f08cbddcf951f698343c92756b4f4aab851bbd6964",
+      "truncated_page_count": 0
+    },
+    "revised": {
+      "inspected_reference_count": 6,
+      "kind": "noticebridge-native-quotation-location-proposals",
+      "native_source_authority_verified": false,
+      "original_evidence_modified": false,
+      "proposals": [
+        {
+          "authority_verified": false,
+          "document_role": "revised",
+          "human_visual_verification_required": true,
+          "native_page_limit_reached": false,
+          "original_extraction": "native",
+          "potential_locations": [
+            {
+              "candidate_extraction": "native",
+              "candidate_quote_sha256": "c26f0b3d08197de0b4a55332c161d53ead7e570d5f400dc72ee40e6487ed968e",
+              "claimed_page": 1,
+              "combined_score": 1.0,
+              "evidence_auto_corrected": false,
+              "human_visual_verification_required": true,
+              "issuer_authority_verified": false,
+              "original_source_role": "revised",
+              "page_distance": 0,
+              "reference_id": "quote-8f997b249f2c984e9b01e0d8",
+              "suggested_bbox": [
+                54.0,
+                84.18,
+                378.04,
+                99.29
+              ],
+              "suggested_page": 1,
+              "token_order_score": 1.0,
+              "token_overlap": 1.0
+            },
+            {
+              "candidate_extraction": "native",
+              "candidate_quote_sha256": "f561a50e4a7ef9fc8fa75570c82222e3a5aeac983282c3d38acc50d9d9f02ff7",
+              "claimed_page": 1,
+              "combined_score": 0.909091,
+              "evidence_auto_corrected": false,
+              "human_visual_verification_required": true,
+              "issuer_authority_verified": false,
+              "original_source_role": "revised",
+              "page_distance": 1,
+              "reference_id": "quote-8f997b249f2c984e9b01e0d8",
+              "suggested_bbox": [
+                54.0,
+                84.18,
+                378.04,
+                99.29
+              ],
+              "suggested_page": 2,
+              "token_order_score": 0.909091,
+              "token_overlap": 0.909091
+            },
+            {
+              "candidate_extraction": "native",
+              "candidate_quote_sha256": "10eacd94ed7f7a15c9b490ca2b43f539bd997cdb0412872ce893c001abb55892",
+              "claimed_page": 1,
+              "combined_score": 0.571429,
+              "evidence_auto_corrected": false,
+              "human_visual_verification_required": true,
+              "issuer_authority_verified": false,
+              "original_source_role": "revised",
+              "page_distance": 0,
+              "reference_id": "quote-8f997b249f2c984e9b01e0d8",
+              "suggested_bbox": [
+                54.0,
+                154.18,
+                352.97,
+                169.29
+              ],
+              "suggested_page": 1,
+              "token_order_score": 0.571429,
+              "token_overlap": 0.571429
+            }
+          ],
+          "quote_sha256": "c26f0b3d08197de0b4a55332c161d53ead7e570d5f400dc72ee40e6487ed968e",
+          "reference_id": "quote-8f997b249f2c984e9b01e0d8",
+          "reported_bbox": [
+            54.0,
+            310.0,
+            430.0,
+            329.0
+          ],
+          "reported_page": 1,
+          "status": "native_candidate_locations"
+        },
+        {
+          "authority_verified": false,
+          "document_role": "revised",
+          "human_visual_verification_required": true,
+          "native_page_limit_reached": false,
+          "original_extraction": "native",
+          "potential_locations": [
+            {
+              "candidate_extraction": "native",
+              "candidate_quote_sha256": "10eacd94ed7f7a15c9b490ca2b43f539bd997cdb0412872ce893c001abb55892",
+              "claimed_page": 1,
+              "combined_score": 1.0,
+              "evidence_auto_corrected": false,
+              "human_visual_verification_required": true,
+              "issuer_authority_verified": false,
+              "original_source_role": "revised",
+              "page_distance": 0,
+              "reference_id": "quote-5448d1ba188fc503983f9f13",
+              "suggested_bbox": [
+                54.0,
+                154.18,
+                352.97,
+                169.29
+              ],
+              "suggested_page": 1,
+              "token_order_score": 1.0,
+              "token_overlap": 1.0
+            },
+            {
+              "candidate_extraction": "native",
+              "candidate_quote_sha256": "e7c5cb298d35452fd6808ea1a8c3352309ef28766b7aad22984d73df00a57c07",
+              "claimed_page": 1,
+              "combined_score": 0.9,
+              "evidence_auto_corrected": false,
+              "human_visual_verification_required": true,
+              "issuer_authority_verified": false,
+              "original_source_role": "revised",
+              "page_distance": 1,
+              "reference_id": "quote-5448d1ba188fc503983f9f13",
+              "suggested_bbox": [
+                54.0,
+                154.18,
+                352.97,
+                169.29
+              ],
+              "suggested_page": 2,
+              "token_order_score": 0.9,
+              "token_overlap": 0.9
+            },
+            {
+              "candidate_extraction": "native",
+              "candidate_quote_sha256": "c26f0b3d08197de0b4a55332c161d53ead7e570d5f400dc72ee40e6487ed968e",
+              "claimed_page": 1,
+              "combined_score": 0.571429,
+              "evidence_auto_corrected": false,
+              "human_visual_verification_required": true,
+              "issuer_authority_verified": false,
+              "original_source_role": "revised",
+              "page_distance": 0,
+              "reference_id": "quote-5448d1ba188fc503983f9f13",
+              "suggested_bbox": [
+                54.0,
+                84.18,
+                378.04,
+                99.29
+              ],
+              "suggested_page": 1,
+              "token_order_score": 0.571429,
+              "token_overlap": 0.571429
+            }
+          ],
+          "quote_sha256": "10eacd94ed7f7a15c9b490ca2b43f539bd997cdb0412872ce893c001abb55892",
+          "reference_id": "quote-5448d1ba188fc503983f9f13",
+          "reported_bbox": [
+            54.0,
+            355.0,
+            440.0,
+            374.0
+          ],
+          "reported_page": 1,
+          "status": "native_candidate_locations"
+        },
+        {
+          "authority_verified": false,
+          "document_role": "revised",
+          "human_visual_verification_required": true,
+          "native_page_limit_reached": false,
+          "original_extraction": "native",
+          "potential_locations": [
+            {
+              "candidate_extraction": "native",
+              "candidate_quote_sha256": "f561a50e4a7ef9fc8fa75570c82222e3a5aeac983282c3d38acc50d9d9f02ff7",
+              "claimed_page": 2,
+              "combined_score": 1.0,
+              "evidence_auto_corrected": false,
+              "human_visual_verification_required": true,
+              "issuer_authority_verified": false,
+              "original_source_role": "revised",
+              "page_distance": 0,
+              "reference_id": "quote-3ef971e686612b6fa2a3b42b",
+              "suggested_bbox": [
+                54.0,
+                84.18,
+                378.04,
+                99.29
+              ],
+              "suggested_page": 2,
+              "token_order_score": 1.0,
+              "token_overlap": 1.0
+            },
+            {
+              "candidate_extraction": "native",
+              "candidate_quote_sha256": "c26f0b3d08197de0b4a55332c161d53ead7e570d5f400dc72ee40e6487ed968e",
+              "claimed_page": 2,
+              "combined_score": 0.909091,
+              "evidence_auto_corrected": false,
+              "human_visual_verification_required": true,
+              "issuer_authority_verified": false,
+              "original_source_role": "revised",
+              "page_distance": 1,
+              "reference_id": "quote-3ef971e686612b6fa2a3b42b",
+              "suggested_bbox": [
+                54.0,
+                84.18,
+                378.04,
+                99.29
+              ],
+              "suggested_page": 1,
+              "token_order_score": 0.909091,
+              "token_overlap": 0.909091
+            },
+            {
+              "candidate_extraction": "native",
+              "candidate_quote_sha256": "cbbecb64704279b7490fe3e233259c11b421b1f4095783c9d2cb6f7f9f42e861",
+              "claimed_page": 2,
+              "combined_score": 0.909091,
+              "evidence_auto_corrected": false,
+              "human_visual_verification_required": true,
+              "issuer_authority_verified": false,
+              "original_source_role": "revised",
+              "page_distance": 1,
+              "reference_id": "quote-3ef971e686612b6fa2a3b42b",
+              "suggested_bbox": [
+                54.0,
+                84.18,
+                378.04,
+                99.29
+              ],
+              "suggested_page": 3,
+              "token_order_score": 0.909091,
+              "token_overlap": 0.909091
+            },
+            {
+              "candidate_extraction": "native",
+              "candidate_quote_sha256": "e7c5cb298d35452fd6808ea1a8c3352309ef28766b7aad22984d73df00a57c07",
+              "claimed_page": 2,
+              "combined_score": 0.571429,
+              "evidence_auto_corrected": false,
+              "human_visual_verification_required": true,
+              "issuer_authority_verified": false,
+              "original_source_role": "revised",
+              "page_distance": 0,
+              "reference_id": "quote-3ef971e686612b6fa2a3b42b",
+              "suggested_bbox": [
+                54.0,
+                154.18,
+                352.97,
+                169.29
+              ],
+              "suggested_page": 2,
+              "token_order_score": 0.571429,
+              "token_overlap": 0.571429
+            }
+          ],
+          "quote_sha256": "f561a50e4a7ef9fc8fa75570c82222e3a5aeac983282c3d38acc50d9d9f02ff7",
+          "reference_id": "quote-3ef971e686612b6fa2a3b42b",
+          "reported_bbox": [
+            54.0,
+            310.0,
+            430.0,
+            329.0
+          ],
+          "reported_page": 2,
+          "status": "native_candidate_locations"
+        },
+        {
+          "authority_verified": false,
+          "document_role": "revised",
+          "human_visual_verification_required": true,
+          "native_page_limit_reached": false,
+          "original_extraction": "native",
+          "potential_locations": [
+            {
+              "candidate_extraction": "native",
+              "candidate_quote_sha256": "e7c5cb298d35452fd6808ea1a8c3352309ef28766b7aad22984d73df00a57c07",
+              "claimed_page": 2,
+              "combined_score": 1.0,
+              "evidence_auto_corrected": false,
+              "human_visual_verification_required": true,
+              "issuer_authority_verified": false,
+              "original_source_role": "revised",
+              "page_distance": 0,
+              "reference_id": "quote-e741b868231f23e4f08ee978",
+              "suggested_bbox": [
+                54.0,
+                154.18,
+                352.97,
+                169.29
+              ],
+              "suggested_page": 2,
+              "token_order_score": 1.0,
+              "token_overlap": 1.0
+            },
+            {
+              "candidate_extraction": "native",
+              "candidate_quote_sha256": "10eacd94ed7f7a15c9b490ca2b43f539bd997cdb0412872ce893c001abb55892",
+              "claimed_page": 2,
+              "combined_score": 0.9,
+              "evidence_auto_corrected": false,
+              "human_visual_verification_required": true,
+              "issuer_authority_verified": false,
+              "original_source_role": "revised",
+              "page_distance": 1,
+              "reference_id": "quote-e741b868231f23e4f08ee978",
+              "suggested_bbox": [
+                54.0,
+                154.18,
+                352.97,
+                169.29
+              ],
+              "suggested_page": 1,
+              "token_order_score": 0.9,
+              "token_overlap": 0.9
+            },
+            {
+              "candidate_extraction": "native",
+              "candidate_quote_sha256": "a23ccaf5296a4390e6b511fb877af10fa220d8525353a2bc73ed8c6513c21c38",
+              "claimed_page": 2,
+              "combined_score": 0.9,
+              "evidence_auto_corrected": false,
+              "human_visual_verification_required": true,
+              "issuer_authority_verified": false,
+              "original_source_role": "revised",
+              "page_distance": 1,
+              "reference_id": "quote-e741b868231f23e4f08ee978",
+              "suggested_bbox": [
+                54.0,
+                154.18,
+                352.97,
+                169.29
+              ],
+              "suggested_page": 3,
+              "token_order_score": 0.9,
+              "token_overlap": 0.9
+            },
+            {
+              "candidate_extraction": "native",
+              "candidate_quote_sha256": "f561a50e4a7ef9fc8fa75570c82222e3a5aeac983282c3d38acc50d9d9f02ff7",
+              "claimed_page": 2,
+              "combined_score": 0.571429,
+              "evidence_auto_corrected": false,
+              "human_visual_verification_required": true,
+              "issuer_authority_verified": false,
+              "original_source_role": "revised",
+              "page_distance": 0,
+              "reference_id": "quote-e741b868231f23e4f08ee978",
+              "suggested_bbox": [
+                54.0,
+                84.18,
+                378.04,
+                99.29
+              ],
+              "suggested_page": 2,
+              "token_order_score": 0.571429,
+              "token_overlap": 0.571429
+            }
+          ],
+          "quote_sha256": "e7c5cb298d35452fd6808ea1a8c3352309ef28766b7aad22984d73df00a57c07",
+          "reference_id": "quote-e741b868231f23e4f08ee978",
+          "reported_bbox": [
+            54.0,
+            355.0,
+            440.0,
+            374.0
+          ],
+          "reported_page": 2,
+          "status": "native_candidate_locations"
+        },
+        {
+          "authority_verified": false,
+          "document_role": "revised",
+          "human_visual_verification_required": true,
+          "native_page_limit_reached": false,
+          "original_extraction": "native",
+          "potential_locations": [
+            {
+              "candidate_extraction": "native",
+              "candidate_quote_sha256": "cbbecb64704279b7490fe3e233259c11b421b1f4095783c9d2cb6f7f9f42e861",
+              "claimed_page": 3,
+              "combined_score": 1.0,
+              "evidence_auto_corrected": false,
+              "human_visual_verification_required": true,
+              "issuer_authority_verified": false,
+              "original_source_role": "revised",
+              "page_distance": 0,
+              "reference_id": "quote-a58bde87db43ed872d91c3f0",
+              "suggested_bbox": [
+                54.0,
+                84.18,
+                378.04,
+                99.29
+              ],
+              "suggested_page": 3,
+              "token_order_score": 1.0,
+              "token_overlap": 1.0
+            },
+            {
+              "candidate_extraction": "native",
+              "candidate_quote_sha256": "f561a50e4a7ef9fc8fa75570c82222e3a5aeac983282c3d38acc50d9d9f02ff7",
+              "claimed_page": 3,
+              "combined_score": 0.909091,
+              "evidence_auto_corrected": false,
+              "human_visual_verification_required": true,
+              "issuer_authority_verified": false,
+              "original_source_role": "revised",
+              "page_distance": 1,
+              "reference_id": "quote-a58bde87db43ed872d91c3f0",
+              "suggested_bbox": [
+                54.0,
+                84.18,
+                378.04,
+                99.29
+              ],
+              "suggested_page": 2,
+              "token_order_score": 0.909091,
+              "token_overlap": 0.909091
+            },
+            {
+              "candidate_extraction": "native",
+              "candidate_quote_sha256": "a23ccaf5296a4390e6b511fb877af10fa220d8525353a2bc73ed8c6513c21c38",
+              "claimed_page": 3,
+              "combined_score": 0.571429,
+              "evidence_auto_corrected": false,
+              "human_visual_verification_required": true,
+              "issuer_authority_verified": false,
+              "original_source_role": "revised",
+              "page_distance": 0,
+              "reference_id": "quote-a58bde87db43ed872d91c3f0",
+              "suggested_bbox": [
+                54.0,
+                154.18,
+                352.97,
+                169.29
+              ],
+              "suggested_page": 3,
+              "token_order_score": 0.571429,
+              "token_overlap": 0.571429
+            }
+          ],
+          "quote_sha256": "cbbecb64704279b7490fe3e233259c11b421b1f4095783c9d2cb6f7f9f42e861",
+          "reference_id": "quote-a58bde87db43ed872d91c3f0",
+          "reported_bbox": [
+            54.0,
+            310.0,
+            430.0,
+            329.0
+          ],
+          "reported_page": 3,
+          "status": "native_candidate_locations"
+        },
+        {
+          "authority_verified": false,
+          "document_role": "revised",
+          "human_visual_verification_required": true,
+          "native_page_limit_reached": false,
+          "original_extraction": "native",
+          "potential_locations": [
+            {
+              "candidate_extraction": "native",
+              "candidate_quote_sha256": "a23ccaf5296a4390e6b511fb877af10fa220d8525353a2bc73ed8c6513c21c38",
+              "claimed_page": 3,
+              "combined_score": 1.0,
+              "evidence_auto_corrected": false,
+              "human_visual_verification_required": true,
+              "issuer_authority_verified": false,
+              "original_source_role": "revised",
+              "page_distance": 0,
+              "reference_id": "quote-f02118630898d88812ddeb0a",
+              "suggested_bbox": [
+                54.0,
+                154.18,
+                352.97,
+                169.29
+              ],
+              "suggested_page": 3,
+              "token_order_score": 1.0,
+              "token_overlap": 1.0
+            },
+            {
+              "candidate_extraction": "native",
+              "candidate_quote_sha256": "e7c5cb298d35452fd6808ea1a8c3352309ef28766b7aad22984d73df00a57c07",
+              "claimed_page": 3,
+              "combined_score": 0.9,
+              "evidence_auto_corrected": false,
+              "human_visual_verification_required": true,
+              "issuer_authority_verified": false,
+              "original_source_role": "revised",
+              "page_distance": 1,
+              "reference_id": "quote-f02118630898d88812ddeb0a",
+              "suggested_bbox": [
+                54.0,
+                154.18,
+                352.97,
+                169.29
+              ],
+              "suggested_page": 2,
+              "token_order_score": 0.9,
+              "token_overlap": 0.9
+            },
+            {
+              "candidate_extraction": "native",
+              "candidate_quote_sha256": "cbbecb64704279b7490fe3e233259c11b421b1f4095783c9d2cb6f7f9f42e861",
+              "claimed_page": 3,
+              "combined_score": 0.571429,
+              "evidence_auto_corrected": false,
+              "human_visual_verification_required": true,
+              "issuer_authority_verified": false,
+              "original_source_role": "revised",
+              "page_distance": 0,
+              "reference_id": "quote-f02118630898d88812ddeb0a",
+              "suggested_bbox": [
+                54.0,
+                84.18,
+                378.04,
+                99.29
+              ],
+              "suggested_page": 3,
+              "token_order_score": 0.571429,
+              "token_overlap": 0.571429
+            }
+          ],
+          "quote_sha256": "a23ccaf5296a4390e6b511fb877af10fa220d8525353a2bc73ed8c6513c21c38",
+          "reference_id": "quote-f02118630898d88812ddeb0a",
+          "reported_bbox": [
+            54.0,
+            355.0,
+            440.0,
+            374.0
+          ],
+          "reported_page": 3,
+          "status": "native_candidate_locations"
+        }
+      ],
+      "release_approved": false,
+      "schema_version": 1,
+      "source_page_count": 3,
+      "source_role": "revised",
+      "source_sha256": "6c43856a8ad78b16944252396b1d9d426d6c72b5c5208c0c14caa2ff56760ee8",
+      "truncated_page_count": 0
+    }
+  },
+  "truncated_source_pages": 0
+}

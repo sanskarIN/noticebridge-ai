@@ -1,0 +1,2 @@
+# PDF fixtures are binary assets, not human-readable source diffs.
+*.pdf binary

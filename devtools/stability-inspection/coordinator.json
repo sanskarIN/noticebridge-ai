@@ -1,0 +1,80 @@
+{
+  "kind": "noticebridge-private-blinded-stability-inspection-coordinator-index",
+  "schema_version": 1,
+  "source_fingerprints": {
+    "original": "0682c5f2076f099c34cfdd15a9e063849ed437a49677e6fcc5b4198c76575be5",
+    "revised": "1e4de31f94535968f4e4ca8fd577a4598e984bc5c89dae095924e944c121c7a3"
+  },
+  "case_count": 3,
+  "analysis_series_sha256": "d36200020bb1bbdcb93bdd8c850cdb323f99d9aeb1ceca5582b8d8f72d562b08",
+  "source_cases": [
+    {
+      "case_id": "inspection-137fb03cf79aa3051e81ec40",
+      "evidence_sha256": "5c4ce970be482c911df124932d474c7161cffdf30bbf1cf4644c5585e994fa64",
+      "risk_flags": [
+        "changed_machine_conclusion",
+        "status_changed"
+      ],
+      "review_priority": 5,
+      "latest_known_status": "confirmed_change",
+      "source_roles_and_pages": [
+        {
+          "role": "original",
+          "page": 1,
+          "extraction": "native"
+        },
+        {
+          "role": "revised",
+          "page": 1,
+          "extraction": "native"
+        }
+      ]
+    },
+    {
+      "case_id": "inspection-1ef5b585fdda6e04bdb6b237",
+      "evidence_sha256": "47957c47f07ab2e595f5a892153dd68e2ce21026d1b4bd9d668dce8c64d63c2a",
+      "risk_flags": [
+        "intermittent_evidence"
+      ],
+      "review_priority": 4,
+      "latest_known_status": "missing_information",
+      "source_roles_and_pages": [
+        {
+          "role": "revised",
+          "page": 1,
+          "extraction": "native"
+        }
+      ]
+    },
+    {
+      "case_id": "inspection-7fcb977ca2e8dfb0dea8179e",
+      "evidence_sha256": "739127f25ab24e2cc0c90b4cf482c5f00d20bc787078db02b491b3ebf90ea5b4",
+      "risk_flags": [],
+      "review_priority": 0,
+      "latest_known_status": "confirmed_change",
+      "source_roles_and_pages": [
+        {
+          "role": "original",
+          "page": 1,
+          "extraction": "native"
+        },
+        {
+          "role": "revised",
+          "page": 1,
+          "extraction": "native"
+        }
+      ]
+    }
+  ],
+  "source_case_map_sha256": "56ba82438696ded662b360621ba3402cf463e4a51a05a7550a770d229ba8bc87",
+  "reviewers": [
+    "reviewer-a",
+    "reviewer-b"
+  ],
+  "authority_verified": false,
+  "release_approved": false,
+  "packet_fingerprints": {
+    "reviewer-a": "78e1667946793c180f262a4aaff02f046abae12d2e71901d6b449c1c372f0c6b",
+    "reviewer-b": "9f5e9d1eb094bb9263e1460956a4842164c91a231026daa7b69aebda65386087"
+  }
+}

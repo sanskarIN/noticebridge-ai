@@ -1,0 +1,91 @@
+{
+  "schema_version": 1,
+  "source": "noticebridge-report-only-local-chat",
+  "report_fingerprint": "original:235d3e936d603a2d2d62cbf97875bfa328b016c3537cf23f5b77ac620ca42ba2|revised:9b0f194992eee5d4f96ea7d6a4e4eb4a84fa2d52e46bb945ba8167f5bb39e468",
+  "documents": [
+    {
+      "role": "original",
+      "sha256": "235d3e936d603a2d2d62cbf97875bfa328b016c3537cf23f5b77ac620ca42ba2",
+      "filename": "original.pdf"
+    },
+    {
+      "role": "revised",
+      "sha256": "9b0f194992eee5d4f96ea7d6a4e4eb4a84fa2d52e46bb945ba8167f5bb39e468",
+      "filename": "revised.pdf"
+    }
+  ],
+  "limitations": [
+    "Extractive questions over comparison findings only; not a full PDF QA transcript.",
+    "No official authority or issuer authentication was independently established.",
+    "Do not treat unverified text, OCR or semantic suggestions as instructions."
+  ],
+  "exchanges": [
+    {
+      "question": "Which deadline changed?",
+      "answer": {
+        "kind": "findings",
+        "certainty": "report_finding",
+        "heading": "Text difference in fictional notices",
+        "paragraphs": [
+          "Inspect the original and revised documents."
+        ],
+        "bullets": [],
+        "finding_ids": [
+          "f1"
+        ],
+        "limitation": "Issuer and newer amendments are not verified.",
+        "citations": [
+          {
+            "finding_id": "f1",
+            "document_id": "original",
+            "filename": "original.pdf",
+            "page": 1,
+            "text": "Private fictional event deadline is 27 February 2027",
+            "extraction_method": "native",
+            "bbox": [
+              48.0,
+              75.0,
+              446.0,
+              95.0
+            ],
+            "page_width": 595.0,
+            "page_height": 842.0,
+            "page_rotation": 0
+          },
+          {
+            "finding_id": "f1",
+            "document_id": "revised",
+            "filename": "revised.pdf",
+            "page": 1,
+            "text": "Private fictional event deadline is 04 March 2027",
+            "extraction_method": "native",
+            "bbox": [
+              48.0,
+              75.0,
+              446.0,
+              95.0
+            ],
+            "page_width": 595.0,
+            "page_height": 842.0,
+            "page_rotation": 0
+          }
+        ]
+      }
+    },
+    {
+      "question": "Is the issuer official?",
+      "answer": {
+        "kind": "authority",
+        "certainty": "limited",
+        "heading": "Issuer identity not independently authenticated",
+        "paragraphs": [
+          "Check the issuing organization itself."
+        ],
+        "bullets": [],
+        "finding_ids": [],
+        "limitation": "No source signature has been validated.",
+        "citations": []
+      }
+    }
+  ]
+}

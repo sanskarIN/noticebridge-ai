@@ -1,0 +1,175 @@
+import { expect, test } from '@playwright/test';
+import { resolve } from 'node:path';
+import { readFile } from 'node:fs/promises';
+
+const FIXTURE_ROOT = resolve(__dirname, '../../devtools/corrections');
+const PACKET = resolve(FIXTURE_ROOT, 'real-packet.json');
+const ORIGINAL = resolve(FIXTURE_ROOT, 'real-original.pdf');
+const REVISED = resolve(FIXTURE_ROOT, 'real-revised.pdf');
+
+async function openPacket(page: import('@playwright/test').Page) {
+  await page.goto('/source-corrections.html');
+  await page.getByLabel('1. Blinded source packet').setInputFiles(PACKET);
+  await expect(page.getByRole('heading', { name: /flag one exact PDF source quotation/i }))
+    .toBeVisible();
+}
+
+async function createIssue(page: import('@playwright/test').Page, note = 'Review page context carefully') {
+  await page.getByLabel('Manual source-review note (private)').fill(note);
+  await page.getByRole('button', { name: 'Record source anomaly' }).click();
+  await expect(page.getByText('source-issue-000001')).toBeVisible();
+}
+
+test.describe('Private source correction workbench', () => {
+  test('starts without a source report or official authority claims', async ({ page }) => {
+    await page.goto('/source-corrections.html');
+    await expect(page.getByRole('heading', { name: /flag source evidence for manual correction/i }))
+      .toBeVisible();
+    await expect(page.getByText(/No private source review packet loaded/)).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Recorded source anomalies' })).toHaveCount(0);
+    await expect(page.getByLabel('2. Restore a previous anomaly ledger (optional)')).toBeDisabled();
+    await expect(page.getByText(/does not verify reviewer identity/i)).toBeVisible();
+  });
+
+  test('loads a blinded packet, lists source cases and exact page references', async ({ page }) => {
+    await openPacket(page);
+    await expect(page.getByText(/5 source cases/)).toBeVisible();
+    await expect(page.getByText(/original PDF not verified/)).toBeVisible();
+    await expect(page.getByLabel('Source case')).toBeEnabled();
+    await expect(page.getByLabel('Quoted source')).toBeEnabled();
+    await expect(page.locator('blockquote').first()).toBeVisible();
+  });
+
+  test('rejects a damaged blinded packet without revealing source text in errors', async ({ page }) => {
+    await page.goto('/source-corrections.html');
+    await page.getByLabel('1. Blinded source packet').setInputFiles({
+      name: 'invalid.json', mimeType: 'application/json', buffer: Buffer.from('{"cases":[]}'),
+    });
+    await expect(page.getByRole('alert')).toBeVisible();
+    await expect(page.getByRole('heading', { name: /flag one exact PDF source quotation/i }))
+      .toHaveCount(0);
+  });
+
+  test('flags a source anomaly without modifying the original PDF', async ({ page }) => {
+    await openPacket(page);
+    await createIssue(page);
+    await expect(page.getByText('1 matching anomaly records')).toBeVisible();
+    await expect(page.getByText('Review page context carefully')).toBeVisible();
+    const originalBytes = await readFile(ORIGINAL);
+    expect(originalBytes.subarray(0, 5).toString('ascii')).toBe('%PDF-');
+  });
+
+  test('must not close an anomaly without verifying a source PDF', async ({ page }) => {
+    await openPacket(page);
+    await createIssue(page);
+    await page.getByRole('button', { name: 'Add manual follow-up' }).click();
+    await page.getByLabel('Review note').fill('The PDF source needs page inspection');
+    await expect(page.getByText(/Load and verify the matching source PDF before closing/))
+      .toBeVisible();
+    await expect(page.getByRole('button', { name: 'Record manual closure' })).toBeDisabled();
+  });
+
+  test('supports source-linked closure only after manual attestation', async ({ page }) => {
+    await openPacket(page);
+    await createIssue(page);
+    await page.getByLabel('Original notice PDF (hash and page count checked)')
+      .setInputFiles(ORIGINAL);
+    await expect(page.getByText(/original PDF verified/)).toBeVisible();
+    await page.getByRole('button', { name: 'Add manual follow-up' }).click();
+    await page.getByLabel('Review note').fill('I checked the matching source page');
+    const close = page.getByRole('button', { name: 'Record manual closure' });
+    await expect(close).toBeDisabled();
+    await page.getByRole('checkbox', { name: /I personally inspected the matching source PDF page/ })
+      .check();
+    await expect(close).toBeEnabled();
+    await close.click();
+    await expect(page.getByText(/Recorded as closed/)).toBeVisible();
+    await expect(page.getByText(/This is not an official source verification/)).toBeVisible();
+  });
+
+  test('can reopen a previously closed anomaly with an explanation', async ({ page }) => {
+    await openPacket(page);
+    await createIssue(page);
+    await page.getByLabel('Original notice PDF (hash and page count checked)').setInputFiles(ORIGINAL);
+    await expect(page.getByText(/original PDF verified/)).toBeVisible();
+    await page.getByRole('button', { name: 'Add manual follow-up' }).click();
+    await page.getByLabel('Review note').fill('Inspected the PDF page manually');
+    await page.getByRole('checkbox', { name: /I personally inspected/ }).check();
+    await page.getByRole('button', { name: 'Record manual closure' }).click();
+    await page.getByRole('button', { name: 'Add manual follow-up' }).click();
+    await page.getByLabel('Review note').fill('Additional source context requires review');
+    await page.getByRole('button', { name: 'Reopen for inspection' }).click();
+    await expect(page.getByText('Needs review', { exact: true }).first()).toBeVisible();
+  });
+
+  test('source PDF fingerprint mismatch remains unavailable for inspection', async ({ page }) => {
+    await openPacket(page);
+    await createIssue(page);
+    await page.getByLabel('Original notice PDF (hash and page count checked)')
+      .setInputFiles(REVISED);
+    await expect(page.getByRole('alert')).toBeVisible();
+    await page.getByRole('button', { name: 'Add manual follow-up' }).click();
+    await page.getByLabel('Review note').fill('Cannot verify swapped PDF source');
+    await expect(page.getByRole('button', { name: 'Record manual closure' })).toBeDisabled();
+  });
+
+  test('exports a quote-free summary with no private notes', async ({ page }) => {
+    await openPacket(page);
+    await createIssue(page, 'Private unusual phrase in source note');
+    const pending = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Save quote-free count summary' }).click();
+    const file = await pending;
+    expect(file.suggestedFilename()).toBe('noticebridge-source-correction-summary.json');
+    const contents = JSON.parse(await readFile(await file.path(), 'utf8'));
+    expect(contents.open_anomalies).toBe(1);
+    expect(contents.source_pdf_modified).toBe(false);
+    expect(contents.release_approved).toBe(false);
+    expect(JSON.stringify(contents)).not.toContain('Private unusual phrase');
+    expect(JSON.stringify(contents)).not.toContain('source_references');
+  });
+
+  test('can save and restore exact event history in the same source pair', async ({ page }) => {
+    await openPacket(page);
+    await createIssue(page);
+    const pending = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Save private anomaly ledger' }).click();
+    const download = await pending;
+    expect(download.suggestedFilename()).toBe('noticebridge-source-corrections.json');
+    const bytes = await readFile(await download.path());
+    const saved = JSON.parse(bytes.toString('utf8'));
+    expect(saved.events).toHaveLength(1);
+    expect(saved.release_approved).toBe(false);
+    await page.reload();
+    await page.getByLabel('1. Blinded source packet').setInputFiles(PACKET);
+    await page.getByLabel('2. Restore a previous anomaly ledger (optional)').setInputFiles({
+      name: 'private.json', mimeType: 'application/json', buffer: bytes,
+    });
+    await expect(page.getByText('source-issue-000001')).toBeVisible();
+    await expect(page.getByText('1 matching anomaly records')).toBeVisible();
+  });
+
+  test('tampered ledger import is rejected and current state survives', async ({ page }) => {
+    await openPacket(page);
+    await createIssue(page);
+    const pending = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Save private anomaly ledger' }).click();
+    const saved = JSON.parse((await readFile(await (await pending).path())).toString());
+    saved.events[0].data.note = 'Tampered entry';
+    await page.getByLabel('2. Restore a previous anomaly ledger (optional)').setInputFiles({
+      name: 'tampered.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(saved)),
+    });
+    await expect(page.getByRole('alert')).toBeVisible();
+    await expect(page.getByText('source-issue-000001')).toBeVisible();
+  });
+
+  test('filters anomalies without changing the underlying event history', async ({ page }) => {
+    await openPacket(page);
+    await createIssue(page);
+    await page.getByLabel('Review status').selectOption('closed');
+    await expect(page.getByText('0 matching anomaly records')).toBeVisible();
+    await page.getByLabel('Review status').selectOption('open');
+    await expect(page.getByText('1 matching anomaly records')).toBeVisible();
+    await page.getByLabel('Find source issue').fill('absent-case');
+    await expect(page.getByText('0 matching anomaly records')).toBeVisible();
+  });
+});

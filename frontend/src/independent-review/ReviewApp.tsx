@@ -23,6 +23,7 @@ import { blankForm, createDraft, editDecision, exportableDraft, filteredCases,
   type Draft } from './forms.ts';
 import { loadReviewDraft, serializeReview } from './export.ts';
 import { reviewerPseudonym } from './validate.ts';
+import { loadHandoff } from '../review-handoff/browser.ts';
 import './review.css';
 
 const PdfEvidencePreview = lazy(() => import('../PdfEvidencePreview'));
@@ -210,6 +211,40 @@ export default function IndependentReviewApp() {
     }
   }
 
+  async function importBundledSources(file: File) {
+    // Check the strict four-member ZIP, all three hashes, and the exact PDF
+    // page counts before making the packet available for a human review.
+    // Never display a partially imported bundle after any validation failure.
+    const token = ++requestSequence.current;
+    setBusy(true);
+    setSession(null);
+    setSources({});
+    setDraft(null);
+    setReviewerName('');
+    setPreview(null);
+    setExported(false);
+    setNotice('');
+    try {
+      const bundle = await loadHandoff(file);
+      const verified = await loadReviewPacket(bundle.packetFile);
+      if (verified.packetSha256 !== bundle.packetSha256) {
+        throw new Error('The blinded packet fingerprint differs from the archive');
+      }
+      const original = await verifySourceFile(verified, 'original', bundle.original, openPdf);
+      const revised = await verifySourceFile(verified, 'revised', bundle.revised, openPdf);
+      if (token !== requestSequence.current) return;
+      setSession(verified);
+      setSources({original, revised});
+      setNotice(`Loaded ${verified.packet.cases.length} blinded source cases and two locally verified PDFs. Verify the issuer separately.`);
+    } catch (cause) {
+      if (token === requestSequence.current) {
+        setNotice(errorMessage(cause, 'Unable to verify the blinded PDF handoff'));
+      }
+    } finally {
+      if (token === requestSequence.current) setBusy(false);
+    }
+  }
+
   async function addSource(role: Role, file: File) {
     if (!session) return;
     const token = ++requestSequence.current;
@@ -340,6 +375,9 @@ export default function IndependentReviewApp() {
         <div className="review-setup-grid">
           <div className="review-setup-step">
             <span className="review-step-number">01</span>
+            <FileInput id="handoff-zip" label="Or load one private blinded PDF handoff ZIP"
+              accept="application/zip,.zip" onFile={file => void importBundledSources(file)}
+              disabled={busy} details="Verifies the packet, PDF hashes and real page counts locally; contains no coordinator labels." />
             <FileInput id="packet-file" label="Import blinded review packet"
               accept="application/json,.json" onFile={file => void importPacket(file)}
               disabled={busy} details="Use the packet JSON, never the private coordinator mapping." />
