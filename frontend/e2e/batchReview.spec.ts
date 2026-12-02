@@ -761,3 +761,35 @@ test('ledger export and restore never send review decisions to the API', async (
   await expect(page.getByLabel('Review state for case 1')).toHaveValue('follow_up');
   expect(requests).toEqual([]);
 });
+
+test('mobile case cards expose labels, filters and focused case details without sideways scrolling', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await openIndex(page, fixture());
+  const rows = page.locator('.batch-table tbody tr');
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toHaveCSS('display', 'block');
+  await expect(page.locator('.batch-filter-count')).toContainText('Showing 1 of 1 completed cases');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
+
+  await page.getByRole('button', { name: 'Case 1 details' }).click();
+  await expect(page.getByRole('heading', { name: 'Case 1', exact: true })).toBeFocused();
+  await page.getByLabel('Human review filter').selectOption('reviewed');
+  await expect(page.locator('.batch-filter-count')).toContainText('Showing 0 of 1 completed cases');
+  await expect(page.getByText(/Case 1 details remain open even though/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Clear case filters' })).toBeVisible();
+  await page.getByRole('button', { name: 'Clear case filters' }).click();
+  await expect(rows).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Clear case filters' })).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
+});
+
+test('batch workspace offers accessible skip navigation and explicit local-review steps', async ({ page }) => {
+  await page.goto('/?view=batch');
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: 'Skip to main content' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#batch-main')).toBeFocused();
+  await expect(page.getByRole('list', { name: 'Batch review steps' }).locator('li')).toHaveCount(3);
+  await expect(page.getByRole('navigation', { name: 'Primary navigation' })
+    .getByRole('link', { name: 'Batch review' })).toHaveAttribute('aria-current', 'page');
+});

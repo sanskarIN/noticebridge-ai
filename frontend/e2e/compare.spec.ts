@@ -1286,3 +1286,77 @@ test('revision table review panel stays inside the mobile viewport', async ({ pa
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.keyboard.press('Escape');
 });
+
+test('comparison workflow tracks selected PDFs and prevents exporting stale evidence after removal', async ({ page }) => {
+  await page.goto('/');
+  const steps = page.getByRole('list', { name: 'Comparison workflow' });
+  await expect(steps.locator('[aria-current="step"]')).toContainText('Choose PDFs');
+  await expect(page.getByRole('button', { name: /Compare documents/ })).toBeDisabled();
+
+  await page.locator('#original').setInputFiles({
+    name: 'original.pdf', mimeType: 'application/pdf', buffer: originalPdf,
+  });
+  await page.locator('#revised').setInputFiles({
+    name: 'revised.pdf', mimeType: 'application/pdf', buffer: revisedPdf,
+  });
+  await expect(steps.locator('[aria-current="step"]')).toContainText('Compare');
+  await expect(page.getByRole('button', { name: 'Remove updated notice' })).toBeVisible();
+  await page.getByRole('button', { name: 'Remove updated notice' }).click();
+  await expect(page.locator('#revised')).toBeFocused();
+  await expect(steps.locator('[aria-current="step"]')).toContainText('Choose PDFs');
+  await expect(page.getByRole('button', { name: /Compare documents/ })).toBeDisabled();
+
+  await page.locator('#revised').setInputFiles({
+    name: 'revised.pdf', mimeType: 'application/pdf', buffer: revisedPdf,
+  });
+  await page.getByRole('button', { name: /Compare documents/ }).click();
+  await expect(page.locator('.finding')).toHaveCount(1);
+  await expect(steps.locator('[aria-current="step"]')).toContainText('Review');
+  await expect(page.getByRole('heading', { name: 'Turn extracted changes into checked evidence' }))
+    .toBeVisible();
+  await expect(page.getByRole('link', { name: 'Ask about this comparison' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Remove original notice' }).click();
+  await expect(page.getByRole('heading', { name: 'Findings', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Export evidence report/ })).toHaveCount(0);
+  await expect(steps.locator('[aria-current="step"]')).toContainText('Choose PDFs');
+});
+
+test('cancel comparison keeps selected files and ignores a late request result', async ({ page }) => {
+  let release: (() => void) | undefined;
+  let captured: (() => void) | undefined;
+  const requestCaptured = new Promise<void>(resolve => { captured = resolve; });
+  await page.route('**/api/compare', async route => {
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    captured?.();
+    await gate;
+    try {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
+    } catch {
+      // Aborting the fetch can close the request before this simulated late result.
+    }
+  });
+  await addSources(page);
+  await page.getByRole('button', { name: /Compare documents/ }).click();
+  await requestCaptured;
+  await expect(page.getByRole('button', { name: 'Cancel comparison' })).toBeVisible();
+  await page.getByRole('button', { name: 'Cancel comparison' }).click();
+  await expect(page.getByRole('alert')).toContainText('Comparison canceled');
+  await expect(page.getByRole('button', { name: /Compare documents/ })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Remove original notice' })).toBeVisible();
+  release?.();
+  await expect(page.locator('.results')).toHaveCount(0);
+});
+
+test('narrow workspace retains keyboard skip navigation and readable upload controls', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.goto('/');
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: 'Skip to main content' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#main-content')).toBeFocused();
+  await expect(page.getByRole('navigation', { name: 'Primary navigation' })
+    .getByRole('link', { name: 'Batch review' })).toBeVisible();
+  await expect(page.locator('.workflow-step')).toHaveCount(3);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
+});
