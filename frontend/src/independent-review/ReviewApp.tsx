@@ -185,6 +185,7 @@ export default function IndependentReviewApp() {
   const [busy, setBusy] = useState(false);
   const [exported, setExported] = useState(false);
   const requestSequence = useRef(0);
+  const reviewEditSequence = useRef(0);
   const previewBackRef = useRef<HTMLButtonElement | null>(null);
   const activeCaseRef = useRef<HTMLElement | null>(null);
 
@@ -285,6 +286,7 @@ export default function IndependentReviewApp() {
 
   function selectCase(id: string) {
     if (!draft || !session) return;
+    reviewEditSequence.current += 1;
     setDraft(current => current ? markVisited(current, id, session.packet) : current);
     setCaseId(id);
     setPreview(null);
@@ -294,6 +296,7 @@ export default function IndependentReviewApp() {
 
   function changeDecision(changes: Partial<ReviewDecision>) {
     if (!session || !draft || !caseId) return;
+    reviewEditSequence.current += 1;
     try {
       setDraft(current => current ? editDecision(current, session.packet, caseId, changes) : current);
       setExported(false);
@@ -305,6 +308,7 @@ export default function IndependentReviewApp() {
 
   function save(mode: 'draft' | 'complete') {
     if (!session || !draft) return;
+    reviewEditSequence.current += 1;
     try {
       const checked = exportableDraft(draft, session.packet, session.packetSha256, mode);
       const file = serializeReview(checked, session.packet, session.packetSha256,
@@ -321,19 +325,26 @@ export default function IndependentReviewApp() {
 
   async function restore(file: File) {
     if (!session || !draft) return;
+    const token = ++requestSequence.current;
+    const editSequence = reviewEditSequence.current;
     setBusy(true);
     setNotice('');
     try {
       const loaded = await loadReviewDraft(file, session, reviewerName);
+      if (token !== requestSequence.current || editSequence !== reviewEditSequence.current) return;
       const restored = restoreDraft(loaded, session.packet, session.packetSha256,
         reviewerName);
+      if (token !== requestSequence.current || editSequence !== reviewEditSequence.current) return;
       setDraft(restored);
       setCaseId(session.packet.cases[0]?.case_id ?? null);
       setExported(false);
       setNotice('The saved review draft matches this source packet. Imported answers are human records, not verified facts.');
     } catch (error) {
-      setNotice(errorMessage(error, 'Could not load this review draft'));
-    } finally { setBusy(false); }
+      if (token === requestSequence.current && editSequence === reviewEditSequence.current)
+        setNotice(errorMessage(error, 'Could not load this review draft'));
+    } finally {
+      if (token === requestSequence.current) setBusy(false);
+    }
   }
 
   const ready = session ? verifySourceSet(session, sources) : false;
@@ -502,8 +513,11 @@ export default function IndependentReviewApp() {
             sources. Agreeing on a label is not proof of official notice authenticity.</p>
           <label className="review-attestation">
             <input type="checkbox" checked={draft.form.independence_attested}
-              onChange={event => setDraft(current => current
-                ? setAttestation(current, event.target.checked) : current)} />
+              onChange={event => {
+                reviewEditSequence.current += 1;
+                setDraft(current => current
+                  ? setAttestation(current, event.target.checked) : current);
+              }} />
             <span>I manually inspected these source PDFs and recorded my own decisions without
               copying machine predictions or another reviewer’s answers.</span>
           </label>
