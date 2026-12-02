@@ -101,10 +101,26 @@ test.describe('Private source correction workbench', () => {
     await expect(page.getByRole('checkbox', { name: /I personally inspected/ })).toBeEnabled();
     await page.getByRole('checkbox', { name: /I personally inspected/ }).check();
     await page.getByRole('button', { name: 'Record manual closure' }).click();
+    // Check the visible issue badge, not the hidden <option> in the status filter.
+    const issueStatus = page.locator('.correction-issue .correction-status');
+    await expect(issueStatus).toBeVisible();
+    await expect(issueStatus).toHaveText('Recorded as closed');
     await page.getByRole('button', { name: 'Add manual follow-up' }).click();
     await page.getByLabel('Review note', { exact: true }).fill('Additional source context requires review');
     await page.getByRole('button', { name: 'Reopen for inspection' }).click();
-    await expect(page.getByText('Needs review', { exact: true }).first()).toBeVisible();
+    await expect(issueStatus).toBeVisible();
+    await expect(issueStatus).toHaveText('Needs review');
+    await expect(page.locator('.correction-history summary')).toHaveText('3 private inspection note(s)');
+
+    // Reopening must restore review-required counters without asserting issuer authority.
+    const pending = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Save quote-free count summary' }).click();
+    const summary = JSON.parse(await readFile(await (await pending).path(), 'utf8'));
+    expect(summary.open_anomalies).toBe(1);
+    expect(summary.closed_anomalies).toBe(0);
+    expect(summary.event_count).toBe(3);
+    expect(summary.issuer_authority_verified).toBe(false);
+    expect(JSON.stringify(summary)).not.toContain('Additional source context requires review');
   });
 
   test('source PDF fingerprint mismatch remains unavailable for inspection', async ({ page }) => {
