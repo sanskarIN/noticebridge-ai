@@ -333,7 +333,13 @@ test.describe('Private source correction workbench', () => {
     await page.evaluate(() => {
       (window as typeof window & { releaseLedgerRead?: () => void }).releaseLedgerRead?.();
     });
-    await expect(create).toBeEnabled();
+    await expect(page.getByText('Checking local source file…')).toHaveCount(0);
+    // The imported ledger retains its committed history, but deliberately
+    // discards the old form's unsubmitted note and manual-review state.
+    await expect(page.getByLabel('Manual source-review note (private)')).toHaveValue('');
+    const restoredSubmit = page.locator('.correction-add button[type="submit"]');
+    await expect(restoredSubmit).toHaveCount(1);
+    await expect(restoredSubmit).toBeDisabled();
     await expect(page.getByText('1 matching anomaly records')).toBeVisible();
     await expect(page.getByText('source-issue-000001')).toBeVisible();
   });
