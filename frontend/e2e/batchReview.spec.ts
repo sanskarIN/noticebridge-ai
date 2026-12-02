@@ -570,6 +570,54 @@ test('restoring a ledger requires explicit confirmation before replacing markers
   await expect(page.getByText('Restored 1 human review markers.')).toBeVisible();
 });
 
+test('a staged review import is invalidated after a newer local marker change', async ({ page }) => {
+  const input = fixture();
+  await openIndex(page, input);
+  await chooseLedger(page, json(ledgerFor(input)));
+  const confirmation = page.getByRole('region', { name: 'Review restore confirmation' });
+  await expect(confirmation).toBeVisible();
+  const marker = page.getByLabel('Review state for case 1');
+  await marker.selectOption('follow_up');
+  await expect(confirmation).toHaveCount(0);
+  await expect(marker).toHaveValue('follow_up');
+  await expect(page.getByRole('button', { name: 'Apply saved markers' })).toHaveCount(0);
+});
+
+test('a slow review-ledger read cannot overwrite a newer local marker', async ({ page }) => {
+  const input = fixture();
+  await openIndex(page, input);
+  await page.evaluate(() => {
+    const read = File.prototype.arrayBuffer;
+    File.prototype.arrayBuffer = function(this: File): Promise<ArrayBuffer> {
+      if (this.name !== 'slow-batch-review.json') return read.call(this);
+      return new Promise<ArrayBuffer>((resolve, reject) => {
+        (window as typeof window & { releaseBatchRead?: () => Promise<void> }).releaseBatchRead =
+          async () => {
+            try { resolve(await read.call(this)); }
+            catch (cause) { reject(cause); }
+            await new Promise<void>(done => setTimeout(done, 0));
+          };
+      });
+    };
+  });
+  await page.getByLabel('Restore review ledger JSON').setInputFiles(
+    file('slow-batch-review.json', json(ledgerFor(input))),
+  );
+  await page.waitForFunction(() => typeof
+    (window as typeof window & { releaseBatchRead?: () => Promise<void> })
+      .releaseBatchRead === 'function');
+  await expect(page.getByText('Checking saved review ledger…')).toBeVisible();
+  const marker = page.getByLabel('Review state for case 1');
+  await marker.selectOption('in_progress');
+  await expect(page.getByText('Checking saved review ledger…')).toHaveCount(0);
+  await page.evaluate(async () => {
+    await (window as typeof window & { releaseBatchRead?: () => Promise<void> })
+      .releaseBatchRead?.();
+  });
+  await expect(page.getByRole('region', { name: 'Review restore confirmation' })).toHaveCount(0);
+  await expect(marker).toHaveValue('in_progress');
+});
+
 test('saved ledger can be restored after page reload', async ({ page }) => {
   const input = fixture();
   await openIndex(page, input);
