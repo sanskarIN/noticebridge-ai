@@ -115,6 +115,52 @@ test.describe('Blinded PDF ZIP review handoff', () => {
     await expect(page.getByText('confirmed_change')).toHaveCount(0);
   });
 
+  test('delayed independent draft import cannot overwrite a newer human note', async ({ page }) => {
+    await page.goto('/independent-review.html');
+    await page.getByLabel('Or load one private blinded PDF handoff ZIP').setInputFiles(HANDOFF);
+    await expect(page.getByText(/Loaded 5 blinded source cases and two locally verified PDFs/))
+      .toBeVisible({ timeout: 30_000 });
+    await page.locator('#reviewer-id').fill('Reviewer_001');
+    await page.getByRole('button', { name: 'Begin independent review' }).click();
+    const note = page.getByLabel(/Private reviewer notes/);
+    await note.fill('Old saved inspection reasoning');
+    const pending = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Export private draft' }).click();
+    const bytes = await readFile(await (await pending).path());
+    await note.fill('Newer local inspection reasoning');
+
+    await page.evaluate(() => {
+      const read = File.prototype.arrayBuffer;
+      File.prototype.arrayBuffer = function (this: File): Promise<ArrayBuffer> {
+        if (this.name !== 'slow-independent-review.json') return read.call(this);
+        return new Promise<ArrayBuffer>((resolve, reject) => {
+          (window as typeof window & { releaseReviewRead?: () => Promise<void> }).releaseReviewRead =
+            async () => {
+              try { resolve(await read.call(this)); }
+              catch (error) { reject(error); }
+              await new Promise<void>(done => setTimeout(done, 0));
+            };
+        });
+      };
+    });
+    await page.getByLabel('Restore a private draft for this packet').setInputFiles({
+      name: 'slow-independent-review.json', mimeType: 'application/json', buffer: bytes,
+    });
+    await page.waitForFunction(() => typeof
+      (window as typeof window & { releaseReviewRead?: () => Promise<void> })
+        .releaseReviewRead === 'function');
+    // Review editing remains available while a local import is being read.
+    // This newer human judgment must take precedence over the pending draft.
+    await note.fill('Latest reviewer decision must survive');
+    await page.evaluate(async () => {
+      await (window as typeof window & { releaseReviewRead?: () => Promise<void> })
+        .releaseReviewRead?.();
+    });
+    await expect(note).toHaveValue('Latest reviewer decision must survive');
+    await expect(page.getByText('The saved review draft matches this source packet'))
+      .toHaveCount(0);
+  });
+
   test('malformed source bundle cannot start independent review',async ({ page })=>{
     await page.goto('/independent-review.html');
     await page.getByLabel('Or load one private blinded PDF handoff ZIP').setInputFiles({
