@@ -252,6 +252,9 @@ export default function CorrectionsApp(){
   const [preview,setPreview]=useState<Preview|null>(null);
   const [error,setError]=useState('');
   const [busy,setBusy]=useState(false);
+  // A new packet or restored ledger starts a fresh human-review UI context.
+  // Do not carry unsaved notes, filters, or manual inspection checkboxes across it.
+  const [reviewEpoch,setReviewEpoch]=useState(0);
   const resetRef=useRef(0);
   const previewDialogRef=useRef<HTMLElement|null>(null);
   const previewCloseRef=useRef<HTMLButtonElement|null>(null);
@@ -271,6 +274,7 @@ export default function CorrectionsApp(){
     if(token!==resetRef.current)return;
     setSession(loaded);
     setState(restored);
+    setReviewEpoch(epoch=>epoch+1);
   }
   async function loadSource(role:Role,file:File){
     if(!session)return;
@@ -296,6 +300,7 @@ export default function CorrectionsApp(){
       const loaded=await importCorrectionLedger(file,session);
       if(token!==resetRef.current)return;
       setState(loaded);setPreview(null);
+      setReviewEpoch(epoch=>epoch+1);
     }finally{
       if(updateInFlightRef.current===token)updateInFlightRef.current=null;
       if(token===resetRef.current)setBusy(false);
@@ -382,10 +387,10 @@ export default function CorrectionsApp(){
         <div className="correction-file-grid">
           <Pick label="1. Blinded source packet" accept=".json,application/json"
             onLoad={loadPacket}/>
-          <Pick label="2. Restore a previous anomaly ledger (optional)"
+          <Pick key={`ledger-${reviewEpoch}`} label="2. Restore a previous anomaly ledger (optional)"
             accept=".json,application/json" disabled={!session||busy}
             onLoad={loadLedger}/>
-          {(['original','revised'] as const).map(role=><Pick key={role}
+          {(['original','revised'] as const).map(role=><Pick key={`${reviewEpoch}-${role}`}
             label={`${LABELS[role]} PDF (hash and page count checked)`}
             accept=".pdf,application/pdf" disabled={!session||busy}
             onLoad={file=>loadSource(role,file)}/>)}
@@ -398,10 +403,10 @@ export default function CorrectionsApp(){
         {error&&<p role="alert" className="correction-error">{error}</p>}
       </section>
       {session&&state&&<>
-        <NewIssue session={session} disabled={busy}
+        <NewIssue key={reviewEpoch} session={session} disabled={busy}
           onCreate={request=>update({action:'flag',...request})}
           onInspect={openPreview}/>
-        <Queue state={state} busy={busy}
+        <Queue key={reviewEpoch} state={state} busy={busy}
           onNote={(correction_id,note)=>update({action:'note',correction_id,note})}
           onClose={(correction_id,resolution,note)=>update({
             action:'close_after_manual_check',correction_id,resolution,note,
