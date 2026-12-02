@@ -42,7 +42,7 @@ const t = {
   authority: 'Authority not verified', warnings: 'Processing warnings',
   closePreview: 'Close preview', newTab: 'Open PDF in new tab', pairedPreview: 'Compare source pages',
   export: 'Export evidence report (JSON)', exportCsv: 'Export review CSV',
-  invalidFile: 'Choose a nonempty PDF up to 10 MiB.'
+  invalidFile: 'Choose a nonempty PDF up to 10 MiB.',
   ocr: 'Enable local OCR for scanned pages',
   ocrNote: 'Requires Tesseract and the configured language data on the server. Check OCR quotations against the PDF. The limit is 12 pages per PDF.',
   ocrRecovery: 'Recover text on selected pages with OCR',
