@@ -41,6 +41,26 @@ test.describe('Private source correction workbench', () => {
     await expect(page.locator('blockquote').first()).toBeVisible();
   });
 
+  test('source PDF preview traps keyboard focus and returns to its opener', async ({ page }) => {
+    await openPacket(page);
+    const opener = page.getByRole('button', { name: 'Open exact source PDF page' }).first();
+    await opener.focus();
+    await opener.click();
+    const dialog = page.getByRole('dialog');
+    const close = dialog.getByRole('button', { name: 'Close page preview (Esc)' });
+    await expect(dialog).toHaveAttribute('aria-modal', 'true');
+    await expect(close).toBeFocused();
+    // With no source PDF uploaded, the dialog has only one focusable button.
+    // Tab must not move focus to uploads or review controls behind the overlay.
+    await page.keyboard.press('Tab');
+    await expect(close).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(close).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await expect(opener).toBeFocused();
+  });
+
   test('rejects a damaged blinded packet without revealing source text in errors', async ({ page }) => {
     await page.goto('/source-corrections.html');
     await page.getByLabel('1. Blinded source packet').setInputFiles({
