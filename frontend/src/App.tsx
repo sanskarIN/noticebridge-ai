@@ -62,6 +62,12 @@ const t = {
   semanticRejected: 'No local AI suggestions passed source verification.',
 };
 
+function readableFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} bytes`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KiB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MiB`;
+}
+
 async function requestComparison(
   original: File, revised: File, options: CompareOptions, signal: AbortSignal,
 ): Promise<Report> {
@@ -395,7 +401,7 @@ export default function App() {
                 <div className="upload-file-toolbar" id={`${id}-upload-help`}>
                   {file ? <>
                     <span className="upload-file-ready" role="status">
-                      PDF selected · {(file.size / (1024 * 1024)).toFixed(2)} MiB
+                      PDF selected · {readableFileSize(file.size)}
                     </span>
                     <button type="button" className="upload-remove" onClick={event => {
                       const input = event.currentTarget.closest('.upload-slot')
