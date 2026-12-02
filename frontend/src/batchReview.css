@@ -285,3 +285,54 @@
     min-width: 0;
   }
 }
+
+/* Compact batch journey and responsive, semantically intact case cards. */
+.batch-guide-steps {
+  display: flex; gap: 12px; flex-wrap: wrap; padding: 0; list-style: none;
+  margin: 18px 0 20px;
+}
+.batch-guide-steps li {
+  display: flex; align-items: center; gap: 9px; padding: 10px 14px;
+  border: 1px solid #456173; border-radius: 11px; background: #102e3e;
+  font-size: .83rem; font-weight: 650; color: #def3ed;
+}
+.batch-guide-steps li span { color: #99efd3; font-weight: 800; font-variant-numeric: tabular-nums; }
+.batch-filter-count {
+  color: #c6e3dd; margin: 16px 0;
+  padding: 10px 13px; background: #18313d;
+  border-left: 3px solid #8eeaca; border-radius: 5px;
+}
+.batch-table tbody tr:hover { background: #182e41; }
+.batch-table tbody tr:focus-within { background: #1c3546; }
+.batch-table .batch-secondary { white-space: nowrap; }
+#batch-case-title:focus { outline: 3px solid #a3f7dc; outline-offset: 5px; }
+@media (max-width: 680px) {
+  .batch-guide-steps { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .batch-guide-steps li { padding: 9px 12px; }
+  .batch-table-wrap { overflow: visible; }
+  .batch-table { display: block; width: 100%; }
+  .batch-table caption { display: block; }
+  .batch-table thead {
+    position: absolute; width: 1px; height: 1px; overflow: hidden;
+    clip-path: inset(50%); white-space: nowrap;
+  }
+  .batch-table tbody { display: grid; gap: 13px; }
+  .batch-table tbody tr {
+    display: block; min-width: 0; border: 1px solid #405d71;
+    border-radius: 12px; background: #0c2032; padding: 8px 12px;
+  }
+  .batch-table tbody th {
+    display: block; padding: 10px 0; border-bottom: 1px solid #405d71;
+    font-size: 1rem; color: #a2f2d8;
+  }
+  .batch-table tbody td {
+    display: flex; align-items: center; justify-content: space-between;
+    flex-wrap: wrap; gap: 8px 16px; padding: 11px 0; min-width: 0;
+  }
+  .batch-table tbody td::before {
+    content: attr(data-label); flex: 0 1 42%; color: #b8c9dd;
+    font-size: .83rem; font-weight: 650;
+  }
+  .batch-table tbody td > :is(button, select) { max-width: 100%; min-width: 0; }
+  .batch-review-select { min-height: 42px; }
+}
