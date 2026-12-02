@@ -149,6 +149,28 @@ test.describe('Private source correction workbench', () => {
     expect(JSON.stringify(contents)).not.toContain('source_references');
   });
 
+  test('replacing the source packet clears prior notes and PDF attestations', async ({ page }) => {
+    await openPacket(page);
+    await createIssue(page);
+    await page.getByLabel('Updated notice PDF (hash and page count checked)')
+      .setInputFiles(REVISED);
+    await expect(page.getByText(/revised PDF verified/)).toBeVisible();
+
+    // The same bytes still represent a new review session. Neither historical
+    // notes nor prior local-file verification may carry into the new session.
+    await page.getByLabel('1. Blinded source packet').setInputFiles(PACKET);
+    await expect(page.getByText(/revised PDF not verified/)).toBeVisible();
+    await expect(page.getByText('0 matching anomaly records')).toBeVisible();
+    await expect(page.getByText('source-issue-000001')).toHaveCount(0);
+
+    const pending = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Save private anomaly ledger' }).click();
+    const ledger = JSON.parse(await readFile(await (await pending).path(), 'utf8'));
+    expect(ledger.events).toEqual([]);
+    expect(ledger.source_authority_verified).toBe(false);
+    expect(ledger.release_approved).toBe(false);
+  });
+
   test('can save and restore exact event history in the same source pair', async ({ page }) => {
     await openPacket(page);
     await createIssue(page);
