@@ -15,7 +15,6 @@ from .chat_collection_bundle_archive import publish_file
 from .chat_collection_relocation import MAX_PLAN_BYTES, Pair
 from .chat_collection_relocation_selection import MAX_SELECTION_BYTES
 
-
 OUTPUT_NAMES = frozenset({"review.json", "selection.json", "labels.json", "evaluation.json"})
 
 
