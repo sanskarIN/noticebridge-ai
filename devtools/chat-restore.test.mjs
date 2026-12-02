@@ -100,6 +100,19 @@ test('restoration rejects an unrelated JSON export source', () => {
   reject(mutate(value => { value.source = 'other-product'; }), /not a supported/);
 });
 
+test('restoration rejects duplicate top-level and nested source fields', () => {
+  reject(exported.replace('"schema_version": 1,',
+    '"schema_version": 1, "schema_version": 1,'), /ambiguous fields/);
+  const sourceHash = `"sha256": "${'a'.repeat(64)}"`;
+  reject(exported.replace(sourceHash, `${sourceHash}, ${sourceHash}`), /ambiguous fields/);
+});
+
+test('restoration rejects deeply nested untrusted answer metadata', () => {
+  let nested = {};
+  for (let i = 0; i < 40; i += 1) nested = { extra: nested };
+  reject(mutate(value => { value.exchanges[0].answer = nested; }), /not valid JSON/);
+});
+
 test('restoration rejects truncated JSON', () => {
   reject(exported.slice(0, exported.length - 20), /not valid JSON/);
 });
