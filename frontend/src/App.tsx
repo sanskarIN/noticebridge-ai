@@ -318,6 +318,7 @@ export default function App() {
             <span aria-hidden="true">→</span>
           </button>
           {!SHOWCASE_ONLY && <a href="#upload-notices">Compare your own PDFs</a>}
+          <a href="?view=batch">Inspect saved batch</a>
         </div>
         <p className="showcase-intro">
           {SHOWCASE_ONLY

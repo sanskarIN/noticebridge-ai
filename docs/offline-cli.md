@@ -113,3 +113,13 @@ GitHub Actions runs the CLI tests and smoke-checks argument discovery on both
 Linux and Windows. The tests include a live worker round-trip, report replay,
 quote-free stdout, filename checks, OCR-option boundaries and race-safe report
 publication. Successful CI does not constitute a production security review.
+
+
+## Offline batch comparisons and human review
+
+For 1–16 pinned source-PDF pairs, use the private `python -m noticebridge.batch_cli`
+commands to create and replay a quote-free batch index with separate evidence files.
+A local browser inspector at `/?view=batch` can inspect saved summaries and
+source-pinned review states without uploading PDF content to the comparison API.
+See [local batch workflow](local-batch.md) for manifest preparation, commands,
+limitations and explicit human-review requirements.
