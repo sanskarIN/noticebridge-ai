@@ -197,17 +197,40 @@ def read_regular(path: Path, maximum: int) -> bytes:
         fd = os.open(path, flags)
         with os.fdopen(fd, "rb") as stream:
             opened = os.fstat(stream.fileno())
-            if not stat.S_ISREG(opened.st_mode) or not os.path.samestat(before, opened):
+            if not stat.S_ISREG(opened.st_mode):
+                fail()
+            # Python's Windows path-stat and handle-stat implementations can
+            # disagree on file identifiers and creation-time precision.
+            # Compare each source with another reading from the SAME API.
+            if os.name != "nt" and not os.path.samestat(before, opened):
                 fail()
             if opened.st_size != before.st_size:
                 fail()
             raw = stream.read(maximum + 1)
             after = os.fstat(stream.fileno())
+        ending = path.lstat()
         if (len(raw) != before.st_size or len(raw) > maximum
-                or after.st_size != before.st_size or after.st_mtime_ns != before.st_mtime_ns
-                or after.st_ctime_ns != before.st_ctime_ns
-                or not os.path.samestat(after, path.lstat())):
+                or not stat.S_ISREG(ending.st_mode)
+                or not os.path.samestat(before, ending)
+                or ending.st_size != before.st_size
+                or ending.st_mtime_ns != before.st_mtime_ns
+                or ending.st_ctime_ns != before.st_ctime_ns
+                or not os.path.samestat(opened, after)
+                or after.st_size != opened.st_size
+                or after.st_mtime_ns != opened.st_mtime_ns
+                or after.st_ctime_ns != opened.st_ctime_ns):
             fail()
+        if os.name == "nt":
+            # Reopen the path to compare TWO handle-based identities. This
+            # retains a file-replacement check without relying on different
+            # Windows path-vs-handle stat implementations.
+            current_fd = os.open(path, flags)
+            try:
+                current = os.fstat(current_fd)
+                if not stat.S_ISREG(current.st_mode) or not os.path.samestat(opened, current):
+                    fail()
+            finally:
+                os.close(current_fd)
         return raw
     except OSError as error:
         raise BundleError("Invalid collection bundle.") from error
