@@ -62,7 +62,8 @@ def test_explicit_mapping_counts_and_private_output(case):
     assert b"Repeated" not in raw
     assert b"Unmapped" not in raw
     for key in ("authority_verified", "answer_accuracy_verified", "native_extraction_replayed",
-                "pdf_bytes_verified", "semantic_equivalence_verified", "previous_approval_transferred"):
+                "pdf_bytes_verified", "semantic_equivalence_verified", \
+                    "previous_approval_transferred"):
         assert result[key] is False
 
 
@@ -147,7 +148,8 @@ def test_rejects_invalid_reference(case, refs):
     lambda c: replace(c, documents=(replace(c.documents[0], unlimited=1),)),
     lambda c: replace(c, documents=(replace(c.documents[0], id="invalid"),)),
     lambda c: replace(c, documents=(replace(c.documents[0], fragments=()),)),
-    lambda c: replace(c, documents=(replace(c.documents[0], fragments=c.documents[0].fragments[::-1]),)),
+    lambda c: replace(c, documents=(replace(c.documents[0],
+        fragments=c.documents[0].fragments[::-1]),)),
     lambda c: replace(c, documents=(replace(c.documents[0], fragments=(None,)),)),
     lambda c: replace(c, documents=(doc(A, [(1, 1, "\ud800")]),)),
     lambda c: replace(c, documents=(doc(A, [(1, 1, "")]),)),

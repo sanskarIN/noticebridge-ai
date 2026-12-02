@@ -21,7 +21,8 @@ def case(document, question, expected, retrieved, correct, rank, *, context=Fals
     if pins is None:
         pins = tuple(comparison.EvidencePin(coordinate, bundle.digest(value.encode()))
                      for coordinate, (_, _, value) in zip(coordinates, expected, strict=True))
-    seed = relabel.Seed(document, question, context, "evidence" if coordinates else "no_expected_match",
+    seed = relabel.Seed(document, question, context, "evidence" if coordinates else
+        "no_expected_match",
                          coordinates)
     return comparison.RecordedCase(seed, pins, page, coverage, retrieved, correct, rank)
 
@@ -43,7 +44,8 @@ def runs():
         case(C, "Revised deadline", [(2, 1, "Date")], 3, 0, None, context=True, page=2),
         case(B, "Waiver?", [], 1, 0, None),
     ])
-    pairing = tuple(comparison.CasePair(a.case_id, b.case_id) for a, b in zip(old.cases, new.cases))
+    pairing = tuple(comparison.CasePair(a.case_id, b.case_id) for a, b in zip(old.cases,
+        new.cases, strict=False))
     return old, new, pairing
 
 
@@ -65,7 +67,8 @@ def test_comparison_counts_drift_and_unpaired_cases_without_accuracy_claim(runs)
     assert report["cohorts"]["same_pinned_label_definition"]["pairs"] == 1
     assert report["cohorts"]["same_snapshot_and_label_definition"]["pairs"] == 0
     for key in ("authority_verified", "answer_accuracy_verified", "retrieval_replayed",
-                "reviewer_independence_verified", "controlled_improvement_verified", "previous_evaluation_reused"):
+                "reviewer_independence_verified", "controlled_improvement_verified", \
+                    "previous_evaluation_reused"):
         assert report[key] is False
     encoded = bundle.canonical_json(report)
     assert SECRET.encode() not in encoded
@@ -94,7 +97,8 @@ def test_metric_changes_are_descriptive_and_null_for_undefined_rates(runs):
     first, second, third = compare(runs)["cases"]
     assert first["recorded_metric_changes"]["precision"] == {"direction": "higher", "delta": 2 / 3}
     assert first["recorded_metric_changes"]["recall"] == {"direction": "higher", "delta": .5}
-    assert first["recorded_metric_changes"]["reciprocal_rank"] == {"direction": "higher", "delta": .5}
+    assert first["recorded_metric_changes"]["reciprocal_rank"] == {"direction": "higher",
+        "delta": .5}
     assert second["recorded_metric_changes"]["recall"] == {"direction": "lower", "delta": -1}
     for name in comparison.METRICS:
         assert third["recorded_metric_changes"][name] == {"direction": "undefined", "delta": None}
@@ -151,7 +155,8 @@ def test_label_kind_change_is_not_controlled_comparison(runs):
     lambda row: replace(row, first_hit_rank=4), lambda row: replace(row, coverage="complete"),
     lambda row: replace(row, expected=()), lambda row: replace(row, expected=list(row.expected)),
     lambda row: replace(row, expected=(*row.expected, row.expected[-1])),
-    lambda row: replace(row, expected=(replace(row.expected[0], text_sha256="invalid"), *row.expected[1:])),
+    lambda row: replace(row, expected=(replace(row.expected[0], text_sha256="invalid"),
+        *row.expected[1:])),
     lambda row: replace(row, page=True), lambda row: replace(row, page=2),
     lambda row: replace(row, seed=replace(row.seed, include_context=1)),
     lambda row: replace(row, seed=replace(row.seed, label="verified")),

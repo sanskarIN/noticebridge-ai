@@ -63,7 +63,8 @@ def test_dev_only_selection_with_heldout_single_profile(data, monkeypatch):
     assert report["claimed_source_fingerprints_disjoint"] is True
     for key in ("human_label_independence_verified", "event_family_disjointness_verified",
                 "near_duplicate_exclusion_verified", "prior_holdout_exposure_checked",
-                "controlled_improvement_verified", "answer_accuracy_verified", "authority_verified"):
+                "controlled_improvement_verified", "answer_accuracy_verified", \
+                    "authority_verified"):
         assert report[key] is False
     raw = bundle.canonical_json(report)
     assert b"Application fee" not in raw
@@ -83,7 +84,8 @@ def test_holdout_labels_cannot_change_development_winner(data):
 
 def test_tie_uses_declared_profile_order(data):
     dev, dev_labels, hold, hold_labels = data
-    simple = tuple(replace(seed, question="fee" if seed.label == "evidence" else "missing") for seed in dev_labels)
+    simple = tuple(replace(seed, question="fee" if seed.label == "evidence" else
+        "missing") for seed in dev_labels)
     first = run((dev, simple, hold, hold_labels), ("all-terms", "majority"))
     second = run((dev, simple, hold, hold_labels), ("majority", "all-terms"))
     assert first.chosen_profile == "all-terms"
@@ -139,7 +141,8 @@ def test_unavailable_precision_is_null_but_selection_key_is_orderable(data):
 
 
 def test_fraction_selection_objective_does_not_round_ties():
-    a = experiment.Metrics(2, 1, 1, 3, 3, 1, 1, Fraction(1, 3), Fraction(1), Fraction(1, 3), Fraction(1, 2))
+    a = experiment.Metrics(2, 1, 1, 3, 3, 1, 1, Fraction(1, 3), Fraction(1), Fraction(1,
+        3), Fraction(1, 2))
     b = replace(a, macro_recall=Fraction(2, 6))
     assert a.selection_key() == b.selection_key()
     assert a.wire()["macro_recall"] == 1 / 3
@@ -148,7 +151,8 @@ def test_fraction_selection_objective_does_not_round_ties():
 def test_limited_coverage_is_disclosed(data):
     dev, labels, hold, hold_labels = data
     limited = replace(hold, documents=(replace(hold.documents[0], unlimited=False),))
-    assert run((dev, labels, limited, hold_labels)).report["heldout"]["limited_native_coverage_cases"] == 2
+    assert run((dev, labels, limited,
+        hold_labels)).report["heldout"]["limited_native_coverage_cases"] == 2
 
 
 def test_experiment_is_deterministic(data):

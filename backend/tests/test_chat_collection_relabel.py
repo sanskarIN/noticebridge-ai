@@ -143,7 +143,8 @@ def test_mapped_output_order_follows_old_case_order_not_decision_order(scenario)
     one, _ = apply(scenario, first, second)
     two, _ = apply(scenario, second, first)
     assert one == two
-    assert [row["question"] for row in json.loads(one)["cases"]] == [seeds[0].question, seeds[1].question]
+    assert [row["question"] for row in json.loads(one)["cases"]] == [seeds[0].question,
+        seeds[1].question]
 
 
 @pytest.mark.parametrize("change", [
@@ -173,7 +174,8 @@ def test_unmapped_old_document_cannot_be_silently_reassigned(scenario):
 def test_duplicate_target_question_key_rejected(scenario):
     _, _, seeds, _, _ = scenario
     with pytest.raises(bundle.BundleError):
-        apply(scenario, decision(seeds[0]), decision(seeds[1], question=seeds[0].question, context=False))
+        apply(scenario, decision(seeds[0]), decision(seeds[1], question=seeds[0].question,
+            context=False))
 
 
 def test_multiple_decisions_for_same_old_case_rejected(scenario):

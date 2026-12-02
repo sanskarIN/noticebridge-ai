@@ -99,7 +99,8 @@ def test_queue_produces_native_review_accepted_by_existing_parser(relocation):
     assert quotes[0]["ordinal"] == 2
     assert quotes[0]["native_text"] == "Application fee: INR 500"
     repeated, summary = adapter.queue_from_artifacts(raw, choices, left, right, pairs,
-                                                     packet=packet, labels=labels, existing_review=review)
+                                                     packet=packet, labels=labels, \
+                                                         existing_review=review)
     assert repeated == review
     assert summary["already_present"] == 1
     assert summary["queued"] == 0

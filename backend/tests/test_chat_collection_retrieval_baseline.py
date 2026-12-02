@@ -43,19 +43,22 @@ def index():
     ]))
 
 
-def retrieve(index, question, *, config=baseline.Config(), context=False):
+def retrieve(index, question, *, config=None, context=False):
     return baseline.retrieve(index, question, physical_page=page(question),
-                             include_context=context, config=config)
+                             include_context=context, config=config if config is not None \
+                                 else baseline.Config())
 
 
 def test_tokenizer_is_explicit_ascii_alphanumeric_and_preserves_numbers():
     assert baseline.tokenize("Fee: INR 1,200.50; FORM-A2; 𐀀") == (
         "fee", "inr", "1", "200", "50", "form", "a2",
     )
-    assert baseline.query_terms("What is the Application FEE on page 2?", 2) == ("application", "fee")
+    assert baseline.query_terms("What is the Application FEE on page 2?",
+        2) == ("application", "fee")
     assert baseline.query_terms("Application application FEE?", None) == ("application", "fee")
     assert baseline.query_terms("What is it?", None) == ()
-    assert baseline.query_terms("Is a fee charged from physical PDF page 80?", 80) == ("charged", "fee")
+    assert baseline.query_terms("Is a fee charged from physical PDF page 80?",
+        80) == ("charged", "fee")
 
 
 def test_document_index_postings_and_page_scope(index):
