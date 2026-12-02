@@ -32,6 +32,40 @@ test.describe('Local chat transcript integrity and source cross-checking', () =>
     return JSON.parse(await readFile(stored!, 'utf8'));
   }
 
+  async function beginDelayedRestore(
+    page: import('@playwright/test').Page, transcript: Record<string, unknown>,
+  ) {
+    await page.evaluate(() => {
+      const read = File.prototype.text;
+      File.prototype.text = function (this: File): Promise<string> {
+        if (this.name !== 'delayed-chat.json') return read.call(this);
+        return new Promise<string>((resolve, reject) => {
+          (window as typeof window & { releaseChatRead?: () => Promise<void> }).releaseChatRead =
+            async () => {
+              try { resolve(await read.call(this)); }
+              catch (error) { reject(error); }
+              // Allow the React async handler's microtasks to settle.
+              await new Promise<void>(done => setTimeout(done, 0));
+            };
+        });
+      };
+    });
+    await page.getByLabel('Restore your local chat export (JSON)').setInputFiles({
+      name: 'delayed-chat.json', mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(transcript)),
+    });
+    await page.waitForFunction(() => typeof
+      (window as typeof window & { releaseChatRead?: () => Promise<void> })
+        .releaseChatRead === 'function');
+  }
+
+  async function finishDelayedRestore(page: import('@playwright/test').Page) {
+    await page.evaluate(async () => {
+      await (window as typeof window & { releaseChatRead?: () => Promise<void> })
+        .releaseChatRead?.();
+    });
+  }
+
   test('local chat export can be restored against the same report', async ({ page }) => {
     const transcript = await exportedChat(page);
     await page.getByRole('button', { name: 'Clear conversation' }).click();
@@ -44,6 +78,28 @@ test.describe('Local chat transcript integrity and source cross-checking', () =>
     await expect(log).toContainText('Which deadlines changed?');
     await expect(page.getByRole('alert')).toContainText('Answers and evidence citations were regenerated');
     await expect(log).toContainText('Referenced source passages');
+  });
+
+  test('clearing the chat invalidates an in-flight transcript restore', async ({ page }) => {
+    const transcript = await exportedChat(page);
+    const log = page.getByRole('log', { name: 'Questions and evidence-grounded answers' });
+    await beginDelayedRestore(page, transcript);
+    await page.getByRole('button', { name: 'Clear conversation' }).click();
+    await expect(log).toHaveCount(0);
+    await finishDelayedRestore(page);
+    await expect(log).toHaveCount(0);
+    await expect(page.getByRole('alert')).toHaveCount(0);
+  });
+
+  test('asking a fresh question invalidates an in-flight transcript restore', async ({ page }) => {
+    const transcript = await exportedChat(page);
+    await page.getByRole('button', { name: 'Clear conversation' }).click();
+    await beginDelayedRestore(page, transcript);
+    const log = await ask(page, 'Is the source officially verified?');
+    await finishDelayedRestore(page);
+    await expect(log).toContainText('Is the source officially verified?');
+    await expect(log).not.toContainText('Which deadlines changed?');
+    await expect(page.getByRole('alert')).toHaveCount(0);
   });
 
   test('a forged imported answer is discarded and never rendered', async ({ page }) => {
