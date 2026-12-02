@@ -154,6 +154,40 @@ test.describe('Private source correction workbench', () => {
     await expect(page.getByRole('button', { name: 'Record manual closure' })).toBeDisabled();
   });
 
+  test('replacing a verified PDF revokes its prior manual inspection', async ({ page }) => {
+    await openPacket(page);
+    await createIssue(page);
+    const updatedPdf = page.getByLabel('Updated notice PDF (hash and page count checked)');
+    await updatedPdf.setInputFiles(REVISED);
+    await expect(page.getByText(/revised PDF verified/)).toBeVisible();
+    await page.getByRole('button', { name: 'Add manual follow-up' }).click();
+    await page.getByLabel('Review note', { exact: true }).fill('First source inspection');
+    const inspected = page.getByRole('checkbox', {
+      name: /I personally inspected the matching source PDF page/,
+    });
+    await inspected.check();
+    await expect(page.getByRole('button', { name: 'Record manual closure' })).toBeEnabled();
+
+    // The replacement has the wrong source hash. Previously verified bytes
+    // and previously checked human-attestation state must not survive it.
+    await updatedPdf.setInputFiles(ORIGINAL);
+    await expect(page.getByText(/revised PDF not verified/)).toBeVisible();
+    await expect(page.getByRole('alert')).toBeVisible();
+    await page.getByRole('button', { name: 'Add manual follow-up' }).click();
+    await page.getByLabel('Review note', { exact: true }).fill('Needs reinspection');
+    await expect(inspected).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Record manual closure' })).toBeDisabled();
+
+    // Even when the correct file is selected again, manually checking a
+    // source page is a fresh human action, never a retained checkbox.
+    await updatedPdf.setInputFiles(REVISED);
+    await expect(page.getByText(/revised PDF verified/)).toBeVisible();
+    await page.getByRole('button', { name: 'Add manual follow-up' }).click();
+    await expect(inspected).not.toBeChecked();
+    await expect(page.getByRole('button', { name: 'Record manual closure' })).toBeDisabled();
+    await expect(page.getByText('1 matching anomaly records')).toBeVisible();
+  });
+
   test('exports a quote-free summary with no private notes', async ({ page }) => {
     await openPacket(page);
     await createIssue(page, 'Private unusual phrase in source note');
