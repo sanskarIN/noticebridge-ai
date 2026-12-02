@@ -12,6 +12,20 @@ test.describe('Evidence-first document question answering', () => {
     await expect(page.getByRole('heading', { name: 'Ask about this comparison' })).toBeVisible();
   });
 
+  test('chat stays readable in light OS preference and at a narrow viewport', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.setViewportSize({ width: 320, height: 720 });
+    const chat = page.locator('.chat-workbench');
+    await expect(chat).toHaveCSS('background-color', 'rgb(16, 40, 59)');
+    await expect(chat).toHaveCSS('color', 'rgb(238, 249, 255)');
+    await expect(page.getByText('Local · No model call')).toBeVisible();
+    await page.getByLabel('Your question').fill('Which deadlines changed?');
+    await page.getByRole('button', { name: 'Ask', exact: true }).click();
+    await expect(page.getByRole('log', { name: 'Questions and evidence-grounded answers' }))
+      .toContainText('Referenced source passages');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
+  });
+
   test('report chat is available without opting into PDF text indexing', async ({ page }) => {
     await expect(page.getByText('Local · No model call')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Index both PDF text layers' })).toBeVisible();

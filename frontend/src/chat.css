@@ -179,3 +179,46 @@
   .citation-audit-actions { align-items: stretch; flex-direction: column; }
   .citation-audit-actions select { width: 100%; }
 }
+
+/* NoticeBridge's canvas is dark in both OS themes: chat must not switch to a
+   disconnected white card when the user's system prefers a light theme. */
+.chat-workbench {
+  --surface: #10283b;
+  --text: #eef9ff;
+  --border: #456477;
+  color: var(--text);
+  background: #10283b;
+  border-color: #456477;
+  box-shadow: 0 16px 36px #030d1838;
+}
+.chat-header h3 { color: #f2fcff; }
+.chat-header p, .chat-restore p, .chat-fulltext > p { color: #c4d8e7; opacity: 1; }
+.chat-local-label { color: #a7f3d8; background: #1c4c44; border: 1px solid #487f73; }
+.chat-boundary { background: #1b3b4b; border-color: #84dec5; color: #e4f3ee; }
+.chat-index-warning { background: #4b3826; border-color: #e5b879; color: #ffe7c7; }
+.chat-suggestion {
+  color: #e5f5ff; background: #142f42; border-color: #577d94;
+  transition: background-color .15s ease, border-color .15s ease;
+}
+.chat-suggestion:hover { background: #24475b; border-color: #9be9d0; }
+.chat-exchange { background: #0c2235; border-color: #426174; }
+.chat-user-question { background: #1c3c4e; color: #edfffa; }
+.chat-answer { background: #10283b; }
+.chat-answer h4, .chat-sources h5 { color: #f1faff; }
+.chat-answer p, .chat-answer li { color: #d7e6f2; }
+.chat-citation { background: #0f2538; border-color: #486578; }
+.chat-citation-head span { color: #bbd0df; opacity: 1; }
+.chat-citation blockquote, .chat-fulltext-quotes blockquote { border-color: #6fbba9; }
+.chat-limitation { background: #38372c; color: #ffe9bb; }
+.chat-input-form textarea { background: #091f30; color: #f2fcff; border-color: #708fa1; }
+.chat-input-form textarea::placeholder { color: #a7bfce; opacity: 1; }
+.chat-controls span { color: #c0d6e3; opacity: 1; }
+.chat-warning { color: #ffc9b9; }
+.chat-restore { border-top: 1px solid #3b5e70; }
+.chat-fulltext, .chat-fulltext-quotes li { border-color: #476b7b; }
+.chat-source-coverage { background: #1c3b4a; color: #edf9f9; }
+.citation-audit { border-color: #486a7c; }
+.citation-audit-metrics p, .citation-audit-item { border-color: #486a7c; }
+@media (prefers-reduced-motion: reduce) {
+  .chat-suggestion { transition: none; }
+}
