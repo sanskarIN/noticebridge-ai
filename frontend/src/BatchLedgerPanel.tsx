@@ -30,10 +30,21 @@ export default function BatchLedgerPanel({ index, ledger, onRestore }: {
   index: BatchIndex; ledger: ReviewLedger; onRestore: (next: ReviewLedger) => void;
 }) {
   const generation = useRef(0);
+  const activeLedger = useRef(ledger);
+  // The latest parent review state must win over an older staged import.
+  activeLedger.current = ledger;
   const [pending, setPending] = useState(false);
   const [feedback, setFeedback] = useState<{ text: string; error: boolean } | null>(null);
-  const [candidate, setCandidate] = useState<ReviewLedger | null>(null);
+  const [candidate, setCandidate] = useState<{
+    entries: ReviewLedger; baseline: ReviewLedger;
+  } | null>(null);
   useEffect(() => () => { generation.current++; }, [index]);
+  useEffect(() => {
+    // Discard pending reads and confirmation whenever a case is updated.
+    generation.current++;
+    setCandidate(null);
+    setPending(false);
+  }, [ledger]);
 
   function clearCandidate() {
     generation.current++;
@@ -48,10 +59,12 @@ export default function BatchLedgerPanel({ index, ledger, onRestore }: {
     if (!file) return;
     clearCandidate();
     const token = generation.current;
+    const baseline = ledger;
     setPending(true);
     try {
       const result = await readLedger(file, index);
-      if (token === generation.current) setCandidate(result);
+      if (token === generation.current && activeLedger.current === baseline)
+        setCandidate({ entries: result, baseline });
     } catch (error) {
       if (token === generation.current) setFeedback({ text: message(error), error: true });
     } finally {
@@ -61,8 +74,13 @@ export default function BatchLedgerPanel({ index, ledger, onRestore }: {
 
   function apply() {
     if (!candidate) return;
-    onRestore(candidate);
-    setFeedback({ error: false, text: 'Restored ' + candidate.size + ' human review markers.' });
+    if (candidate.baseline !== activeLedger.current) {
+      clearCandidate();
+      setFeedback({ error: true, text: 'Review markers changed; select the saved ledger again.' });
+      return;
+    }
+    onRestore(candidate.entries);
+    setFeedback({ error: false, text: 'Restored ' + candidate.entries.size + ' human review markers.' });
     setCandidate(null);
   }
 
@@ -106,7 +124,7 @@ export default function BatchLedgerPanel({ index, ledger, onRestore }: {
       </div>
       {pending && <p role="status">Checking saved review ledger…</p>}
       {candidate && <div className="batch-note" role="region" aria-label="Review restore confirmation">
-        <p>Found {candidate.size} saved human review markers. Applying them replaces the
+        <p>Found {candidate.entries.size} saved human review markers. Applying them replaces the
           {ledger.size} current markers, but does not modify the evidence reports.</p>
         <div className="batch-toolbar">
           <button type="button" className="batch-secondary" onClick={apply}>Apply saved markers</button>
