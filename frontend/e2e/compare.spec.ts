@@ -1403,6 +1403,7 @@ test('swapping selected PDF roles clears old evidence and preserves each documen
     .toHaveAttribute('value', '1');
 
   // Explicit OCR choices follow their original PDF when the roles are reversed.
+  await page.locator('.ocr-recovery summary').click();
   await page.locator('#ocr-original-pages').fill('1');
   await page.locator('#ocr-revised-pages').fill('2');
   await page.getByRole('button', { name: 'Swap original and updated notices' }).click();
