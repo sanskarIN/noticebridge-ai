@@ -1300,6 +1300,7 @@ test('comparison workflow tracks selected PDFs and prevents exporting stale evid
     name: 'revised.pdf', mimeType: 'application/pdf', buffer: revisedPdf,
   });
   await expect(steps.locator('[aria-current="step"]')).toContainText('Compare');
+  await expect(page.locator('.upload-file-ready').first()).toContainText(/(?:bytes|KiB)/);
   await expect(page.getByRole('button', { name: 'Remove updated notice' })).toBeVisible();
   await page.getByRole('button', { name: 'Remove updated notice' }).click();
   await expect(page.locator('#revised')).toBeFocused();
