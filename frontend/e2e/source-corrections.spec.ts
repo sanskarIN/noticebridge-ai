@@ -191,6 +191,64 @@ test.describe('Private source correction workbench', () => {
     expect(ledger.release_approved).toBe(false);
   });
 
+  test('opening the same packet clears unsaved form choices and stale file errors', async ({ page }) => {
+    await openPacket(page);
+    const note = page.getByLabel('Manual source-review note (private)');
+    await note.fill('Unsaved review note must never transfer to the next session');
+    await page.getByLabel('Issue category').selectOption('incorrect_source_page');
+    await page.getByLabel('Find source issue').fill('private search query');
+    await page.getByLabel('Review status').selectOption('closed');
+    await page.getByLabel('Original notice PDF (hash and page count checked)')
+      .setInputFiles(REVISED);
+    await expect(page.getByRole('alert')).toBeVisible();
+
+    // Re-importing identical bytes starts a new private review context.
+    await page.getByLabel('1. Blinded source packet').setInputFiles(PACKET);
+    await expect(note).toHaveValue('');
+    await expect(page.getByLabel('Issue category')).toHaveValue('missing_surrounding_context');
+    await expect(page.getByLabel('Find source issue')).toHaveValue('');
+    await expect(page.getByLabel('Review status')).toHaveValue('all');
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    await expect(page.getByText('0 matching anomaly records')).toBeVisible();
+  });
+
+  test('restoring a ledger clears uncommitted notes and prior manual attestation', async ({ page }) => {
+    await openPacket(page);
+    await createIssue(page);
+    const pending = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Save private anomaly ledger' }).click();
+    const bytes = await readFile(await (await pending).path());
+
+    await page.getByLabel('Updated notice PDF (hash and page count checked)')
+      .setInputFiles(REVISED);
+    await expect(page.getByText(/revised PDF verified/)).toBeVisible();
+    await page.getByRole('button', { name: 'Add manual follow-up' }).click();
+    await page.getByLabel('Review note', { exact: true })
+      .fill('Unsubmitted note from before ledger restore');
+    const attestation = page.getByRole('checkbox', {
+      name: /I personally inspected the matching source PDF page/,
+    });
+    await attestation.check();
+    await expect(attestation).toBeChecked();
+    await page.getByLabel('Find source issue').fill('source-issue-000001');
+
+    // A restored ledger may contain the same issue ID, but React must not reuse
+    // any uncommitted text, review filters or user attestation from the old UI.
+    await page.getByLabel('2. Restore a previous anomaly ledger (optional)')
+      .setInputFiles({
+        name: 'saved-anomaly-ledger.json', mimeType: 'application/json', buffer: bytes,
+      });
+    await expect(page.getByText('1 matching anomaly records')).toBeVisible();
+    await expect(page.getByLabel('Find source issue')).toHaveValue('');
+    await expect(page.getByLabel('Review note', { exact: true })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Add manual follow-up' }).click();
+    await expect(page.getByLabel('Review note', { exact: true })).toHaveValue('');
+    await expect(page.getByRole('checkbox', {
+      name: /I personally inspected the matching source PDF page/,
+    })).not.toBeChecked();
+    await expect(page.getByRole('button', { name: 'Record manual closure' })).toBeDisabled();
+  });
+
   test('a delayed PDF verification cannot overwrite a replaced packet session', async ({ page }) => {
     // Hold exactly one local PDF read at its asynchronous trust boundary.
     // Replacing the packet while that read is suspended must win permanently.
