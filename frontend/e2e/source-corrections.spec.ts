@@ -188,6 +188,9 @@ test.describe('Private source correction workbench', () => {
     await page.getByLabel('Updated notice PDF (hash and page count checked)')
       .setInputFiles(REVISED);
     await expect(page.getByText('Checking local source file…')).toBeVisible();
+    await page.waitForFunction(() =>
+      typeof (window as typeof window & { releaseSourceRead?: () => void })
+        .releaseSourceRead === 'function');
     await page.getByLabel('1. Blinded source packet').setInputFiles(PACKET);
     await expect(page.getByText(/revised PDF not verified/)).toBeVisible();
 
@@ -244,6 +247,9 @@ test.describe('Private source correction workbench', () => {
     });
     await page.getByLabel('2. Restore a previous anomaly ledger (optional)')
       .setInputFiles({ name: 'slow-private-ledger.json', mimeType: 'application/json', buffer: bytes });
+    await page.waitForFunction(() =>
+      typeof (window as typeof window & { releaseLedgerRead?: () => void })
+        .releaseLedgerRead === 'function');
     await expect(create).toBeDisabled();
 
     await page.evaluate(() => {
