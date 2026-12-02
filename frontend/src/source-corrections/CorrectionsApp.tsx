@@ -253,6 +253,9 @@ export default function CorrectionsApp(){
   const [error,setError]=useState('');
   const [busy,setBusy]=useState(false);
   const resetRef=useRef(0);
+  const previewDialogRef=useRef<HTMLElement|null>(null);
+  const previewCloseRef=useRef<HTMLButtonElement|null>(null);
+  const previewOpenerRef=useRef<HTMLElement|null>(null);
   // A render-state flag is not synchronous: reject competing ledger mutations
   // before their first await, and isolate them by packet generation.
   const updateInFlightRef=useRef<number|null>(null);
@@ -322,9 +325,37 @@ export default function CorrectionsApp(){
   function exportLedger(){if(state)downloadPrivate(state.ledger,'noticebridge-source-corrections.json');}
   function exportSummary(){if(state)downloadPrivate(correctionSummary(state),
     'noticebridge-source-correction-summary.json');}
+  function openPreview(role:Role,page:number){
+    previewOpenerRef.current=document.activeElement instanceof HTMLElement
+      ?document.activeElement:null;
+    setPreview({role,page});
+  }
+  function closePreview(){
+    setPreview(null);
+    const opener=previewOpenerRef.current;
+    previewOpenerRef.current=null;
+    if(opener?.isConnected)opener.focus();
+  }
   useEffect(()=>{
     if(!preview)return;
-    const onKey=(event:KeyboardEvent)=>{if(event.key==='Escape')setPreview(null);};
+    previewCloseRef.current?.focus();
+    const onKey=(event:KeyboardEvent)=>{
+      if(event.key==='Escape'){event.preventDefault();closePreview();return;}
+      if(event.key!=='Tab')return;
+      const dialog=previewDialogRef.current;
+      if(!dialog)return;
+      const focusable=Array.from(dialog.querySelectorAll<HTMLElement>(
+        'a[href],button:not(:disabled),input:not(:disabled),select:not(:disabled),'+
+        'textarea:not(:disabled),[tabindex]:not([tabindex="-1"])'));
+      if(!focusable.length){event.preventDefault();dialog.focus();return;}
+      const first=focusable[0],last=focusable[focusable.length-1];
+      const active=document.activeElement;
+      if(event.shiftKey&&(active===first||!dialog.contains(active))){
+        event.preventDefault();last.focus();
+      }else if(!event.shiftKey&&(active===last||!dialog.contains(active))){
+        event.preventDefault();first.focus();
+      }
+    };
     document.addEventListener('keydown',onKey);
     return()=>document.removeEventListener('keydown',onKey);
   },[preview]);
@@ -369,7 +400,7 @@ export default function CorrectionsApp(){
       {session&&state&&<>
         <NewIssue session={session} disabled={busy}
           onCreate={request=>update({action:'flag',...request})}
-          onInspect={(role,page)=>setPreview({role,page})}/>
+          onInspect={openPreview}/>
         <Queue state={state} busy={busy}
           onNote={(correction_id,note)=>update({action:'note',correction_id,note})}
           onClose={(correction_id,resolution,note)=>update({
@@ -377,7 +408,7 @@ export default function CorrectionsApp(){
             source_manually_inspected:true,
           })}
           onReopen={(correction_id,note)=>update({action:'reopen',correction_id,note})}
-          canInspect={canInspect} onInspect={(role,page)=>setPreview({role,page})}/>
+          canInspect={canInspect} onInspect={openPreview}/>
         <section className="correction-export">
           <h2>Save your source inspection record</h2>
           <p>Export the private ledger only through an explicitly selected channel.
@@ -392,15 +423,17 @@ export default function CorrectionsApp(){
         Importing documents does not send them to any server.</p>}
     </main>
     {preview&&<div className="correction-preview-backdrop" role="presentation"
-      onMouseDown={e=>{if(e.currentTarget===e.target)setPreview(null);}}>
-      <section className="correction-preview-dialog" role="dialog" aria-modal="true"
+      onMouseDown={e=>{if(e.currentTarget===e.target)closePreview();}}>
+      <section ref={previewDialogRef} tabIndex={-1}
+        className="correction-preview-dialog" role="dialog" aria-modal="true"
         aria-labelledby="correction-preview-heading">
         <h2 id="correction-preview-heading">{LABELS[preview.role]} · page {preview.page}</h2>
         {selectedFile?<Suspense fallback={<p role="status">Rendering source PDF…</p>}>
           <PdfEvidencePreview file={selectedFile} pageNumber={preview.page}/>
         </Suspense>:<p>Upload the matching source PDF before inspecting its page.
           Do not close the anomaly based solely on extracted quotation text.</p>}
-        <button type="button" onClick={()=>setPreview(null)}>Close page preview (Esc)</button>
+        <button ref={previewCloseRef} type="button"
+          onClick={closePreview}>Close page preview (Esc)</button>
       </section>
     </div>}
     <footer>NoticeBridge AI · PDF source checks require independent human judgment</footer>
