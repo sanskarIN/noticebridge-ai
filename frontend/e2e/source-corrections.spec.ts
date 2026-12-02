@@ -220,6 +220,40 @@ test.describe('Private source correction workbench', () => {
     await expect(page.getByText('1 matching anomaly records')).toBeVisible();
   });
 
+  test('a delayed ledger restore blocks concurrent source-issue writes', async ({ page }) => {
+    await openPacket(page);
+    await createIssue(page);
+    const pending = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Save private anomaly ledger' }).click();
+    const bytes = await readFile(await (await pending).path());
+    await page.getByLabel('Manual source-review note (private)')
+      .fill('A second inspection note must not race with the import');
+    const create = page.getByRole('button', { name: 'Record source anomaly' });
+    await expect(create).toBeEnabled();
+
+    // Suspend the local JSON file read; no remote calls or arbitrary sleeps.
+    await page.evaluate(() => {
+      const read = File.prototype.arrayBuffer;
+      File.prototype.arrayBuffer = function (this: File): Promise<ArrayBuffer> {
+        if (this.name !== 'slow-private-ledger.json') return read.call(this);
+        return new Promise<ArrayBuffer>((resolve, reject) => {
+          (window as typeof window & { releaseLedgerRead?: () => void }).releaseLedgerRead =
+            () => { read.call(this).then(resolve, reject); };
+        });
+      };
+    });
+    await page.getByLabel('2. Restore a previous anomaly ledger (optional)')
+      .setInputFiles({ name: 'slow-private-ledger.json', mimeType: 'application/json', buffer: bytes });
+    await expect(create).toBeDisabled();
+
+    await page.evaluate(() => {
+      (window as typeof window & { releaseLedgerRead?: () => void }).releaseLedgerRead?.();
+    });
+    await expect(create).toBeEnabled();
+    await expect(page.getByText('1 matching anomaly records')).toBeVisible();
+    await expect(page.getByText('source-issue-000001')).toBeVisible();
+  });
+
   test('tampered ledger import is rejected and current state survives', async ({ page }) => {
     await openPacket(page);
     await createIssue(page);
