@@ -2,7 +2,13 @@
 
 from .chat_collection_audit import encode_audit, parse_snapshot, question_page
 from .chat_collection_bundle import canonical_json, digest, fail
-from .chat_collection_evaluation_audit import LABEL_POLICY, audit_evaluation, parse_labels, score, summarize
+from .chat_collection_evaluation_audit import (
+    LABEL_POLICY,
+    audit_evaluation,
+    parse_labels,
+    score,
+    summarize,
+)
 from .chat_collection_relabel import Seed
 from .chat_collection_relabel_comparison import cohort, pair_row, validate_run
 from .chat_collection_relabel_comparison_adapter import recorded_run
@@ -11,8 +17,11 @@ from .chat_collection_relocation_adapter import corpus_from_snapshot
 from .chat_collection_retrieval_baseline import Config, config_sha256, run_baseline
 
 
-def evaluate_baseline(snapshot_raw: bytes, labels_raw: bytes, config: Config = Config()) -> tuple[bytes, dict]:
+def evaluate_baseline(snapshot_raw: bytes, labels_raw: bytes, config: Config | None =
+    None) -> tuple[bytes, dict]:
     """Run actual independent ranking, then cross-check with the established auditor."""
+    if config is None:
+        config = Config()
     snapshot = parse_snapshot(snapshot_raw)
     labels = parse_labels(labels_raw, snapshot)
     seeds = tuple(Seed(label.document_id, label.question, label.include_context, label.label,
@@ -45,7 +54,7 @@ def evaluate_baseline(snapshot_raw: bytes, labels_raw: bytes, config: Config = C
 
 def verify_baseline(
     snapshot_raw: bytes, labels_raw: bytes, evaluation: bytes, diagnostics: bytes,
-    config: Config = Config(),
+    config: Config | None = None,
 ) -> dict:
     computed, report = evaluate_baseline(snapshot_raw, labels_raw, config)
     if computed != evaluation or canonical_json(report) != diagnostics:
@@ -70,10 +79,11 @@ def verify_baseline(
 
 def compare_baseline(
     snapshot_raw: bytes, labels_raw: bytes, baseline_evaluation: bytes,
-    diagnostics: bytes, alternative_evaluation: bytes, config: Config = Config(),
+    diagnostics: bytes, alternative_evaluation: bytes, config: Config | None = None,
 ) -> dict:
     """Compare on exact same native and label bytes without replaying the alternative ranker."""
-    verification = verify_baseline(snapshot_raw, labels_raw, baseline_evaluation, diagnostics, config)
+    verification = verify_baseline(snapshot_raw, labels_raw, baseline_evaluation,
+        diagnostics, config)
     old = recorded_run(snapshot_raw, labels_raw, baseline_evaluation)
     new = recorded_run(snapshot_raw, labels_raw, alternative_evaluation)
     a, b = validate_run(old), validate_run(new)
@@ -90,7 +100,8 @@ def compare_baseline(
     return {
         "format": "noticebridge-collection-lexical-baseline-comparison",
         "version": 1,
-        "policy": "Same pinned labels and native corpus; alternative ranking execution not verified.",
+        "policy": \
+            "Same pinned labels and native corpus; alternative ranking execution not verified.",
         "authority_verified": False,
         "answer_accuracy_verified": False,
         "human_label_independence_verified": False,

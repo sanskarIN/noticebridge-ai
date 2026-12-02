@@ -34,7 +34,8 @@ def corpus_from_snapshot(snapshot: Snapshot) -> Corpus:
 def packet_references(packet: bytes, snapshot: bytes) -> list[Reference]:
     audit_packet(packet, snapshot)
     parsed = decode(packet, MAX_PACKET_BYTES)
-    references = [Reference(Coordinate(row["document_id"], row["page"], row["ordinal"]), "annotation")
+    references = [Reference(Coordinate(row["document_id"], row["page"], row["ordinal"]),
+        "annotation")
                   for row in parsed["review_quotes"]]
     evidence = parsed["evidence_report"]
     if evidence is not None:

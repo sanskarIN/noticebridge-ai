@@ -17,7 +17,8 @@ from .chat_collection_relabel import PageParser, Seed, page_for, text, validate_
 from .chat_collection_relocation import Coordinate, Corpus, Document, index_corpus
 
 FORMAT = "noticebridge-collection-lexical-baseline"
-POLICY = "Independent English lexical retrieval on supplied native text only; not an answer or authority claim."
+POLICY = ("Independent English lexical retrieval on supplied "
+    "native text only; not an answer or authority claim.")
 MAX_QUERY_TERMS = 80
 MAX_DIAGNOSTIC_BYTES = 1024 * 1024
 # ASCII lexical tokens intentionally exclude non-English word morphology.
@@ -95,7 +96,8 @@ class Retrieval:
     rows: tuple[Ranked, ...]
 
     def coordinates(self) -> list[dict]:
-        return [{"page": row.coordinate.page, "ordinal": row.coordinate.ordinal} for row in self.rows]
+        return [{"page": row.coordinate.page, "ordinal": row.coordinate.ordinal} for row
+            in self.rows]
 
     def diagnostics(self) -> dict:
         return {
@@ -197,7 +199,8 @@ def build_indexes(corpus: Corpus) -> dict[str, DocumentIndex]:
 
 
 def inverse_document_frequency(population: int, frequency: int) -> float:
-    if type(population) is not int or type(frequency) is not int or not 1 <= frequency <= population:
+    if type(population) is not int or type(frequency) is not int or not 1 <= frequency <= \
+        population:
         fail()
     # Standard nonnegative BM25 IDF variant.
     return math.log1p((population - frequency + 0.5) / (frequency + 0.5))
@@ -227,7 +230,8 @@ def retrieve(
     else:
         positions = index.pages.get(physical_page, ())
         population = len(positions)
-        average = sum(index.fragments[i].length for i in positions) / population if population else 0
+        average = sum(index.fragments[i].length for i in
+            positions) / population if population else 0
         scope = set(positions)
     if not terms or not population or not average:
         return Retrieval(index.document_id, physical_page, len(terms), 0, threshold,

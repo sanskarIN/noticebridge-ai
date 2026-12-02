@@ -142,7 +142,8 @@ def validate_pairs(
             fail()
         validate_digest(pair.left)
         validate_digest(pair.right)
-        if pair.left not in left or pair.right not in right or pair.left in result or pair.right in used:
+        if pair.left not in left or pair.right not in right or pair.left in result or \
+            pair.right in used:
             fail()
         result[pair.left] = pair.right
         used.add(pair.right)
@@ -223,7 +224,8 @@ def plan_relocation(
     mapping = validate_pairs(pairs, old, new)
     grouped = group_references(references, old_fragments)
     indexed = literal_index(new, set(mapping.values()))
-    rows = [row_for(key, old_fragments[key], grouped[key], mapping.get(key.document_id), new, indexed)
+    rows = [row_for(key, old_fragments[key], grouped[key], mapping.get(key.document_id),
+        new, indexed)
             for key in sorted(grouped)]
     # Two distinct old coordinates must not silently collapse onto one new
     # coordinate. References to the same old coordinate were grouped above.
@@ -233,7 +235,8 @@ def plan_relocation(
     )
     for row in rows:
         if row["state"] in ("same_coordinate", "unique_literal"):
-            row["unique_target_collision"] = unique_targets[tuple(row["candidates"][0].values())] > 1
+            row["unique_target_collision"] = \
+                unique_targets[tuple(row["candidates"][0].values())] > 1
     totals = Counter(row["state"] for row in rows)
     result = {
         "format": FORMAT,

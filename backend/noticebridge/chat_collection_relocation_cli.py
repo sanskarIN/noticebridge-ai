@@ -45,10 +45,12 @@ def main(argv: list[str] | None = None) -> int:
         if len(raw) > MAX_PLAN_BYTES:
             raise BundleError("Relocation exceeds output budget.")
         publish_file(args.output, raw)
-        print("Literal relocation written. Candidates require fresh review; no approval transferred.")
+        print(("Literal relocation written. Candidates "
+            "require fresh review; no approval transferred."))
         return 0
     except (BundleError, OSError):
-        print("Relocation rejected. Check local artifacts and explicit source pairs.", file=sys.stderr)
+        print("Relocation rejected. Check local artifacts and explicit source pairs.",
+            file=sys.stderr)
         return 2
 
 

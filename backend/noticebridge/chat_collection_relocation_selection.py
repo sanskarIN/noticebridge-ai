@@ -169,7 +169,8 @@ def validate_reviews(existing: tuple[Review, ...], fragments: dict) -> dict[Coor
             units = len(row.note.encode("utf-16-le")) // 2
         except UnicodeError:
             fail()
-        if units > 500 or any(ord(ch) < 32 and ch not in "\t\n" or ord(ch) == 127 for ch in row.note):
+        if units > 500 or any(ord(ch) < 32 and ch not in "\t\n" or ord(ch) == 127 for ch
+            in row.note):
             fail()
         result[row.coordinate] = row
     return result
@@ -206,7 +207,8 @@ def queue_reviews(
     report = {
         "format": "noticebridge-collection-relocation-queue-audit",
         "version": 1,
-        "policy": "Selected literal candidates queued for fresh review; existing target notes retained.",
+        "policy": \
+            "Selected literal candidates queued for fresh review; existing target notes retained.",
         "authority_verified": False,
         "semantic_equivalence_verified": False,
         "previous_approval_transferred": False,

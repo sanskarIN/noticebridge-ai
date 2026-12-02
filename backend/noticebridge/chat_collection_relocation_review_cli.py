@@ -4,7 +4,13 @@ import argparse
 import sys
 from pathlib import Path
 
-from .chat_collection_bundle import ARTIFACTS, BundleError, canonical_json, read_regular, root_directory
+from .chat_collection_bundle import (
+    ARTIFACTS,
+    BundleError,
+    canonical_json,
+    read_regular,
+    root_directory,
+)
 from .chat_collection_bundle_archive import publish_file
 from .chat_collection_relocation import MAX_PLAN_BYTES, Pair
 from .chat_collection_relocation_selection import MAX_SELECTION_BYTES
@@ -60,7 +66,10 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         from .chat_collection_audit import AuditError
-        from .chat_collection_relocation_adapter import queue_from_artifacts, reconcile_from_artifacts
+        from .chat_collection_relocation_adapter import (
+            queue_from_artifacts,
+            reconcile_from_artifacts,
+        )
 
         left = read_regular(args.left, ARTIFACTS["snapshot"].maximum)
         right = read_regular(args.right, ARTIFACTS["snapshot"].maximum)
@@ -71,9 +80,11 @@ def main(argv: list[str] | None = None) -> int:
         labels = read_regular(args.labels, ARTIFACTS["labels"].maximum) if args.labels else None
         try:
             if args.command == "queue":
-                existing = read_regular(args.existing_review, 384 * 1024) if args.existing_review else None
+                existing = read_regular(args.existing_review, 384 *
+                    1024) if args.existing_review else None
                 raw, report = queue_from_artifacts(plan, selection, left, right, pairs,
-                                                   packet=packet, labels=labels, existing_review=existing)
+                                                   packet=packet, labels=labels, \
+                                                       existing_review=existing)
                 filename = "review.json"
             else:
                 other = read_regular(args.second_selection, MAX_SELECTION_BYTES)
@@ -86,7 +97,8 @@ def main(argv: list[str] | None = None) -> int:
         print("Decision result saved. Review remains incomplete; no old approval transferred.")
         return 0
     except (BundleError, OSError):
-        print("Relocation decision rejected. Check local artifacts and output directory.", file=sys.stderr)
+        print("Relocation decision rejected. Check local artifacts and output directory.",
+            file=sys.stderr)
         return 2
 
 
