@@ -10,6 +10,7 @@ import type { DocumentRole, Report } from '../comparison';
 import { answerQuestion } from './answers.ts';
 import { buildChatIndex } from './index.ts';
 import { reportFingerprint } from './transcript.ts';
+import { parseStrictJson } from '../independent-review/json.ts';
 import type { ChatExchange } from './types.ts';
 import { MAX_HISTORY_LENGTH, MAX_QUESTION_LENGTH } from './types.ts';
 
@@ -69,8 +70,11 @@ export function restoreChatTranscript(report: Report, raw: string): ChatRestoreR
     throw new ChatRestoreError('Chat export must be nonempty and at most 256 KiB.');
   }
   let value: unknown;
-  try { value = JSON.parse(raw); }
-  catch { throw new ChatRestoreError('The selected chat export is not valid JSON.'); }
+  // Duplicate JSON members can make a shared transcript ambiguous even when
+  // the browser would silently select the last value. Reuse the bounded,
+  // depth-limited review JSON scanner before rebuilding any answers.
+  try { value = parseStrictJson(raw); }
+  catch { throw new ChatRestoreError('The selected chat export is not valid JSON or contains ambiguous fields.'); }
   if (!object(value) || value.schema_version !== MAX_EXPORT_VERSION ||
       value.source !== 'noticebridge-report-only-local-chat') {
     throw new ChatRestoreError('The selected file is not a supported NoticeBridge chat export.');
