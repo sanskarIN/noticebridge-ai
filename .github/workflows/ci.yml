@@ -73,6 +73,8 @@ jobs:
           node --check tools/review-workbench/core.js
           node --check tools/review-workbench/ui.js
           node --test tools/review-workbench/core.test.cjs
+      - name: Test deterministic chat and transcript integrity
+        run: node --experimental-strip-types --test devtools/chat-*.test.mjs
       - run: npm run build
         working-directory: frontend
 
