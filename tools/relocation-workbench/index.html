@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; img-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>NoticeBridge · Evidence relocation workbench</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="core.js" defer></script>
+  <script src="ui.js" defer></script>
+</head>
+<body>
+<main>
+  <header>
+    <p class="eyebrow">NOTICEBRIDGE AI / PRIVATE REVIEW</p>
+    <h1>Review evidence across versions</h1>
+    <p>Find literal candidates in a revised native-text snapshot. Select individual candidates for a fresh review without transferring earlier approval or evaluation labels.</p>
+  </header>
+  <section class="panel" aria-labelledby="load-title">
+    <h2 id="load-title">1. Load a pinned relocation plan and both snapshots</h2>
+    <p>Generate the plan with NoticeBridge's Python relocation CLI. This page independently checks candidate coordinates and literal text against the two snapshots, but cannot verify the original review packet, PDF extraction, question rankings, issuer authority or meaning.</p>
+    <div class="files">
+      <label>Relocation plan <input id="plan-file" type="file" accept=".json,application/json"></label>
+      <label>Earlier native snapshot <input id="left-file" type="file" accept=".json,application/json"></label>
+      <label>Target native snapshot <input id="right-file" type="file" accept=".json,application/json"></label>
+    </div>
+    <div class="bar">
+      <button id="load" type="button">Verify and open</button>
+      <button id="clear" class="secondary" type="button">Clear local session</button>
+    </div>
+    <p id="message" class="message" role="status" aria-live="polite"></p>
+  </section>
+  <div id="workspace" hidden>
+    <section class="panel" aria-labelledby="status-title">
+      <h2 id="status-title">2. Review inventory</h2>
+      <p id="hashes" class="fingerprint"></p>
+      <div id="counts" class="counts"></div>
+      <p id="warnings" class="muted"></p>
+      <p>Optional: select exact source PDF bytes to check their fingerprints. Review the actual printed pages in your own PDF viewer before drawing conclusions. Fingerprint checks establish byte identity only.</p>
+      <div class="bar">
+        <label>Snapshot side <select id="pdf-side"><option value="left">Earlier</option><option value="right">Target</option></select></label>
+        <label>Expected document fingerprint <select id="pdf-id"></select></label>
+        <label>Local PDF <input id="pdf-file" type="file" accept=".pdf,application/pdf"></label>
+      </div>
+      <p id="pdf-status" role="status" aria-live="polite"></p>
+    </section>
+    <section class="panel" aria-labelledby="review-title">
+      <h2 id="review-title">3. Make explicit candidate decisions</h2>
+      <div class="bar filters">
+        <label>Match state <select id="state"><option value="all">All states</option><option value="same_coordinate">Same coordinate</option><option value="unique_literal">Unique literal</option><option value="ambiguous">Multiple literal matches</option><option value="not_found">No literal match</option><option value="unmapped">No mapped document</option></select></label>
+        <label>Decision <select id="decision"><option value="all">All decisions</option><option value="pending">Undecided</option><option value="queued">Queued</option><option value="skipped">Skipped</option></select></label>
+        <label>Search exact local text <input id="query" type="search" maxlength="100" autocomplete="off"></label>
+      </div>
+      <div class="bar pagination">
+        <button type="button" id="previous" class="secondary">Previous</button>
+        <output id="page-status" aria-live="polite"></output>
+        <button type="button" id="next" class="secondary">Next</button>
+      </div>
+      <div id="rows"></div>
+      <p id="decision-message" role="status" aria-live="polite"></p>
+    </section>
+    <section class="panel" aria-labelledby="export-title">
+      <h2 id="export-title">4. Export or restore explicit decisions</h2>
+      <p>Export only coordinate decisions, not notice text or previous annotations. Restoring replaces the current decision set. The Python CLI must independently recompute the plan before producing a review notebook.</p>
+      <label>Restore selection <input id="selection-file" type="file" accept=".json,application/json"></label>
+      <div class="bar">
+        <button id="restore" type="button" class="secondary">Restore selected file</button>
+        <button id="export" type="button">Export decisions</button>
+      </div>
+      <p id="export-status" role="status" aria-live="polite"></p>
+    </section>
+  </div>
+  <footer>Offline utility · No network requests · No automatic approval · No authority claim</footer>
+</main>
+</body>
+</html>
