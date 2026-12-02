@@ -26,18 +26,28 @@ export default function ReviewRestore({ report, onRestore }: {
 }) {
   const fileInput = useRef<HTMLInputElement>(null);
   const generation = useRef(0);
+  const activeReport = useRef(report);
+  activeReport.current = report;
   const [reading, setReading] = useState(false);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const t = copy;
 
-  useEffect(() => () => { generation.current += 1; }, [report]);
+  useEffect(() => {
+    generation.current += 1;
+    // New findings never inherit pending-import UI or old restore feedback.
+    setReading(false);
+    setFeedback(null);
+    return () => { generation.current += 1; };
+  }, [report]);
 
   async function importReport(event: ChangeEvent<HTMLInputElement>) {
     const selected = event.currentTarget.files?.[0];
     event.currentTarget.value = '';
     if (!selected) return;
     const id = ++generation.current;
+    const sourceReport = report;
     if (selected.size === 0 || selected.size > MAX_REPORT_BYTES) {
+      setReading(false);
       setFeedback({ kind: 'invalid' });
       return;
     }
@@ -45,9 +55,9 @@ export default function ReviewRestore({ report, onRestore }: {
     setFeedback(null);
     try {
       const text = await selected.text();
-      if (generation.current !== id) return;
+      if (generation.current !== id || activeReport.current !== sourceReport) return;
       const raw: unknown = JSON.parse(text);
-      const result = restoreReviewSelections(raw, report);
+      const result = restoreReviewSelections(raw, sourceReport);
       if ('error' in result) {
         setFeedback({ kind: result.error });
       } else {
@@ -55,9 +65,13 @@ export default function ReviewRestore({ report, onRestore }: {
         setFeedback({ kind: 'complete', count: result.ids.length });
       }
     } catch {
-      if (generation.current === id) setFeedback({ kind: 'invalid' });
+      if (generation.current === id && activeReport.current === sourceReport) {
+        setFeedback({ kind: 'invalid' });
+      }
     } finally {
-      if (generation.current === id) setReading(false);
+      if (generation.current === id && activeReport.current === sourceReport) {
+        setReading(false);
+      }
     }
   }
 
