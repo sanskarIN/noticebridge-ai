@@ -99,6 +99,7 @@ export default function App() {
   });
   const [enableSemantic, setEnableSemantic] = useState(false);
   const [error, setError] = useState('');
+  const [dragTarget, setDragTarget] = useState<DocumentRole | null>(null);
   const [checked, setChecked] = useState<ReadonlySet<string>>(() => new Set());
   const [activePreview, setPreview] = useState<Preview[] | null>(null);
   const preview = activePreview?.length === 1 ? activePreview[0] : null;
@@ -194,6 +195,26 @@ export default function App() {
       return;
     }
     if (role === 'original') setOriginal(file); else setRevised(file);
+  }
+
+  function swapSources() {
+    if (!original || !revised || pending) return;
+    // The meaning of every existing finding changes when the PDF roles flip.
+    // Invalidate the request and review before changing both sources.
+    clearComparison();
+    setOriginal(revised);
+    setRevised(original);
+    // OCR page selections belong to the PDF, not the upload-card position.
+    setOcrPages(pages => ({ original: pages.revised, revised: pages.original }));
+  }
+
+  function onDropSource(role: DocumentRole, files: FileList) {
+    setDragTarget(null);
+    if (files.length !== 1) {
+      setError('Drop exactly one PDF into each notice card.');
+      return;
+    }
+    setSource(role, files[0]);
   }
 
   function openSource(...sources: [CoveragePage | Evidence] | [Evidence, Evidence]) {
@@ -386,11 +407,34 @@ export default function App() {
           <div className="upload-grid">
             {([['original', original, t.original], ['revised', revised, t.revised]] as const).map(([id, file, label], i) =>
               <div className="upload-slot" key={id}>
-                <label className={`upload-card${file ? ' has-file' : ''}`} htmlFor={id}>
+                <label className={`upload-card${file ? ' has-file' : ''}${dragTarget === id ? ' is-dragging' : ''}`}
+                  htmlFor={id}
+                  onDragEnter={event => {
+                    if (event.dataTransfer.types.includes('Files')) setDragTarget(id);
+                  }}
+                  onDragOver={event => {
+                    if (!event.dataTransfer.types.includes('Files')) return;
+                    event.preventDefault();
+                    event.dataTransfer.dropEffect = 'copy';
+                    setDragTarget(id);
+                  }}
+                  onDragLeave={event => {
+                    const next = event.relatedTarget;
+                    if (!(next instanceof Node) || !event.currentTarget.contains(next)) {
+                      setDragTarget(current => current === id ? null : current);
+                    }
+                  }}
+                  onDrop={event => {
+                    event.preventDefault();
+                    onDropSource(id, event.dataTransfer.files);
+                  }}>
                   <span className="upload-icon">{i === 0 ? '01' : '02'}</span>
                   <strong>{label}</strong>
                   <span className="upload-detail">{file ? file.name : t.drop}</span>
-                  <span className="upload-action">{file ? t.replaceFile : t.browseFile}</span>
+                  <span className="upload-action">
+                    {dragTarget === id ? 'Drop PDF here' :
+                      file ? t.replaceFile : t.browseFile}
+                  </span>
                   <input id={id} type="file" accept=".pdf,application/pdf"
                     aria-describedby={`${id}-upload-help`} onChange={event => {
                       const selected = event.currentTarget.files?.[0];
@@ -413,6 +457,13 @@ export default function App() {
                 </div>
               </div>)}
           </div>
+          {original && revised && <div className="upload-pair-actions">
+            <button type="button" className="swap-sources-button"
+              disabled={pending} onClick={swapSources}>
+              <span aria-hidden="true">⇄</span> Swap original and updated notices
+            </button>
+            <p>Changes are always described from the original notice to the updated notice.</p>
+          </div>}
           <label className="ocr-option"><input type="checkbox" checked={enableOcr} onChange={(e) => { clearComparison(); setEnableOcr(e.target.checked); }} /><span><strong>{t.ocr}</strong><small>{t.ocrNote}</small></span></label>
           <details className="ocr-recovery" ref={ocrRecoveryRef}>
             <summary>{t.ocrRecovery}</summary>

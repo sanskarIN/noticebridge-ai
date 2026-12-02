@@ -374,3 +374,32 @@
 .review-progress-meter::-webkit-progress-bar { background: #254253; border-radius: 999px; }
 .review-progress-meter::-webkit-progress-value { background: #8eeccf; border-radius: 999px; }
 .review-progress-meter::-moz-progress-bar { background: #8eeccf; border-radius: 999px; }
+
+/* Correct file roles without uploading twice; support the same validated
+   source-selection path for mouse/trackpad drops and keyboard file inputs. */
+.upload-card.is-dragging, .upload-card.is-dragging:hover {
+  border: 2px solid #a7f3d8;
+  background: #174e4b;
+  box-shadow: 0 0 0 4px #7ce7ca38;
+}
+.upload-card.is-dragging .upload-action { color: #d8fff3; }
+.upload-pair-actions {
+  display: flex; align-items: center; flex-wrap: wrap;
+  justify-content: space-between; gap: 8px 16px;
+  padding: 12px 0 0;
+}
+.upload-pair-actions p {
+  margin: 0; font-size: .82rem; color: #bacfdd;
+  line-height: 1.5; max-width: 45ch;
+}
+.swap-sources-button {
+  display: inline-flex; gap: 10px; align-items: center;
+  background: #183a49; border: 1px solid #65a698; border-radius: 10px;
+  color: #d5fff1; padding: 11px 15px; font-weight: 750; min-height: 44px;
+}
+.swap-sources-button:hover:not(:disabled) { background: #28544f; }
+.swap-sources-button:disabled { cursor: not-allowed; opacity: .55; }
+@media (max-width: 600px) {
+  .upload-pair-actions { align-items: stretch; }
+  .swap-sources-button { justify-content: center; width: 100%; }
+}

@@ -1393,3 +1393,79 @@ test('human checklist meter updates only with manual marks and never suggests is
   await page.locator('.finding .checklist-item input[type="checkbox"]').first().uncheck();
   await expect(meter).toHaveAttribute('value', '0');
 });
+
+test('swapping selected PDF roles clears old evidence and preserves each document OCR page selection', async ({ page }) => {
+  await addSources(page);
+  await page.getByRole('button', { name: /Compare documents/ }).click();
+  await expect(page.locator('.finding')).toHaveCount(1);
+  await page.locator('.finding .checklist-item input').first().check();
+  await expect(page.getByRole('progressbar', { name: 'Human review checklist progress' }))
+    .toHaveAttribute('value', '1');
+
+  // Explicit OCR choices follow their original PDF when the roles are reversed.
+  await page.locator('#ocr-original-pages').fill('1');
+  await page.locator('#ocr-revised-pages').fill('2');
+  await page.getByRole('button', { name: 'Swap original and updated notices' }).click();
+
+  await expect(page.locator('.upload-detail').first()).toHaveText('revised.pdf');
+  await expect(page.locator('.upload-detail').last()).toHaveText('original.pdf');
+  await expect(page.locator('#ocr-original-pages')).toHaveValue('2');
+  await expect(page.locator('#ocr-revised-pages')).toHaveValue('1');
+  await expect(page.locator('.results')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Export evidence report/ })).toHaveCount(0);
+  await expect(page.getByRole('list', { name: 'Comparison workflow' })
+    .locator('[aria-current="step"]')).toContainText('Compare');
+
+  // Reverse the roles and clear OCR overrides, then verify the source digests
+  // are bound to the swapped original/updated PDFs in the new report.
+  await page.locator('#ocr-original-pages').fill('');
+  await page.locator('#ocr-revised-pages').fill('');
+  await page.getByRole('button', { name: /Compare documents/ }).click();
+  await expect(page.locator('.finding')).toHaveCount(1);
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: /Export evidence report/ }).click();
+  const download = await downloadPromise;
+  const exported = JSON.parse(await readFile(await download.path(), 'utf8'));
+  const { createHash } = await import('node:crypto');
+  expect(exported.documents[0].sha256).toBe(createHash('sha256').update(revisedPdf).digest('hex'));
+  expect(exported.documents[1].sha256).toBe(createHash('sha256').update(originalPdf).digest('hex'));
+  await expect(page.getByRole('progressbar', { name: 'Human review checklist progress' }))
+    .toHaveAttribute('value', '0');
+});
+
+test('dragging a PDF uses the same validation path and never preserves stale comparison results', async ({ page }) => {
+  await addSources(page);
+  await page.getByRole('button', { name: /Compare documents/ }).click();
+  await expect(page.locator('.finding')).toHaveCount(1);
+  const dispatchPdfDrop = async (filename: string, contents: string) => {
+    await page.evaluate(({ filename, contents }) => {
+      const bytes = Uint8Array.from(atob(contents), char => char.charCodeAt(0));
+      const transfer = new DataTransfer();
+      transfer.items.add(new File([bytes], filename, { type: 'application/pdf' }));
+      const target = document.querySelector('.upload-card[for="original"]');
+      if (!target) throw new Error('Original upload card missing');
+      for (const type of ['dragenter', 'dragover', 'drop']) {
+        target.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: transfer }));
+      }
+    }, { filename, contents });
+  };
+  await dispatchPdfDrop('replacement.pdf', originalPdf.toString('base64'));
+  await expect(page.locator('.upload-detail').first()).toHaveText('replacement.pdf');
+  await expect(page.locator('.results')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Export evidence report/ })).toHaveCount(0);
+
+  await dispatchPdfDrop('wrong.txt', originalPdf.toString('base64'));
+  await expect(page.getByRole('alert')).toContainText('Choose a nonempty PDF');
+  await expect(page.locator('.upload-detail').first()).toContainText('Select a PDF');
+  await expect(page.getByRole('button', { name: /Compare documents/ })).toBeDisabled();
+});
+
+test('swap control remains usable on a 320px viewport without horizontal overflow', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await addSources(page);
+  const swap = page.getByRole('button', { name: 'Swap original and updated notices' });
+  await expect(swap).toBeVisible();
+  await swap.click();
+  await expect(page.locator('.upload-detail').first()).toHaveText('revised.pdf');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
+});
