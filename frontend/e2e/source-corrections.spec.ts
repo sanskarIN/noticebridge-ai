@@ -171,6 +171,35 @@ test.describe('Private source correction workbench', () => {
     expect(ledger.release_approved).toBe(false);
   });
 
+  test('a delayed PDF verification cannot overwrite a replaced packet session', async ({ page }) => {
+    // Hold exactly one local PDF read at its asynchronous trust boundary.
+    // Replacing the packet while that read is suspended must win permanently.
+    await page.addInitScript(() => {
+      const read = File.prototype.arrayBuffer;
+      File.prototype.arrayBuffer = function (this: File): Promise<ArrayBuffer> {
+        if (this.name !== 'real-revised.pdf') return read.call(this);
+        return new Promise<ArrayBuffer>((resolve, reject) => {
+          (window as typeof window & { releaseSourceRead?: () => void }).releaseSourceRead =
+            () => { read.call(this).then(resolve, reject); };
+        });
+      };
+    });
+    await openPacket(page);
+    await page.getByLabel('Updated notice PDF (hash and page count checked)')
+      .setInputFiles(REVISED);
+    await expect(page.getByText('Checking local source file…')).toBeVisible();
+    await page.getByLabel('1. Blinded source packet').setInputFiles(PACKET);
+    await expect(page.getByText(/revised PDF not verified/)).toBeVisible();
+
+    await page.evaluate(() => {
+      (window as typeof window & { releaseSourceRead?: () => void }).releaseSourceRead?.();
+    });
+    await expect(page.getByText('Checking local source file…')).toHaveCount(0);
+    await expect(page.getByText(/revised PDF not verified/)).toBeVisible();
+    await expect(page.getByText(/revised PDF verified/)).toHaveCount(0);
+    await expect(page.getByText('0 matching anomaly records')).toBeVisible();
+  });
+
   test('can save and restore exact event history in the same source pair', async ({ page }) => {
     await openPacket(page);
     await createIssue(page);
