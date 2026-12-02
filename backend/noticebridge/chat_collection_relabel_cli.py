@@ -58,13 +58,16 @@ def main(argv: list[str] | None = None) -> int:
                 else:
                     decisions = read_regular(args.decisions, MAX_DECISIONS_BYTES)
                     if args.command == "apply":
-                        output, report = apply_decisions(plan, decisions, left, right, labels, pairs)
+                        output, report = apply_decisions(plan, decisions, left, right,
+                            labels, pairs)
                         publish_output(args.destination, "labels.json", output, report)
                         if report["undecided"] or report["new_label_file_empty"]:
-                            print("Partial or empty label decisions saved; fresh labeling remains incomplete.")
+                            print(("Partial or empty label decisions "
+                                "saved; fresh labeling remains incomplete."))
                             return 4
                     else:
-                        output = read_regular(args.new_labels, MAX_LABEL_BYTES) if args.new_labels else None
+                        output = read_regular(args.new_labels,
+                            MAX_LABEL_BYTES) if args.new_labels else None
                         audit = read_regular(args.audit, MAX_PLAN_BYTES)
                         report = verify_relabel_output(plan, decisions, left, right, labels, pairs,
                                                        output_raw=output, audit_raw=audit)
@@ -74,7 +77,8 @@ def main(argv: list[str] | None = None) -> int:
         print("Relabel operation complete. No previous retrieval score or approval was reused.")
         return 0
     except (BundleError, OSError):
-        print("Relabel operation rejected. Check exact artifacts and target decisions.", file=sys.stderr)
+        print("Relabel operation rejected. Check exact artifacts and target decisions.",
+            file=sys.stderr)
         return 2
 
 

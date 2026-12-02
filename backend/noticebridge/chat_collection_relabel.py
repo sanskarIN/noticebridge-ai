@@ -141,7 +141,8 @@ def build_plan(
     old, _ = index_corpus(left)
     new, _ = index_corpus(right)
     mapping = validate_pairs(source_pairs, old, new)
-    references = tuple(Reference(coordinate, "label") for seed in seeds for coordinate in seed.expected)
+    references = tuple(Reference(coordinate, "label") for seed in seeds for coordinate in
+        seed.expected)
     relocation = plan_relocation(left, right, source_pairs, references)
     by_source = {coordinate_from_wire(row["source"]): row for row in relocation["rows"]}
     cases = []
@@ -266,7 +267,8 @@ def parse_decisions(raw: bytes, plan_sha256: str) -> tuple[Decision, ...]:
                 or len(row["expected"]) > MAX_EXPECTED):
             fail()
         expected = tuple(coordinate_from_wire(coordinate) for coordinate in row["expected"])
-        if tuple(sorted(set(expected))) != expected or bool(expected) != (row["label"] == "evidence"):
+        if tuple(sorted(set(expected))) != expected or bool(expected) != (row["label"] ==
+            "evidence"):
             fail()
         output.append(NewLabel(case_id, text(row["question"], 400, trimmed=True),
                                row["include_context"], row["label"], expected,
@@ -303,7 +305,8 @@ def emit_labels(
         case = case_by_id[seed.case_id]
         decision = chosen.get(seed.case_id)
         if decision is None or isinstance(decision, Skip):
-            summaries.append({"case_id": seed.case_id, "state": "undecided" if decision is None else "skipped"})
+            summaries.append({"case_id": seed.case_id, "state": "undecided" if decision is
+                None else "skipped"})
             continue
         document = case["target_document_id"]
         if document is None or document not in documents:
@@ -321,7 +324,8 @@ def emit_labels(
             "label": decision.label,
             "note": decision.note,
             "expected": [{"page": coordinate.page, "ordinal": coordinate.ordinal,
-                          "text_sha256": fragments[coordinate].text_sha256} for coordinate in decision.expected],
+                          "text_sha256": fragments[coordinate].text_sha256} for coordinate \
+                              in decision.expected],
         })
         summaries.append({
             "case_id": seed.case_id,
@@ -371,7 +375,8 @@ def emit_labels(
         "new_positive_labels": sum(row["label"] == "evidence" for row in rows),
         "new_negative_labels": sum(row["label"] == "no_expected_match" for row in rows),
         "new_labels_with_limited_native_coverage": sum(
-            row["state"] == "relabeled" and not row["target_coverage_unlimited"] for row in summaries
+            row["state"] == "relabeled" and not row["target_coverage_unlimited"] for row \
+                in summaries
         ),
         "cases": summaries,
     }

@@ -2,7 +2,12 @@
 
 from .chat_collection_audit import decode, parse_snapshot
 from .chat_collection_bundle import canonical_json, digest, fail
-from .chat_collection_evaluation_audit import MAX_EVALUATION_BYTES, audit_evaluation, parse_labels, score
+from .chat_collection_evaluation_audit import (
+    MAX_EVALUATION_BYTES,
+    audit_evaluation,
+    parse_labels,
+    score,
+)
 from .chat_collection_relabel import NewLabel, Seed, parse_decisions
 from .chat_collection_relabel_adapter import apply_decisions
 from .chat_collection_relabel_comparison import (
@@ -68,7 +73,8 @@ def comparison_from_artifacts(
         mapping.append(CasePair(row["case_id"], case.case_id))
     if next(new_cases, None) is not None:
         fail()
-    result = compare_recorded_runs(old, new, tuple(mapping), relabel_audit_sha256=digest(relabel_audit))
+    result = compare_recorded_runs(old, new, tuple(mapping),
+        relabel_audit_sha256=digest(relabel_audit))
     return {**result, "both_recorded_metric_audits_performed": True,
             "relabel_output_recomputed": True, "relabel_decisions_sha256": digest(decisions),
             "relabel_plan_sha256": digest(relabel_plan)}

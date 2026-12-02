@@ -25,7 +25,8 @@ def version_number(value: str) -> int:
     return number
 
 
-def selections(replay: list[int], verify: list[int], pdfs: list[list[str]]) -> tuple[Selection, ...]:
+def selections(replay: list[int], verify: list[int], pdfs:
+    list[list[str]]) -> tuple[Selection, ...]:
     modes = {}
     for mode, versions in ((True, replay), (False, verify)):
         for version in versions:

@@ -326,7 +326,8 @@ def compare_recorded_runs(
         "new_case_count": len(new),
         "paired_case_count": len(rows),
         "unpaired_old_cases": [key for key in old if key not in mapping],
-        "drift_counts": {name: sum(row["input_drift"][name] for _, _, row in rows) for name in DRIFT},
+        "drift_counts": {name: sum(row["input_drift"][name] for _, _, row in rows) for
+            name in DRIFT},
         "all_old_observations": aggregate(list(old.values())),
         "all_new_observations": aggregate(list(new.values())),
         "cohorts": {

@@ -27,7 +27,10 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         from .chat_collection_audit import AuditError
-        from .chat_collection_relabel_comparison_adapter import comparison_from_artifacts, verify_comparison
+        from .chat_collection_relabel_comparison_adapter import (
+            comparison_from_artifacts,
+            verify_comparison,
+        )
 
         inputs = (
             read_regular(args.left, ARTIFACTS["snapshot"].maximum),
@@ -49,10 +52,12 @@ def main(argv: list[str] | None = None) -> int:
         except AuditError as error:
             raise BundleError("Collection artifact rejected.") from error
         publish_file(args.output, canonical_json(report))
-        print("Recorded evaluation comparison written. No controlled improvement or accuracy claim.")
+        print(("Recorded evaluation comparison written. No "
+            "controlled improvement or accuracy claim."))
         return 0
     except (BundleError, OSError):
-        print("Evaluation comparison rejected. Check exact relabel and retrieval artifacts.", file=sys.stderr)
+        print(("Evaluation comparison rejected. Check "
+            "exact relabel and retrieval artifacts."), file=sys.stderr)
         return 2
 
 
