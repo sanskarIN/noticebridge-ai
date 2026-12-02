@@ -1360,3 +1360,21 @@ test('narrow workspace retains keyboard skip navigation and readable upload cont
   await expect(page.locator('.workflow-step')).toHaveCount(3);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
 });
+
+test('empty and incorrectly named PDFs fail early without submitting to the backend', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('#original').setInputFiles({
+    name: 'empty.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(0),
+  });
+  await expect(page.getByRole('alert')).toContainText('Choose a nonempty PDF up to 10 MiB');
+  await expect(page.getByRole('button', { name: /Compare documents/ })).toBeDisabled();
+  await page.locator('#original').setInputFiles({
+    name: 'not-a-pdf.txt', mimeType: 'text/plain', buffer: Buffer.from('example'),
+  });
+  await expect(page.getByRole('alert')).toContainText('Choose a nonempty PDF up to 10 MiB');
+  await page.locator('#original').setInputFiles({
+    name: 'valid.pdf', mimeType: 'application/pdf', buffer: originalPdf,
+  });
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Remove original notice' })).toBeVisible();
+});

@@ -42,7 +42,7 @@ const t = {
   authority: 'Authority not verified', warnings: 'Processing warnings',
   closePreview: 'Close preview', newTab: 'Open PDF in new tab', pairedPreview: 'Compare source pages',
   export: 'Export evidence report (JSON)', exportCsv: 'Export review CSV',
-  invalidFile: 'Select a PDF no larger than 10 MiB.',
+  invalidFile: 'Choose a nonempty PDF up to 10 MiB.'
   ocr: 'Enable local OCR for scanned pages',
   ocrNote: 'Requires Tesseract and the configured language data on the server. Check OCR quotations against the PDF. The limit is 12 pages per PDF.',
   ocrRecovery: 'Recover text on selected pages with OCR',
@@ -176,13 +176,13 @@ export default function App() {
     controllerRef.current?.abort();
     controllerRef.current = null;
     setPending(false);
-    setError('Comparison canceled. Your selected PDFs are still available.');
+    setError('Comparison canceled in this browser. Server processing may continue; selected PDFs remain available.');
   }
 
   function setSource(role: DocumentRole, file: File | null) {
     clearComparison();
     setOcrPages(pages => ({ ...pages, [role]: '' }));
-    if (file && (!file.name.toLowerCase().endsWith('.pdf') || file.size > MAX_FILE_BYTES)) {
+    if (file && (!file.name.toLowerCase().endsWith('.pdf') || !file.size || file.size > MAX_FILE_BYTES)) {
       setError(t.invalidFile);
       if (role === 'original') setOriginal(null); else setRevised(null);
       return;
