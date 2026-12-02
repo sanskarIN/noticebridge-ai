@@ -78,7 +78,7 @@ function CaseDetails({ row, manifestMatched }: { row: CaseSummary; manifestMatch
 
   const displayed = preview?.findings.filter(finding => filter === 'all' || finding.status === filter);
   return <section className="batch-panel" aria-labelledby="batch-case-title">
-    <h2 id="batch-case-title">Case {row.number}</h2>
+    <h2 id="batch-case-title" tabIndex={-1}>Case {row.number}</h2>
     <p className="batch-muted">Expected report: {row.reportName}</p>
     <dl className="batch-details">
       <div><dt>Original PDF fingerprint</dt><dd><Hash value={row.sources.original} /></dd></div>
@@ -151,13 +151,20 @@ export default function BatchReview() {
   const [coverageFilter, setCoverageFilter] = useState<'all' | 'limited'>('all');
   const generation = useRef(0);
   const manifestGeneration = useRef(0);
+  const focusSelectedCase = useRef(false);
   useEffect(() => () => { generation.current++; manifestGeneration.current++; }, []);
+  useEffect(() => {
+    if (!focusSelectedCase.current) return;
+    focusSelectedCase.current = false;
+    document.getElementById('batch-case-title')?.focus();
+  }, [selected]);
 
   function clear() {
     generation.current++;
     manifestGeneration.current++;
     setIndex(null);
     setSelected(null);
+    focusSelectedCase.current = false;
     setLedger(new Map());
     setReviewFilter('all');
     setManifestMatched(false);
@@ -212,16 +219,28 @@ export default function BatchReview() {
     row => (coverageFilter === 'all' || row.coverage !== 'all_pages_have_text') &&
       (reviewFilter === 'all' || reviewStateFor(ledger, row) === reviewFilter),
   );
+  const hasCaseFilters = coverageFilter !== 'all' || reviewFilter !== 'all';
+  const selectedRowVisible = visibleRows?.some(row => row.number === selected) ?? false;
 
   return <div className="app-shell batch-shell">
+    <a className="skip-link" href="#batch-main">Skip to main content</a>
     <header className="topbar">
-      <div className="brand"><span className="brand-mark">N</span><span>NoticeBridge <b>AI</b></span></div>
-      <a className="repo-link" href="?">Return to comparison</a>
+      <div className="brand"><span className="brand-mark">N<span>↗</span></span><span>NoticeBridge <b>AI</b></span></div>
+      <nav className="top-links" aria-label="Primary navigation">
+        <a href="?">Return to comparison</a>
+        <a href="?view=batch" aria-current="page">Batch review</a>
+        <a className="repo-link" href="https://github.com/sanskarIN/noticebridge-ai">View source code</a>
+      </nav>
     </header>
-    <main className="batch-main">
+    <main id="batch-main" tabIndex={-1} className="batch-main">
       <section className="batch-intro">
-        <p className="batch-eyebrow">LOCAL REVIEW WORKSPACE</p>
+        <p className="batch-eyebrow">PRIVATE, LOCAL REVIEW WORKSPACE</p>
         <h1>Inspect a saved batch</h1>
+        <ol className="batch-guide-steps" aria-label="Batch review steps">
+          <li><span aria-hidden="true">01</span>Open a saved index</li>
+          <li><span aria-hidden="true">02</span>Check report and source fingerprints</li>
+          <li><span aria-hidden="true">03</span>Record human review progress</li>
+        </ol>
         <p>Open the index produced by the offline batch command, inspect saved counts
           and optionally check the manifest and individual report fingerprints.</p>
         <p className="batch-note">Files selected here stay in this browser session. Saved counts and
@@ -288,7 +307,15 @@ export default function BatchReview() {
                 </option>)}
               </select>
             </label>
+            {hasCaseFilters && <button type="button" className="batch-secondary"
+              onClick={() => { setCoverageFilter('all'); setReviewFilter('all'); }}>
+              Clear case filters
+            </button>}
           </div>
+          <p className="batch-filter-count" role="status">
+            Showing {visibleRows?.length ?? 0} of {index.completed} completed cases.
+            {hasCaseFilters && ' Filtered views do not change the saved evidence or human markers.'}
+          </p>
           {!visibleRows?.length ? <p>No completed cases match this view.</p> :
             <div className="batch-table-wrap">
               <table className="batch-table">
@@ -298,10 +325,10 @@ export default function BatchReview() {
                   <th scope="col">Text coverage</th><th scope="col">Human review</th>
                   <th scope="col">Inspect</th></tr></thead>
                 <tbody>{visibleRows.map(row => <tr key={row.number}>
-                  <th scope="row">{row.number}</th><td>{row.findings}</td>
-                  <td>{row.reviewTasks}</td><td>{row.warnings}</td>
-                  <td>{coverageNames[row.coverage]}</td>
-                  <td><select className="batch-review-select" aria-label={'Review state for case ' + row.number}
+                  <th scope="row">Case {row.number}</th><td data-label="Findings">{row.findings}</td>
+                  <td data-label="Review tasks">{row.reviewTasks}</td><td data-label="Warnings">{row.warnings}</td>
+                  <td data-label="Text coverage">{coverageNames[row.coverage]}</td>
+                  <td data-label="Human review"><select className="batch-review-select" aria-label={'Review state for case ' + row.number}
                     value={reviewStateFor(ledger, row)} onChange={event => {
                       const state = event.target.value as ReviewState;
                       setLedger(previous => setReviewState(previous, row, state));
@@ -310,15 +337,27 @@ export default function BatchReview() {
                       {reviewStateNames[state]}
                     </option>)}
                   </select></td>
-                  <td><button type="button" className="batch-secondary"
+                  <td data-label="Inspect"><button type="button" className="batch-secondary"
                     aria-pressed={selected === row.number}
-                    onClick={() => setSelected(row.number)}>Case {row.number} details</button></td>
+                    onClick={() => {
+                      if (selected === row.number) {
+                        document.getElementById('batch-case-title')?.focus();
+                      } else {
+                        focusSelectedCase.current = true;
+                        setSelected(row.number);
+                      }
+                    }}>Case {row.number} details</button></td>
                 </tr>)}</tbody>
               </table>
             </div>}
         </section>
-        {selectedRow && <CaseDetails key={selectedRow.number + ':' + selectedRow.reportHash}
-          row={selectedRow} manifestMatched={manifestMatched} />}
+        {selectedRow && <>
+          {!selectedRowVisible && <p className="batch-note" role="status">
+            Case {selectedRow.number} details remain open even though the case is hidden by your current filters.
+          </p>}
+          <CaseDetails key={selectedRow.number + ':' + selectedRow.reportHash}
+            row={selectedRow} manifestMatched={manifestMatched} />
+        </>}
       </>}
       <footer className="batch-footer">Local file inspection only · No issuer authentication · No engine replay</footer>
     </main>
