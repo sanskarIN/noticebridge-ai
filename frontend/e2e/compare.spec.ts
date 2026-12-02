@@ -860,6 +860,53 @@ test('a saved checklist adds to current selections and stays bound to the active
   await expect(fee).not.toBeChecked();
 });
 
+test('a rejected replacement import cancels an older pending checklist restore', async ({ page }) => {
+  await addSources(page);
+  await page.getByRole('button', { name: /Compare documents/ }).click();
+  const checked = page.locator('.checklist-item input').first();
+  await checked.check();
+  const pending = page.waitForEvent('download');
+  await page.getByRole('button', { name: /Export evidence report/ }).click();
+  const bytes = await readFile(await (await pending).path());
+  await checked.uncheck();
+  await page.evaluate(() => {
+    const read = File.prototype.text;
+    File.prototype.text = function (this: File): Promise<string> {
+      if (this.name !== 'slow-review.json') return read.call(this);
+      return new Promise<string>((resolve, reject) => {
+        (window as typeof window & { releaseReviewRead?: () => Promise<void> }).releaseReviewRead =
+          async () => {
+            try { resolve(await read.call(this)); }
+            catch (error) { reject(error); }
+            await new Promise<void>(done => setTimeout(done, 0));
+          };
+      });
+    };
+  });
+  const input = page.locator('.review-restore input');
+  await input.setInputFiles({
+    name: 'slow-review.json', mimeType: 'application/json', buffer: bytes,
+  });
+  await page.waitForFunction(() => typeof
+    (window as typeof window & { releaseReviewRead?: () => Promise<void> })
+      .releaseReviewRead === 'function');
+  await expect(page.getByRole('button', { name: 'Checking saved report…' })).toBeDisabled();
+
+  // The direct-input selection models a replacement file event during the
+  // pending read. It must cancel the previous import and unlock the UI.
+  await input.setInputFiles({
+    name: 'empty.json', mimeType: 'application/json', buffer: Buffer.alloc(0),
+  });
+  await expect(page.getByRole('button', { name: 'Restore checklist from JSON' })).toBeEnabled();
+  await expect(page.getByText(/Choose a NoticeBridge evidence report/)).toBeVisible();
+  await page.evaluate(async () => {
+    await (window as typeof window & { releaseReviewRead?: () => Promise<void> })
+      .releaseReviewRead?.();
+  });
+  await expect(checked).not.toBeChecked();
+  await expect(page.getByText(/Choose a NoticeBridge evidence report/)).toBeVisible();
+});
+
 test('page-specific OCR reports a coverage gap when a selected page exceeds the render budget', async ({
   page,
 }) => {
