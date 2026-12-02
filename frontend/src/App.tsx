@@ -465,6 +465,9 @@ export default function App() {
                 : 'No manual review tasks are listed for this comparison.'}
               {' '}A checklist mark is not verification by the issuing organization.
             </p>
+            {reviewableCount > 0 && <progress className="review-progress-meter"
+              aria-label="Human review checklist progress" value={reviewedCount}
+              max={reviewableCount}>{reviewedCount} of {reviewableCount} marked</progress>}
           </div>
           <nav className="review-next-links" aria-label="Review workspace shortcuts">
             {report.findings.length > 0 &&

@@ -1378,3 +1378,17 @@ test('empty and incorrectly named PDFs fail early without submitting to the back
   await expect(page.getByRole('alert')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Remove original notice' })).toBeVisible();
 });
+
+test('human checklist meter updates only with manual marks and never suggests issuer verification', async ({ page }) => {
+  await addSources(page);
+  await page.getByRole('button', { name: /Compare documents/ }).click();
+  await expect(page.locator('.finding')).toHaveCount(1);
+  const meter = page.getByRole('progressbar', { name: 'Human review checklist progress' });
+  await expect(meter).toHaveAttribute('value', '0');
+  await expect(page.locator('.review-next')).toContainText('not verification by the issuing organization');
+  await page.locator('.finding .checklist-item input[type="checkbox"]').first().check();
+  await expect(meter).toHaveAttribute('value', '1');
+  await expect(page.locator('.review-next')).toContainText('1 of 1 review tasks marked by you');
+  await page.locator('.finding .checklist-item input[type="checkbox"]').first().uncheck();
+  await expect(meter).toHaveAttribute('value', '0');
+});
