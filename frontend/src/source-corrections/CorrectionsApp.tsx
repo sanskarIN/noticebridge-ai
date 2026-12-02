@@ -251,14 +251,21 @@ export default function CorrectionsApp(){
   const [error,setError]=useState('');
   const [busy,setBusy]=useState(false);
   const resetRef=useRef(0);
+  // A render-state flag is not synchronous: reject competing ledger mutations
+  // before their first await, and isolate them by packet generation.
+  const updateInFlightRef=useRef<number|null>(null);
   const canInspect=(role:Role)=>Boolean(sources[role]?.pageCountVerified);
   async function loadPacket(file:File){
-    resetRef.current++;
+    const token=++resetRef.current;
     setSession(null);setState(null);setSources({});setPreview(null);setError('');
+    setBusy(false);
     const loaded=await loadReviewPacket(file);
     const ledger=await newCorrectionLedger(loaded);
+    const restored=await restoreCorrectionLedger(ledger,loaded);
+    // A later file selection wins even when an older read finishes last.
+    if(token!==resetRef.current)return;
     setSession(loaded);
-    setState(await restoreCorrectionLedger(ledger,loaded));
+    setState(restored);
   }
   async function loadSource(role:Role,file:File){
     if(!session)return;
@@ -267,27 +274,37 @@ export default function CorrectionsApp(){
     try{
       const checked=await verifySourceFile(session,role,file,openPdf);
       if(token===resetRef.current)setSources(current=>({...current,[role]:checked}));
-    }catch(cause){setError(errorMessage(cause));}
-    finally{setBusy(false);}
+    }catch(cause){if(token===resetRef.current)setError(errorMessage(cause));}
+    finally{if(token===resetRef.current)setBusy(false);}
   }
   async function loadLedger(file:File){
     if(!session)return;
+    const token=resetRef.current;
     setError('');
     const loaded=await importCorrectionLedger(file,session);
+    if(token!==resetRef.current)return;
     setState(loaded);setPreview(null);
   }
   async function update(request:Parameters<typeof appendCorrectionLedger>[2]){
-    if(!session||!state||busy)return false;
     const token=resetRef.current;
+    if(!session||!state||busy||updateInFlightRef.current===token)return false;
+    updateInFlightRef.current=token;
     setBusy(true);setError('');
     try{
       const next=await appendCorrectionLedger(session,state.ledger,
         request,state.ledger.head_sha256);
       if(token!==resetRef.current)return false;
-      setState(await restoreCorrectionLedger(next,session));
+      const restored=await restoreCorrectionLedger(next,session);
+      if(token!==resetRef.current)return false;
+      setState(restored);
       return true;
-    }catch(cause){setError(errorMessage(cause));return false;}
-    finally{setBusy(false);}
+    }catch(cause){
+      if(token===resetRef.current)setError(errorMessage(cause));
+      return false;
+    }finally{
+      if(updateInFlightRef.current===token)updateInFlightRef.current=null;
+      if(token===resetRef.current)setBusy(false);
+    }
   }
   function exportLedger(){if(state)downloadPrivate(state.ledger,'noticebridge-source-corrections.json');}
   function exportSummary(){if(state)downloadPrivate(correctionSummary(state),
@@ -322,7 +339,7 @@ export default function CorrectionsApp(){
           <Pick label="1. Blinded source packet" accept=".json,application/json"
             onLoad={loadPacket}/>
           <Pick label="2. Restore a previous anomaly ledger (optional)"
-            accept=".json,application/json" disabled={!session}
+            accept=".json,application/json" disabled={!session||busy}
             onLoad={loadLedger}/>
           {(['original','revised'] as const).map(role=><Pick key={role}
             label={`${LABELS[role]} PDF (hash and page count checked)`}
