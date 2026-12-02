@@ -255,6 +255,8 @@ export default function CorrectionsApp(){
   // A new packet or restored ledger starts a fresh human-review UI context.
   // Do not carry unsaved notes, filters, or manual inspection checkboxes across it.
   const [reviewEpoch,setReviewEpoch]=useState(0);
+  const [sourceEpoch,setSourceEpoch]=useState(0);
+  const sourceAttemptRef=useRef<Record<Role,number>>({original:0,revised:0});
   const resetRef=useRef(0);
   const previewDialogRef=useRef<HTMLElement|null>(null);
   const previewCloseRef=useRef<HTMLButtonElement|null>(null);
@@ -279,12 +281,24 @@ export default function CorrectionsApp(){
   async function loadSource(role:Role,file:File){
     if(!session)return;
     const token=resetRef.current;
+    const attempt=++sourceAttemptRef.current[role];
+    // A new file selection immediately revokes the prior attestation. An
+    // invalid replacement must never leave its previously trusted PDF active.
+    setSources(current=>({...current,[role]:undefined}));
+    setSourceEpoch(epoch=>epoch+1);
+    setPreview(null);
     setBusy(true);setError('');
     try{
       const checked=await verifySourceFile(session,role,file,openPdf);
-      if(token===resetRef.current)setSources(current=>({...current,[role]:checked}));
-    }catch(cause){if(token===resetRef.current)setError(errorMessage(cause));}
-    finally{if(token===resetRef.current)setBusy(false);}
+      if(token===resetRef.current&&attempt===sourceAttemptRef.current[role])
+        setSources(current=>({...current,[role]:checked}));
+    }catch(cause){
+      if(token===resetRef.current&&attempt===sourceAttemptRef.current[role])
+        setError(errorMessage(cause));
+    }finally{
+      if(token===resetRef.current&&attempt===sourceAttemptRef.current[role])
+        setBusy(false);
+    }
   }
   async function loadLedger(file:File){
     if(!session)return;
@@ -406,7 +420,7 @@ export default function CorrectionsApp(){
         <NewIssue key={reviewEpoch} session={session} disabled={busy}
           onCreate={request=>update({action:'flag',...request})}
           onInspect={openPreview}/>
-        <Queue key={reviewEpoch} state={state} busy={busy}
+        <Queue key={`${reviewEpoch}-${sourceEpoch}`} state={state} busy={busy}
           onNote={(correction_id,note)=>update({action:'note',correction_id,note})}
           onClose={(correction_id,resolution,note)=>update({
             action:'close_after_manual_check',correction_id,resolution,note,
