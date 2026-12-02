@@ -92,7 +92,9 @@ def baseline():
     return report(finding("f1"))
 
 
-def expect_failure(before, after, match: str = ""):
+def expect_failure(before, after, match: str | None = None):
+    # An empty regular expression would always match and produce 52 warnings.
+    # Without a message expectation, assert only the DriftError type.
     with pytest.raises(DriftError, match=match):
         analyze_drift(before, after)
 
