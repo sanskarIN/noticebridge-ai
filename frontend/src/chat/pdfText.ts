@@ -323,7 +323,11 @@ export async function makeBrowserPdfLoader(): Promise<BrowserPdfLoader> {
   const worker = await import('pdfjs-dist/build/pdf.worker.min.mjs?url');
   GlobalWorkerOptions.workerSrc = worker.default;
   return async (data: Uint8Array) => {
-    const task = getDocument({ data });
+    // Match the source preview's conservative PDF.js parser settings.
+    const task = getDocument({
+      data, isEvalSupported: false, enableXfa: false,
+      disableAutoFetch: true, disableStream: true,
+    });
     let document;
     try { document = await task.promise; }
     catch (error) { await task.destroy(); throw error; }

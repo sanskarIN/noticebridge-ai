@@ -59,8 +59,11 @@ function downloadPrivateJson(filename: string, contents: string): void {
 }
 
 async function openPdf(bytes: Uint8Array) {
-  const task = getDocument({ data: bytes, useSystemFonts: false, enableXfa: false });
-  return await task.promise;
+  const task = getDocument({
+    data: bytes, useSystemFonts: false, enableXfa: false, isEvalSupported: false,
+  });
+  try { return await task.promise; }
+  catch (cause) { await task.destroy(); throw cause; }
 }
 
 function errorMessage(error: unknown, fallback: string): string {

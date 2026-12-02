@@ -36,8 +36,10 @@ function downloadPrivate(value:unknown,name:string){
   }finally{window.setTimeout(()=>URL.revokeObjectURL(url),1000);}
 }
 async function openPdf(bytes:Uint8Array){
-  const task=getDocument({data:bytes,useSystemFonts:false,enableXfa:false});
-  return await task.promise;
+  const task=getDocument({data:bytes,useSystemFonts:false,enableXfa:false,
+    isEvalSupported:false});
+  try{return await task.promise;}
+  catch(cause){await task.destroy();throw cause;}
 }
 function Pick({label,accept,disabled,onLoad}:{label:string;accept:string;
   disabled?:boolean;onLoad:(file:File)=>Promise<void>}){
