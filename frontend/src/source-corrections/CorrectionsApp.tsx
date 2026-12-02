@@ -280,10 +280,21 @@ export default function CorrectionsApp(){
   async function loadLedger(file:File){
     if(!session)return;
     const token=resetRef.current;
-    setError('');
-    const loaded=await importCorrectionLedger(file,session);
-    if(token!==resetRef.current)return;
-    setState(loaded);setPreview(null);
+    if(busy||updateInFlightRef.current===token){
+      throw new Error('Finish the current source review operation before restoring a ledger');
+    }
+    // A ledger import is a state mutation, just like flag/close/reopen.
+    // Prevent a slow import from clobbering a newly recorded inspection.
+    updateInFlightRef.current=token;
+    setBusy(true);setError('');
+    try{
+      const loaded=await importCorrectionLedger(file,session);
+      if(token!==resetRef.current)return;
+      setState(loaded);setPreview(null);
+    }finally{
+      if(updateInFlightRef.current===token)updateInFlightRef.current=null;
+      if(token===resetRef.current)setBusy(false);
+    }
   }
   async function update(request:Parameters<typeof appendCorrectionLedger>[2]){
     const token=resetRef.current;
