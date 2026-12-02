@@ -29,8 +29,14 @@ export default function ChatWorkbench({ report, checked, onOpen, sourceFilesAvai
   const answerRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const idRef = useRef(0);
+  const restoreVersionRef = useRef(0);
+  const activeReportRef = useRef(report);
+  // React effects run after render. Check this ref before committing an
+  // asynchronous restore, even if a new report has not run its reset effect.
+  activeReportRef.current = report;
 
   useEffect(() => {
+    restoreVersionRef.current += 1;
     setQuestion('');
     setHistory([]);
     setNotice('');
@@ -44,6 +50,8 @@ export default function ChatWorkbench({ report, checked, onOpen, sourceFilesAvai
       setNotice(`Questions must be at most ${MAX_QUESTION_LENGTH} characters.`);
       return;
     }
+    // A new question wins over an older, in-flight transcript import.
+    restoreVersionRef.current += 1;
     const previous = history.at(-1) ?? null;
     const answer = answerQuestion(index, trimmed, { previous, reviewed: checked });
     idRef.current += 1;
@@ -82,18 +90,23 @@ export default function ChatWorkbench({ report, checked, onOpen, sourceFilesAvai
 
   async function onRestoreFile(file: File | null) {
     if (!file) return;
+    const token = ++restoreVersionRef.current;
+    const sourceReport = report;
     try {
-      const restored = await restoreChatFile(report, file);
+      const restored = await restoreChatFile(sourceReport, file);
+      if (token !== restoreVersionRef.current || activeReportRef.current !== sourceReport) return;
       setHistory(restored.history);
       idRef.current = restored.restoredExchangeCount;
       setNotice(restored.warnings.join(' '));
       inputRef.current?.focus();
     } catch (error) {
+      if (token !== restoreVersionRef.current || activeReportRef.current !== sourceReport) return;
       setNotice(error instanceof Error ? error.message : 'Could not read chat export');
     }
   }
 
   function clearHistory() {
+    restoreVersionRef.current += 1;
     setHistory([]);
     setNotice('');
     inputRef.current?.focus();
