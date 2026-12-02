@@ -9,7 +9,6 @@ import pytest
 
 from noticebridge import chat_collection_bundle as bundle
 
-
 FULL = {"snapshot", "packet", "quality", "references", "overlap", "usage"}
 SECRET = b"private applicant name and confidential PDF text"
 

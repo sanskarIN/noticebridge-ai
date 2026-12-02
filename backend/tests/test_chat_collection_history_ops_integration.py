@@ -20,7 +20,8 @@ def real_history(assembled, tmp_path):
     directory = tmp_path / "history"
     directory.mkdir()
     manifest = bundle.create_manifest(root)
-    receipt = bundle.canonical_json(bundle.verify_bundle(root, manifest, inspect_collection, pdfs=pdfs))
+    receipt = bundle.canonical_json(bundle.verify_bundle(root, manifest,
+        inspect_collection, pdfs=pdfs))
     checked = archive.pack_archive(root, manifest, receipt=receipt)
     (directory / history.filename(1)).write_bytes(checked)
     no_pdf_receipt = bundle.canonical_json(bundle.verify_bundle(root, manifest, inspect_collection))

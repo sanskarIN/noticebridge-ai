@@ -17,7 +17,8 @@ from .chat_collection_retrieval_baseline import Config, Retrieval, config_sha256
 MAX_PROFILES = 6
 MAX_REPORT_BYTES = 2 * 1024 * 1024
 FORMAT = "noticebridge-collection-lexical-development-holdout"
-POLICY = "Predeclared lexical profile selection on development labels only; held-out source identity is not independent truth."
+POLICY = ("Predeclared lexical profile selection on development "
+    "labels only; held-out source identity is not independent truth.")
 PROFILE_CONFIGS = {
     "default": Config(),
     "majority": Config(match_mode="majority"),
@@ -105,7 +106,8 @@ def validate_cohort(corpus: Corpus, labels: tuple[Seed, ...], parse_page: PagePa
         "cases": len(labels),
         "evidence_cases": positives,
         "negative_cases": negatives,
-        "limited_native_coverage_cases": sum(not documents[seed.document_id].unlimited for seed in labels),
+        "limited_native_coverage_cases": sum(not documents[seed.document_id].unlimited for
+            seed in labels),
     }
 
 
@@ -119,7 +121,8 @@ def metrics_for(labels: tuple[Seed, ...], results: tuple[Retrieval, ...]) -> Met
             fail()
         target = set(label.expected)
         returned = tuple(row.coordinate for row in result.rows)
-        if len(set(returned)) != len(returned) or any(row.document_id != label.document_id for row in returned):
+        if len(set(returned)) != len(returned) or any(row.document_id != label.document_id
+            for row in returned):
             fail()
         hits = target.intersection(returned)
         expected += len(target)
@@ -143,7 +146,8 @@ def metrics_for(labels: tuple[Seed, ...], results: tuple[Retrieval, ...]) -> Met
 
 def run_experiment(
     development: Corpus, development_labels: tuple[Seed, ...],
-    heldout: Corpus, heldout_labels: tuple[Seed, ...], profiles: tuple[str, ...], parse_page: PageParser,
+    heldout: Corpus, heldout_labels: tuple[Seed, ...], profiles: tuple[str,
+        ...], parse_page: PageParser,
 ) -> Experiment:
     """Admit both disjoint source sets before selection; run only winner on holdout."""
     validate_profiles(profiles)

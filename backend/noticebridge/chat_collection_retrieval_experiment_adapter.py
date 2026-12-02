@@ -2,7 +2,13 @@
 
 from .chat_collection_audit import encode_audit, parse_snapshot, question_page
 from .chat_collection_bundle import canonical_json, digest, fail
-from .chat_collection_evaluation_audit import LABEL_POLICY, audit_evaluation, parse_labels, score, summarize
+from .chat_collection_evaluation_audit import (
+    LABEL_POLICY,
+    audit_evaluation,
+    parse_labels,
+    score,
+    summarize,
+)
 from .chat_collection_relabel import Seed
 from .chat_collection_relocation import Coordinate
 from .chat_collection_relocation_adapter import corpus_from_snapshot
@@ -23,7 +29,8 @@ def evaluate_experiment(
     hold = parse_snapshot(heldout_snapshot)
     dev_labels = parse_labels(development_labels, dev)
     hold_labels = parse_labels(heldout_labels, hold)
-    result = run_experiment(corpus_from_snapshot(dev), seeds_for(dev_labels), corpus_from_snapshot(hold),
+    result = run_experiment(corpus_from_snapshot(dev), seeds_for(dev_labels),
+        corpus_from_snapshot(hold),
                             seeds_for(hold_labels), profiles, question_page)
     observations = [score(label, hold.sources[label.document_id], retrieved.coordinates())
                     for label, retrieved in zip(hold_labels, result.heldout_retrieval, strict=True)]

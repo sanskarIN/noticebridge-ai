@@ -188,7 +188,8 @@ def test_extension_preserves_original_and_creates_valid_prefix(setup, tmp_path):
 
 @pytest.mark.parametrize("damage", ["duplicate", "invalid", "wrong-hash", "old-hash", "old-file",
                                      "nested-destination", "existing-destination", "size"])
-def test_extension_rejects_invalid_input_without_modifying_original(setup, tmp_path, damage, monkeypatch):
+def test_extension_rejects_invalid_input_without_modifying_original(setup, tmp_path,
+    damage, monkeypatch):
     source, directory, index, versions, _ = setup
     candidate = create_archive(source, "new")
     destination = tmp_path / "new"

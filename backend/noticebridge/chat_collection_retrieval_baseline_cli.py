@@ -33,7 +33,11 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         from .chat_collection_audit import AuditError
-        from .chat_collection_retrieval_baseline_adapter import compare_baseline, evaluate_baseline, verify_baseline
+        from .chat_collection_retrieval_baseline_adapter import (
+            compare_baseline,
+            evaluate_baseline,
+            verify_baseline,
+        )
 
         config = Config(args.match_mode, args.strict_top_k, args.context_top_k, args.k1, args.b)
         snapshot = read_regular(args.snapshot, ARTIFACTS["snapshot"].maximum)
@@ -49,14 +53,17 @@ def main(argv: list[str] | None = None) -> int:
                     report = verify_baseline(snapshot, labels, evaluation, diagnostics, config)
                 else:
                     alternative = read_regular(args.alternative, ARTIFACTS["evaluation"].maximum)
-                    report = compare_baseline(snapshot, labels, evaluation, diagnostics, alternative, config)
+                    report = compare_baseline(snapshot, labels, evaluation, diagnostics,
+                        alternative, config)
                 publish_file(args.output, canonical_json(report))
         except AuditError as error:
             raise BundleError("Collection artifact rejected.") from error
-        print("Independent lexical baseline complete. No browser execution or answer-accuracy claim.")
+        print(("Independent lexical baseline complete. No "
+            "browser execution or answer-accuracy claim."))
         return 0
     except (BundleError, OSError):
-        print("Lexical baseline rejected. Check exact local artifacts and configuration.", file=sys.stderr)
+        print("Lexical baseline rejected. Check exact local artifacts and configuration.",
+            file=sys.stderr)
         return 2
 
 
