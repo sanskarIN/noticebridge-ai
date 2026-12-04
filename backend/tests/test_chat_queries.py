@@ -441,6 +441,44 @@ def test_count_query_filler_terms_do_not_override_named_topic():
     assert "cases" not in query.important
 
 
+def test_normal_question_does_not_join_unrelated_topics_across_pdf_sides():
+    report = _report(
+        [
+            _finding(
+                "f1",
+                "deadline",
+                old="Nursing registration deadline 10 June 2026",
+                new="Scholarship application deadline 20 June 2026",
+            )
+        ]
+    )
+    answer = ask_report(report, "What changed about nursing scholarship deadlines?")
+    assert answer.status == "no_evidence"
+    assert answer.citations == []
+    assert answer.finding_ids == []
+
+
+def test_normal_question_prefers_a_topic_grounding_quote_with_one_citation():
+    report = _report(
+        [
+            _finding(
+                "f1",
+                "deadline",
+                old="Registration deadline 10 June 2026",
+                new="Nursing application deadline 20 June 2026",
+            )
+        ]
+    )
+    answer = ask_report(
+        report, "What changed about nursing deadlines?", max_sources=1
+    )
+    assert answer.status == "report_match"
+    assert answer.finding_ids == ["f1"]
+    assert len(answer.citations) == 1
+    assert answer.citations[0].role == "revised"
+    assert "Nursing" in answer.citations[0].quote
+
+
 def test_normal_question_does_not_retrieve_topic_found_only_in_parsed_metadata():
     report = _report(
         [
