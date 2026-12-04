@@ -11,8 +11,8 @@ import type { Evidence, Finding, FindingCategory, Report, ValueChange } from '..
 import { sourceEvidence } from './index.ts';
 import { actionQueueSummary } from './actionPlan.ts';
 import { parseIntent } from './intent.ts';
-import { plural, quotedExcerpt } from './language.ts';
-import { relevantFindings } from './retrieve.ts';
+import { canonicalTokens, plural, quotedExcerpt, splitTokens } from './language.ts';
+import { genericQueryTerm, relevantFindings } from './retrieve.ts';
 import type {
   AnswerOptions, ChatAnswer, ChatIndex, CitationMode, QueryIntent, ScoredFinding, SourceCitation,
 } from './types.ts';
@@ -396,12 +396,21 @@ function countAnswer(index: ChatIndex, query: QueryIntent, maxCitations = MAX_CI
 
 function gatherCitations(
   matches: readonly ScoredFinding[], index: ChatIndex, maxCitations: number, mode: CitationMode,
+  specific: readonly string[],
 ): SourceCitation[] {
   const citations: SourceCitation[] = [];
   const seen = new Set<string>();
   for (const match of matches) {
     const finding = match.entry.finding;
-    for (const evidence of sourcesFor(finding, index.report, mode)) {
+    // Under a short citation budget, a source passage containing the whole
+    // named topic must precede an otherwise generic counterpart quotation.
+    const ordered = sourcesFor(finding, index.report, mode).map(evidence => ({
+      evidence,
+      groundsTopic: specific.every(term =>
+        canonicalTokens(splitTokens(evidence.text)).includes(term)),
+    }));
+    ordered.sort((a, b) => Number(b.groundsTopic) - Number(a.groundsTopic));
+    for (const { evidence } of ordered) {
       const key = `${evidence.document_id}:${evidence.page}:${evidence.text}:${evidence.bbox.join(',')}`;
       if (seen.has(key)) continue;
       seen.add(key);
@@ -446,7 +455,10 @@ export function answerQuestion(index: ChatIndex, question: string, options: Answ
   answer.bullets = selected.map(finding => entryDescription(finding, intent));
   const mode: CitationMode = intent.requestedRole && !intent.comparisonRequested
     ? intent.requestedRole : 'both';
-  answer.citations = gatherCitations(matches, index, maxCitations, mode);
+  answer.citations = gatherCitations(
+    matches, index, maxCitations, mode,
+    intent.important.filter(token => !genericQueryTerm(token)),
+  );
   const unverified = selected.some(finding =>
     finding.status !== 'confirmed_change' || finding.match_method !== 'deterministic');
   if (unverified) answer.paragraphs.push('Some results are proposed, unmatched, or uncertain; do not interpret them as confirmed official changes.');
