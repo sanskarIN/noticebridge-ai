@@ -327,7 +327,8 @@ function failureAnswer(index: ChatIndex, query: QueryIntent): ChatAnswer {
 const COUNT_PROMPT_TERMS = new Set(['many', 'number', 'count', 'total', 'case', 'cases', 'item', 'items']);
 const COUNT_BROAD_TERMS = new Set([
   'deadline', 'fee', 'eligibility', 'time', 'instruction', 'general', 'date',
-  'amount', 'review', 'possible', 'confirmed', 'missing', 'change', 'old', 'revised',
+  'amount', 'review', 'possible', 'confirmed', 'missing', 'unmatched', 'statement',
+  'contradiction', 'conflicting', 'information', 'change', 'old', 'revised',
 ]);
 
 function countAnswer(index: ChatIndex, query: QueryIntent, maxCitations = MAX_CITATIONS): ChatAnswer {
