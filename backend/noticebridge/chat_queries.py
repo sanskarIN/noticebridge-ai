@@ -429,6 +429,7 @@ class FindingEntry:
     term_weights: dict[str, float]
     order: int
     source_terms: frozenset[str]
+    role_source_terms: dict[str, frozenset[str]]
 
 
 @dataclass
@@ -451,17 +452,26 @@ def index_report(report: ComparisonReport, limit: int = MAX_REPORT_INDEX) -> Rep
             continue
         weights: dict[str, float] = {}
         source_terms: set[str] = set()
+        role_source_terms: dict[str, set[str]] = {"original": set(), "revised": set()}
         for evidence in source:
             for token in tokens(evidence.text)[:800]:
                 weights[token] = max(weights.get(token, 0.0), 3.0)
                 source_terms.add(token)
+                role_source_terms[evidence.document_id].add(token)
         for change in finding.field_changes:
             for text in (change.original.raw, change.revised.raw):
                 for token in tokens(text)[:100]:
                     weights[token] = max(weights.get(token, 0.0), 4.0)
         weights[finding.category] = max(weights.get(finding.category, 0.0), 2.0)
         entries.append(
-            FindingEntry(finding, tuple(source), weights, index, frozenset(source_terms))
+            FindingEntry(
+                finding,
+                tuple(source),
+                weights,
+                index,
+                frozenset(source_terms),
+                {role: frozenset(terms) for role, terms in role_source_terms.items()},
+            )
         )
         frequency.update(weights)
     return ReportSearchIndex(
@@ -753,7 +763,14 @@ def _count(
         )
         and (
             query.finding_id
-            or all(word in entry.source_terms for word in query.specific)
+            or all(
+                word in (
+                    entry.role_source_terms[query.role]
+                    if query.role and not query.comparison
+                    else entry.source_terms
+                )
+                for word in query.specific
+            )
         )
     ]
     if not matching:

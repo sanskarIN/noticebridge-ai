@@ -202,6 +202,21 @@ test('count requires identifying tokens in a cited PDF passage rather than deriv
   assert.equal(response.citations.length, 0);
 });
 
+test('role-restricted topic counts cannot borrow matching words from the other PDF', () => {
+  const source = report([finding({
+    id: 'f1', category: 'deadline',
+    original: 'Nursing application deadline 10 June 2026',
+    revised: 'Application deadline 20 June 2026',
+  })]);
+  const indexed = buildChatIndex(source);
+  const revised = answerQuestion(indexed, 'How many revised nursing deadlines?');
+  assert.equal(revised.kind, 'no_evidence');
+  assert.equal(revised.citations.length, 0);
+  const original = answerQuestion(indexed, 'How many original nursing deadlines?');
+  assert.equal(original.kind, 'overview');
+  assert.deepEqual(original.citations.map(item => item.documentId), ['original']);
+});
+
 test('role-specific count cannot include evidence from the other PDF', () => {
   const result = answer('How many revised offline verification instructions?');
   assert.equal(result.kind, 'no_evidence');

@@ -62,6 +62,8 @@ export type IndexedFinding = {
   weightedTokens: ReadonlyMap<string, number>;
   /** Terms appearing in source PDF quotations, excluding derived field-value metadata. */
   sourceTokens: ReadonlySet<string>;
+  /** Only quote terms found in the requested PDF role. */
+  sourceTokensByRole: Readonly<Record<DocumentRole, ReadonlySet<string>>>;
   normalizedPassages: readonly string[];
   quoteLength: number;
   sourceCount: number;

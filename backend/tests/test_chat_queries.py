@@ -312,6 +312,26 @@ def test_count_identifying_terms_must_appear_in_a_real_source_quote():
     assert answer.citations == []
 
 
+def test_role_scoped_count_requires_topic_on_requested_pdf_side():
+    report = _report(
+        [
+            _finding(
+                "f1", "deadline",
+                old="Nursing application deadline 10 June 2026",
+                new="Application deadline 20 June 2026",
+            )
+        ]
+    )
+    # Even a valid revised citation cannot support a term that occurs only
+    # on the original side of the reported difference.
+    revised = ask_report(report, "How many revised nursing deadlines?")
+    assert revised.status == "no_evidence"
+    assert revised.citations == []
+    original = ask_report(report, "How many original nursing deadlines?")
+    assert original.status == "summary"
+    assert [item.role for item in original.citations] == ["original"]
+
+
 def test_role_scoped_count_does_not_invent_missing_side():
     answer = ask_report(_report(), "How many revised instruction findings?")
     assert answer.status == "no_evidence"

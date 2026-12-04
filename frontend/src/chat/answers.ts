@@ -352,7 +352,9 @@ function countAnswer(index: ChatIndex, query: QueryIntent, maxCitations = MAX_CI
   const matching = index.entries.filter(entry =>
     (!query.category || entry.finding.category === query.category) &&
     (!query.status || entry.finding.status === query.status) &&
-    specific.every(token => entry.sourceTokens.has(token)) &&
+    specific.every(token => (role
+      ? entry.sourceTokensByRole[role]
+      : entry.sourceTokens).has(token)) &&
     (!role || sourceEvidence(entry.finding, index.report)
       .some(evidence => evidence.document_id === role)));
   if (!matching.length) return failureAnswer(index, query);

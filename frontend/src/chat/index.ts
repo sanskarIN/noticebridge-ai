@@ -45,11 +45,13 @@ export function sourceEvidence(finding: Finding, report: Report): Evidence[] {
 }
 
 function countWords(
-  value: string, weight: number, weights: Map<string, number>, sourceTokens?: Set<string>,
+  value: string, weight: number, weights: Map<string, number>,
+  sourceTokens?: Set<string>, roleTokens?: Set<string>,
 ): void {
   for (const token of canonicalTokens(splitTokens(value)).slice(0, 900)) {
     weights.set(token, Math.max(weight, weights.get(token) ?? 0));
     sourceTokens?.add(token);
+    roleTokens?.add(token);
   }
 }
 
@@ -58,9 +60,12 @@ export function indexFinding(finding: Finding, report: Report, order: number): I
   if (!sources.length) return null;
   const weights = new Map<string, number>();
   const sourceTokens = new Set<string>();
-  // Only actual source-quote tokens may substantiate an identifying term in
-  // a topic-specific count; parsed values can still assist general retrieval.
-  for (const evidence of sources) countWords(evidence.text, 3, weights, sourceTokens);
+  const sourceTokensByRole = { original: new Set<string>(), revised: new Set<string>() };
+  // Track document role as well as the aggregate source terms, so a revised-only
+  // count cannot be justified by an unrelated quote from the original PDF.
+  for (const evidence of sources) {
+    countWords(evidence.text, 3, weights, sourceTokens, sourceTokensByRole[evidence.document_id]);
+  }
   for (const change of finding.field_changes) {
     countWords(change.original.raw, 4, weights);
     countWords(change.revised.raw, 4, weights);
@@ -71,7 +76,7 @@ export function indexFinding(finding: Finding, report: Report, order: number): I
   const passages = sources.map(source => normalizeText(source.text));
   return {
     finding, order, tokens: new Set(weights.keys()), weightedTokens: weights,
-    sourceTokens, normalizedPassages: passages,
+    sourceTokens, sourceTokensByRole, normalizedPassages: passages,
     quoteLength: sources.reduce((n, item) => n + item.text.length, 0),
     sourceCount: sources.length,
   };
