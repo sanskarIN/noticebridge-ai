@@ -33,11 +33,14 @@ export function rankFindings(index: ChatIndex, query: QueryIntent): ScoredFindin
       const idf = inverseDocumentFrequency(index.documentFrequencies.get(token) ?? 0, total);
       score += idf * weight * 2.2;
     }
-    const specificMatched = matched.filter(token => specific.includes(token)).length;
-    // A category match alone is useful for broad summaries, but never grounds
-    // an answer about an identifiable event whose terms do not occur in a quote.
-    if (specific.length && specificMatched === 0) continue;
-    if (specific.length >= 2 && specificMatched < Math.ceil(specific.length / 2)) continue;
+    // Do not use parsed-value metadata alone as proof of a named topic. Each
+    // role-specific question must have a sufficiently relevant source quote
+    // from the requested PDF, not its opposite-side counterpart.
+    const specificMatched = Math.max(0, ...entry.sourcePassageTokens
+      .filter(source => !query.requestedRole || query.comparisonRequested ||
+        source.role === query.requestedRole)
+      .map(source => specific.filter(term => source.terms.has(term)).length));
+    if (specific.length && specificMatched < Math.ceil(specific.length / 2)) continue;
     if (!matched.length && !query.category && !query.status &&
         query.focus !== 'review' && query.focus !== 'overview') continue;
     if (query.category) score += 2.2;

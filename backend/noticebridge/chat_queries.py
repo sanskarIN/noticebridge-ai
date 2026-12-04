@@ -510,8 +510,18 @@ def _score(index: ReportSearchIndex, query: Query) -> list[tuple[float, FindingE
         ):
             continue
         hits = [word for word in terms if word in entry.term_weights]
-        specific_hits = sum(word in entry.term_weights for word in query.specific)
-        if query.specific and specific_hits < max(1, (len(query.specific) + 1) // 2):
+        # Ordinary retrieval must be supported by a genuine source
+        # quotation too. Metadata-only tokens must not trigger a finding, and
+        # revised-only questions cannot borrow original-side evidence.
+        quote_specific_hits = max(
+            (
+                sum(word in terms for word in query.specific)
+                for role, terms in entry.quote_terms
+                if not query.role or query.comparison or role == query.role
+            ),
+            default=0,
+        )
+        if query.specific and quote_specific_hits < max(1, (len(query.specific) + 1) // 2):
             continue
         if not hits and not query.category and not query.status:
             continue

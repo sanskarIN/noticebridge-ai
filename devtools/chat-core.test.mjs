@@ -253,6 +253,33 @@ test('specific count prioritizes a supporting quotation with a one-citation budg
   assert.match(response.citations[0].text, /Nursing/);
 });
 
+test('ordinary chat cannot treat metadata-only topic words as citation evidence', () => {
+  const source = report([finding({
+    id: 'f1', category: 'deadline',
+    original: 'Registration deadline 10 June 2026',
+    revised: 'Registration deadline 20 June 2026',
+    fieldChanges: [valueChange('date', 'Nursing 2027', 'Nursing 2028')],
+  })]);
+  const response = answerQuestion(buildChatIndex(source), 'What changed about nursing deadlines?');
+  assert.equal(response.kind, 'no_evidence');
+  assert.equal(response.citations.length, 0);
+});
+
+test('ordinary revised-only chat cannot borrow the named topic from original text', () => {
+  const source = report([finding({
+    id: 'f1', category: 'deadline',
+    original: 'Nursing registration deadline 10 June 2026',
+    revised: 'Registration deadline 20 June 2026',
+  })]);
+  const local = buildChatIndex(source);
+  const revised = answerQuestion(local, 'What does the revised nursing deadline say?');
+  assert.equal(revised.kind, 'no_evidence');
+  assert.equal(revised.citations.length, 0);
+  const original = answerQuestion(local, 'What did the original nursing deadline say?');
+  assert.equal(original.kind, 'findings');
+  assert.deepEqual(original.citations.map(item => item.documentId), ['original']);
+});
+
 test('role-specific count cannot include evidence from the other PDF', () => {
   const result = answer('How many revised offline verification instructions?');
   assert.equal(result.kind, 'no_evidence');

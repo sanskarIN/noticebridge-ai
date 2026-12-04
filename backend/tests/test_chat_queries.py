@@ -416,6 +416,40 @@ def test_count_query_filler_terms_do_not_override_named_topic():
     assert "cases" not in query.important
 
 
+def test_normal_question_does_not_retrieve_topic_found_only_in_parsed_metadata():
+    report = _report(
+        [
+            _finding(
+                "f1", "deadline",
+                old="Registration deadline 10 June 2026",
+                new="Registration deadline 20 June 2026",
+                changes=[_change("date", "Nursing 2027", "Nursing 2028")],
+            )
+        ]
+    )
+    answer = ask_report(report, "What changed about nursing deadlines?")
+    assert answer.status == "no_evidence"
+    assert answer.citations == []
+
+
+def test_normal_role_question_cannot_borrow_topic_from_original_quote():
+    report = _report(
+        [
+            _finding(
+                "f1", "deadline",
+                old="Nursing registration deadline 10 June 2026",
+                new="Registration deadline 20 June 2026",
+            )
+        ]
+    )
+    revised = ask_report(report, "What does the revised nursing deadline say?")
+    assert revised.status == "no_evidence"
+    original = ask_report(report, "What did the original nursing deadline say?")
+    assert original.status == "report_match"
+    assert original.citations
+    assert all(item.role == "original" for item in original.citations)
+
+
 def test_coverage_reports_empty_pages_and_ocr_ambiguity():
     r = _report()
     r.documents[0].pages_without_text = [2]
