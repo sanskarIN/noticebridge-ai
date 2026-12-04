@@ -253,6 +253,34 @@ test('specific count prioritizes a supporting quotation with a one-citation budg
   assert.match(response.citations[0].text, /Nursing/);
 });
 
+test('ordinary chat cannot combine unrelated PDF passages into a composite topic', () => {
+  const source = report([finding({
+    id: 'f1', category: 'deadline',
+    original: 'Nursing registration deadline 10 June 2026',
+    revised: 'Scholarship application deadline 20 June 2026',
+  })]);
+  const response = answerQuestion(buildChatIndex(source),
+    'What changed about nursing scholarship deadlines?');
+  assert.equal(response.kind, 'no_evidence');
+  assert.deepEqual(response.findingIds, []);
+  assert.deepEqual(response.citations, []);
+});
+
+test('ordinary chat prioritizes topic-bearing quote when only one citation fits', () => {
+  const source = report([finding({
+    id: 'f1', category: 'deadline',
+    original: 'Registration deadline 10 June 2026',
+    revised: 'Nursing application deadline 20 June 2026',
+  })]);
+  const response = answerQuestion(buildChatIndex(source),
+    'What changed about nursing deadlines?', { maxCitations: 1 });
+  assert.equal(response.kind, 'findings');
+  assert.deepEqual(response.findingIds, ['f1']);
+  assert.equal(response.citations.length, 1);
+  assert.equal(response.citations[0].documentId, 'revised');
+  assert.match(response.citations[0].text, /Nursing/);
+});
+
 test('ordinary chat cannot treat metadata-only topic words as citation evidence', () => {
   const source = report([finding({
     id: 'f1', category: 'deadline',
