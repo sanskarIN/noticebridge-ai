@@ -205,7 +205,8 @@ function questionIsHelp(intent: QueryIntent): boolean {
 }
 
 function questionIsCount(intent: QueryIntent): boolean {
-  return /\b(how many|number of|count of|total)\b/u.test(intent.normalized);
+  return /\b(how many|number of|count of|total (?:number of )?(?:findings|changes|cases|items))\b/u
+    .test(intent.normalized);
 }
 
 function summarizeFieldChanges(finding: Finding, intent: QueryIntent): string[] {
@@ -323,14 +324,60 @@ function failureAnswer(index: ChatIndex, query: QueryIntent): ChatAnswer {
   return answer;
 }
 
-function countAnswer(index: ChatIndex, query: QueryIntent): ChatAnswer {
-  const matching = index.report.findings.filter(finding =>
-    (!query.category || finding.category === query.category) &&
-    (!query.status || finding.status === query.status));
-  const label = query.category ?? 'all categories';
-  const answer = base('overview', 'Recorded finding count');
-  answer.paragraphs.push(`${plural(matching.length, 'finding')} in the report for ${label}${query.status ? ` with status “${STATUS_LABEL[query.status]}”` : ''}.`);
-  answer.paragraphs.push('This counts report entries, not distinct real-world rules or externally verified events.');
+const COUNT_PROMPT_TERMS = new Set(['many', 'number', 'count', 'total', 'case', 'cases', 'item', 'items']);
+const COUNT_BROAD_TERMS = new Set([
+  'deadline', 'fee', 'eligibility', 'time', 'instruction', 'general', 'date',
+  'amount', 'review', 'possible', 'confirmed', 'missing', 'change', 'old', 'revised',
+]);
+
+function countAnswer(index: ChatIndex, query: QueryIntent, maxCitations = MAX_CITATIONS): ChatAnswer {
+  // The generic report-wide count is valid only for broad category/status
+  // questions. Identifiable events or a requested PDF role require actual
+  // evidence in the bounded local index, not a count of unrelated findings.
+  const specific = query.important.filter(token =>
+    !COUNT_PROMPT_TERMS.has(token) && !COUNT_BROAD_TERMS.has(token));
+  const role = query.requestedRole && !query.comparisonRequested ? query.requestedRole : null;
+  const scoped = specific.length > 0 || role !== null;
+  if (!scoped) {
+    const matching = index.report.findings.filter(finding =>
+      (!query.category || finding.category === query.category) &&
+      (!query.status || finding.status === query.status));
+    const label = query.category ?? 'all categories';
+    const answer = base('overview', 'Recorded finding count');
+    answer.paragraphs.push(`${plural(matching.length, 'finding')} in the report for ${label}${query.status ? ` with status “${STATUS_LABEL[query.status]}”` : ''}.`);
+    answer.paragraphs.push('This counts report entries, not distinct real-world rules or externally verified events.');
+    return answer;
+  }
+
+  const matching = index.entries.filter(entry =>
+    (!query.category || entry.finding.category === query.category) &&
+    (!query.status || entry.finding.status === query.status) &&
+    specific.every(token => entry.weightedTokens.has(token)) &&
+    (!role || sourceEvidence(entry.finding, index.report)
+      .some(evidence => evidence.document_id === role)));
+  if (!matching.length) return failureAnswer(index, query);
+
+  const answer = base('overview', 'Source-backed finding count');
+  answer.certainty = 'report_finding';
+  answer.inspectedFindings = matching.length;
+  answer.findingIds = matching.slice(0, MAX_ANSWER_FINDINGS).map(entry => entry.finding.id);
+  answer.paragraphs.push(
+    `${index.limited ? 'At least ' : ''}${plural(matching.length, 'source-backed finding')} in the inspected local index matches this question.`);
+  answer.paragraphs.push('This is not a count of legally effective or independently verified changes.');
+  if (index.limited) {
+    answer.paragraphs.push(`${plural(index.omittedFindings, 'later finding')} were not indexed. The count is a lower bound.`);
+  }
+  if (matching.length > MAX_ANSWER_FINDINGS) {
+    answer.paragraphs.push(`Only the first ${MAX_ANSWER_FINDINGS} matching finding IDs are shown.`);
+  }
+  const limit = Math.max(1, Math.min(16, maxCitations));
+  for (const entry of matching.slice(0, MAX_ANSWER_FINDINGS)) {
+    for (const evidence of sourcesFor(entry.finding, index.report, role ?? 'both')) {
+      if (answer.citations.length >= limit) break;
+      answer.citations.push(citationFor(entry.finding.id, evidence, answer.citations.length + 1));
+    }
+  }
+  answer.limitation = VERIFY_NOTICE;
   return answer;
 }
 
@@ -368,7 +415,7 @@ export function answerQuestion(index: ChatIndex, question: string, options: Answ
   if (intent.focus === 'next_steps') return nextStepsAnswer(index.report, options.reviewed);
   if (intent.focus === 'authority') return authorityAnswer(index.report);
   if (intent.findingId) return findingByIdAnswer(index, intent, options.maxCitations);
-  if (questionIsCount(intent)) return countAnswer(index, intent);
+  if (questionIsCount(intent)) return countAnswer(index, intent, options.maxCitations);
   if (intent.focus === 'overview' && !intent.category && !intent.status) {
     return overviewAnswer(index.report, index.limited, index.omittedFindings);
   }
