@@ -191,6 +191,31 @@ def test_report_index_has_real_page_linked_evidence_and_occurrence_frequency():
     assert search.omitted == 0
 
 
+def test_document_frequency_counts_entries_and_never_weighted_term_scores():
+    report = _report(
+        [
+            _finding(
+                "f1", "deadline",
+                old="Nursing registration deadline 10 June 2026",
+                new="Registration deadline 20 June 2026",
+            )
+        ]
+    )
+    index = index_report(report)
+    assert len(index.entries) == 1
+    assert index.frequencies["nursing"] == 1
+    assert index.frequencies["registration"] == 1
+    assert all(1 <= frequency <= len(index.entries) for frequency in index.frequencies.values())
+
+    answer = ask_report(
+        report, "What did the original nursing deadline say?", search_index=index
+    )
+    assert answer.status == "report_match"
+    assert answer.finding_ids == ["f1"]
+    assert len(answer.citations) == 1
+    assert answer.citations[0].role == "original"
+
+
 def test_deadline_question_yields_both_printed_values_with_no_authentication_claim():
     result = ask_report(_report(), "Which registration deadlines changed?")
     assert result.status == "report_match"
@@ -453,20 +478,7 @@ def test_normal_role_question_cannot_borrow_topic_from_original_quote():
     revised = ask_report(report, "What does the revised nursing deadline say?")
     assert revised.status == "no_evidence"
     original = ask_report(report, "What did the original nursing deadline say?")
-    if original.status != "report_match":
-        from noticebridge.chat_queries import _score
-
-        parsed = parse_query("What did the original nursing deadline say?")
-        inspected = index_report(report)
-        rankings = [(score, item.finding.id) for score, item in _score(inspected, parsed)]
-        diagnostic = [
-            (item.finding.id, item.quote_terms, item.term_weights)
-            for item in inspected.entries
-        ]
-        pytest.fail(
-            f"Expected the source-backed original answer: intent={parsed!r}; "
-            f"ranked={rankings!r}; quotes={diagnostic!r}; answer={original.status!r}"
-        )
+    assert original.status == "report_match"
     assert original.citations
     assert all(item.role == "original" for item in original.citations)
 

@@ -483,7 +483,10 @@ def index_report(report: ComparisonReport, limit: int = MAX_REPORT_INDEX) -> Rep
         entries.append(
             FindingEntry(finding, tuple(source), weights, index, tuple(quote_terms))
         )
-        frequency.update(weights)
+        # Document frequency counts *findings containing a term*, not their
+        # relevance weights. Summing weights produces df > N and can make the
+        # BM25-style IDF negative, suppressing genuine one-finding matches.
+        frequency.update(weights.keys())
     return ReportSearchIndex(
         report,
         entries,
