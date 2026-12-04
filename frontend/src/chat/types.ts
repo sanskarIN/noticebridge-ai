@@ -60,6 +60,8 @@ export type IndexedFinding = {
   order: number;
   tokens: ReadonlySet<string>;
   weightedTokens: ReadonlyMap<string, number>;
+  /** Terms appearing in source PDF quotations, excluding derived field-value metadata. */
+  sourceTokens: ReadonlySet<string>;
   normalizedPassages: readonly string[];
   quoteLength: number;
   sourceCount: number;

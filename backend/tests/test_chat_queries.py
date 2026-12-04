@@ -293,6 +293,25 @@ def test_narrow_count_abstains_when_only_category_matches():
     assert answer.finding_ids == []
 
 
+def test_count_identifying_terms_must_appear_in_a_real_source_quote():
+    report = _report(
+        [
+            _finding(
+                "f1",
+                "deadline",
+                old="Registration deadline changed 10 June 2026",
+                new="Registration deadline changed 20 June 2026",
+                changes=[_change("date", "Nursing 2027", "Nursing 2028")],
+            )
+        ]
+    )
+    # Field-change metadata is not a source quotation. Never cite a generic
+    # passage as if it substantiated the unrelated topic in that metadata.
+    answer = ask_report(report, "How many nursing deadlines changed?")
+    assert answer.status == "no_evidence"
+    assert answer.citations == []
+
+
 def test_role_scoped_count_does_not_invent_missing_side():
     answer = ask_report(_report(), "How many revised instruction findings?")
     assert answer.status == "no_evidence"

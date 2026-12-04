@@ -190,6 +190,18 @@ test('count with unsupported identifying terms abstains instead of returning cat
   assert.equal(result.citations.length, 0);
 });
 
+test('count requires identifying tokens in a cited PDF passage rather than derived metadata', () => {
+  const injected = report([finding({
+    id: 'f1', category: 'deadline',
+    original: 'Registration deadline changed 10 June 2026',
+    revised: 'Registration deadline changed 20 June 2026',
+    fieldChanges: [valueChange('date', 'Nursing 2027', 'Nursing 2028')],
+  })]);
+  const response = answerQuestion(buildChatIndex(injected), 'How many nursing deadlines changed?');
+  assert.equal(response.kind, 'no_evidence');
+  assert.equal(response.citations.length, 0);
+});
+
 test('role-specific count cannot include evidence from the other PDF', () => {
   const result = answer('How many revised offline verification instructions?');
   assert.equal(result.kind, 'no_evidence');

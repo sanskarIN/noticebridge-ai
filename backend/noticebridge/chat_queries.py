@@ -428,6 +428,7 @@ class FindingEntry:
     source: tuple[Evidence, ...]
     term_weights: dict[str, float]
     order: int
+    source_terms: frozenset[str]
 
 
 @dataclass
@@ -449,15 +450,19 @@ def index_report(report: ComparisonReport, limit: int = MAX_REPORT_INDEX) -> Rep
         if not source:
             continue
         weights: dict[str, float] = {}
+        source_terms: set[str] = set()
         for evidence in source:
             for token in tokens(evidence.text)[:800]:
                 weights[token] = max(weights.get(token, 0.0), 3.0)
+                source_terms.add(token)
         for change in finding.field_changes:
             for text in (change.original.raw, change.revised.raw):
                 for token in tokens(text)[:100]:
                     weights[token] = max(weights.get(token, 0.0), 4.0)
         weights[finding.category] = max(weights.get(finding.category, 0.0), 2.0)
-        entries.append(FindingEntry(finding, tuple(source), weights, index))
+        entries.append(
+            FindingEntry(finding, tuple(source), weights, index, frozenset(source_terms))
+        )
         frequency.update(weights)
     return ReportSearchIndex(
         report,
@@ -748,7 +753,7 @@ def _count(
         )
         and (
             query.finding_id
-            or all(word in entry.term_weights for word in query.specific)
+            or all(word in entry.source_terms for word in query.specific)
         )
     ]
     if not matching:
