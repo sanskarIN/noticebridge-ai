@@ -175,6 +175,44 @@ test('count queries support category and status intersections', () => {
   assert.match(result.paragraphs[0], /1 finding/);
 });
 
+test('specific count includes only matching topic and cites source pages', () => {
+  const result = answer('How many registration deadlines changed?');
+  assert.equal(result.kind, 'overview');
+  assert.match(result.paragraphs[0], /1 source-backed finding/);
+  assert.deepEqual(ids(result), ['f1']);
+  assert.deepEqual(result.citations.map(item => item.documentId), ['original', 'revised']);
+});
+
+test('count with unsupported identifying terms abstains instead of returning category total', () => {
+  const result = answer('How many nursing deadlines changed in 2027?');
+  assert.equal(result.kind, 'no_evidence');
+  assert.deepEqual(ids(result), []);
+  assert.equal(result.citations.length, 0);
+});
+
+test('role-specific count cannot include evidence from the other PDF', () => {
+  const result = answer('How many revised offline verification instructions?');
+  assert.equal(result.kind, 'no_evidence');
+  assert.equal(result.citations.length, 0);
+});
+
+test('asking for a total fee is a value question, not a finding count', () => {
+  const result = answer('What is the total examination fee?');
+  assert.equal(result.kind, 'findings');
+  assert.deepEqual(ids(result), ['f2']);
+  assert.ok(result.citations.length >= 1);
+});
+
+test('specific count states a lower bound when the evidence index was truncated', () => {
+  const limited = buildChatIndex(sample, 1);
+  const result = answerQuestion(limited, 'How many registration deadlines changed?');
+  assert.equal(result.kind, 'overview');
+  assert.match(result.paragraphs[0], /At least 1 source-backed finding/);
+  assert.match(result.paragraphs.join(' '), /4 later findings were not indexed/);
+  assert.deepEqual(ids(result), ['f1']);
+});
+
+
 test('specific followup inherits prior user intent without consuming answer text', () => {
   const previous = { id: 1, question: 'What changed about the registration deadline?', answer: helpAnswer() };
   const result = answer('And the revised version?', { previous });
