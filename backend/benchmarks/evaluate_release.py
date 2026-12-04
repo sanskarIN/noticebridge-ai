@@ -14,8 +14,10 @@ from noticebridge.isolation import ProcessingFailed, ProcessingTimedOut
 MAX_CONFIG_BYTES = 4096
 MINIMUM_RATIOS = ("min_precision", "min_recall")
 MAXIMUM_COUNTS = (
-    "max_unsupported_confirmed", "max_incomplete_cases",
-    "max_unchecked_image_cases", "max_limited_matching_cases",
+    "max_unsupported_confirmed",
+    "max_incomplete_cases",
+    "max_unchecked_image_cases",
+    "max_limited_matching_cases",
 )
 
 
@@ -32,7 +34,11 @@ def _read_config(path: Path) -> tuple[dict, str]:
 
 def _validate_policy(policy: dict) -> None:
     if policy.keys() != {
-        "min_cases", "min_issuer_groups", "enable_ocr", *MINIMUM_RATIOS, *MAXIMUM_COUNTS,
+        "min_cases",
+        "min_issuer_groups",
+        "enable_ocr",
+        *MINIMUM_RATIOS,
+        *MAXIMUM_COUNTS,
     }:
         raise ValueError("Policy must specify every release threshold and the OCR setting")
     for key in ("min_cases", "min_issuer_groups"):
@@ -49,15 +55,26 @@ def _validate_policy(policy: dict) -> None:
 
 
 def build_plan(
-    development: Path, heldout: Path, first: Path, second: Path, *,
-    reviewer_a: str, reviewer_b: str, policy: dict,
-    adjudication_path: Path | None = None, adjudicator: str | None = None,
+    development: Path,
+    heldout: Path,
+    first: Path,
+    second: Path,
+    *,
+    reviewer_a: str,
+    reviewer_b: str,
+    policy: dict,
+    adjudication_path: Path | None = None,
+    adjudicator: str | None = None,
 ) -> dict:
     """Verify the pinned corpus, review history and split without scoring any PDFs."""
     _validate_policy(policy)
     _, reconciled = reconcile_reviews(
-        first, second, reviewer_a=reviewer_a, reviewer_b=reviewer_b,
-        adjudication_path=adjudication_path, adjudicator=adjudicator,
+        first,
+        second,
+        reviewer_a=reviewer_a,
+        reviewer_b=reviewer_b,
+        adjudication_path=adjudication_path,
+        adjudicator=adjudicator,
     )
     if reconciled is None:
         raise ValueError("Held-out reviews still have unresolved disagreements")
@@ -95,7 +112,9 @@ def score_plan(heldout: Path, plan: dict, *, plan_sha256: str) -> dict:
     """Score the exact held-out manifest that passed preflight, using its frozen policy."""
     policy = plan["policy"]
     result = evaluate_labeled(
-        heldout, enable_ocr=policy["enable_ocr"], require_pinned_sources=True,
+        heldout,
+        enable_ocr=policy["enable_ocr"],
+        require_pinned_sources=True,
         expected_manifest_sha256=plan["heldout_manifest_sha256"],
     )
     counts = result["pair_counts"]
@@ -104,7 +123,8 @@ def score_plan(heldout: Path, plan: dict, *, plan_sha256: str) -> dict:
     for key, error in (("min_precision", "false_positive"), ("min_recall", "false_negative")):
         denominator = true_positive + counts[error]
         checks[key] = {
-            "numerator": true_positive, "denominator": denominator,
+            "numerator": true_positive,
+            "denominator": denominator,
             "threshold": policy[key],
             "passed": denominator > 0 and true_positive / denominator >= policy[key],
         }
@@ -115,7 +135,9 @@ def score_plan(heldout: Path, plan: dict, *, plan_sha256: str) -> dict:
         ("max_limited_matching_cases", result["fuzzy_matching_limited_case_count"]),
     ):
         checks[key] = {
-            "observed": observed, "threshold": policy[key], "passed": observed <= policy[key],
+            "observed": observed,
+            "threshold": policy[key],
+            "passed": observed <= policy[key],
         }
     return {
         "plan_sha256": plan_sha256,
@@ -157,9 +179,15 @@ def main(argv: list[str] | None = None) -> int:
                 raise ValueError("Frozen plan is missing its evaluation policy")
 
         plan = build_plan(
-            args.development, args.heldout, args.review_a, args.review_b,
-            reviewer_a=args.reviewer_a, reviewer_b=args.reviewer_b, policy=policy,
-            adjudication_path=args.adjudication, adjudicator=args.adjudicator,
+            args.development,
+            args.heldout,
+            args.review_a,
+            args.review_b,
+            reviewer_a=args.reviewer_a,
+            reviewer_b=args.reviewer_b,
+            policy=policy,
+            adjudication_path=args.adjudication,
+            adjudicator=args.adjudicator,
         )
         if args.command == "freeze":
             data = (json.dumps(plan, indent=2, sort_keys=True) + "\n").encode("utf-8")
@@ -172,7 +200,12 @@ def main(argv: list[str] | None = None) -> int:
             raise ValueError("Current corpus or review history differs from the frozen plan")
         result = score_plan(args.heldout, plan, plan_sha256=digest)
     except (
-        OSError, ValueError, KeyError, RecursionError, ProcessingFailed, ProcessingTimedOut,
+        OSError,
+        ValueError,
+        KeyError,
+        RecursionError,
+        ProcessingFailed,
+        ProcessingTimedOut,
     ) as exc:
         parser.error(str(exc))
 

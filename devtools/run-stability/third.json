@@ -1,0 +1,113 @@
+{
+  "documents": [
+    {
+      "id": "original",
+      "filename": "original.pdf",
+      "page_count": 3,
+      "sha256": "0682c5f2076f099c34cfdd15a9e063849ed437a49677e6fcc5b4198c76575be5"
+    },
+    {
+      "id": "revised",
+      "filename": "revised.pdf",
+      "page_count": 3,
+      "sha256": "1e4de31f94535968f4e4ca8fd577a4598e984bc5c89dae095924e944c121c7a3"
+    }
+  ],
+  "findings": [
+    {
+      "id": "f70",
+      "status": "confirmed_change",
+      "category": "deadline",
+      "match_method": "deterministic",
+      "original": {
+        "document_id": "original",
+        "filename": "original.pdf",
+        "page": 1,
+        "text": "Deadline 13 January 2027",
+        "bbox": [
+          40,
+          70,
+          500,
+          91
+        ],
+        "extraction_method": "native",
+        "page_width": 595,
+        "page_height": 842,
+        "page_rotation": 0
+      },
+      "revised": {
+        "document_id": "revised",
+        "filename": "revised.pdf",
+        "page": 1,
+        "text": "Deadline 19 January 2027",
+        "bbox": [
+          40,
+          70,
+          500,
+          91
+        ],
+        "extraction_method": "native",
+        "page_width": 595,
+        "page_height": 842,
+        "page_rotation": 0
+      },
+      "supporting_evidence": [],
+      "field_changes": [],
+      "authority_verified": false
+    },
+    {
+      "id": "f2",
+      "status": "confirmed_change",
+      "category": "fee",
+      "match_method": "deterministic",
+      "original": {
+        "document_id": "original",
+        "filename": "original.pdf",
+        "page": 1,
+        "text": "Fee INR 1500",
+        "bbox": [
+          40,
+          70,
+          500,
+          91
+        ],
+        "extraction_method": "native",
+        "page_width": 595,
+        "page_height": 842,
+        "page_rotation": 0
+      },
+      "revised": {
+        "document_id": "revised",
+        "filename": "revised.pdf",
+        "page": 1,
+        "text": "Fee INR 1900",
+        "bbox": [
+          40,
+          70,
+          500,
+          91
+        ],
+        "extraction_method": "native",
+        "page_width": 595,
+        "page_height": 842,
+        "page_rotation": 0
+      },
+      "supporting_evidence": [],
+      "field_changes": [],
+      "authority_verified": false
+    }
+  ],
+  "text_coverage": "all_pages_have_text",
+  "semantic_assistance": "not_requested",
+  "warnings": [],
+  "checklist": [
+    {
+      "finding_id": "f70",
+      "requires_human_verification": true
+    },
+    {
+      "finding_id": "f2",
+      "requires_human_verification": true
+    }
+  ]
+}

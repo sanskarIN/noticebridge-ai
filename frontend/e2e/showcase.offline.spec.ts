@@ -37,3 +37,43 @@ test('static showcase opens the evidence and exports a labeled report without an
   expect(apiCalls).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
 });
+
+test('static GitHub Pages-style batch inspector reads a local partial index without an API', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  const apiCalls: string[] = [];
+  await page.route('**/api/**', route => {
+    apiCalls.push(route.request().url());
+    return route.abort();
+  });
+  await page.goto('./?view=batch');
+  await expect(page.getByRole('heading', { name: 'Inspect a saved batch' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '1. Choose index.json' })).toBeVisible();
+
+  const index = {
+    format: 'noticebridge-batch-index',
+    version: 1,
+    manifest_sha256: 'a'.repeat(64),
+    case_count: 1,
+    completed_count: 0,
+    complete: false,
+    authority_verified: false,
+    status_counts: {
+      confirmed_change: 0, possible_change: 0, contradiction: 0, missing_information: 0,
+    },
+    cases: [],
+  };
+  await page.getByLabel('Batch index (up to 128 KiB)').setInputFiles({
+    name: 'index.json', mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(index)),
+  });
+  await expect(page.getByText(/Incomplete batch: the index records only a completed prefix/))
+    .toBeVisible();
+  await expect(page.getByText(/0 of 1 cases saved/)).toBeVisible();
+  expect(apiCalls).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth))
+    .toBeLessThanOrEqual(321);
+
+  await page.getByRole('link', { name: 'Return to comparison' }).click();
+  await expect(page.getByRole('heading', { name: 'Know when a notice changes.' })).toBeVisible();
+  expect(apiCalls).toEqual([]);
+});

@@ -860,6 +860,53 @@ test('a saved checklist adds to current selections and stays bound to the active
   await expect(fee).not.toBeChecked();
 });
 
+test('a rejected replacement import cancels an older pending checklist restore', async ({ page }) => {
+  await addSources(page);
+  await page.getByRole('button', { name: /Compare documents/ }).click();
+  const checked = page.locator('.checklist-item input').first();
+  await checked.check();
+  const pending = page.waitForEvent('download');
+  await page.getByRole('button', { name: /Export evidence report/ }).click();
+  const bytes = await readFile(await (await pending).path());
+  await checked.uncheck();
+  await page.evaluate(() => {
+    const read = File.prototype.text;
+    File.prototype.text = function (this: File): Promise<string> {
+      if (this.name !== 'slow-review.json') return read.call(this);
+      return new Promise<string>((resolve, reject) => {
+        (window as typeof window & { releaseReviewRead?: () => Promise<void> }).releaseReviewRead =
+          async () => {
+            try { resolve(await read.call(this)); }
+            catch (error) { reject(error); }
+            await new Promise<void>(done => setTimeout(done, 0));
+          };
+      });
+    };
+  });
+  const input = page.locator('.review-restore input');
+  await input.setInputFiles({
+    name: 'slow-review.json', mimeType: 'application/json', buffer: bytes,
+  });
+  await page.waitForFunction(() => typeof
+    (window as typeof window & { releaseReviewRead?: () => Promise<void> })
+      .releaseReviewRead === 'function');
+  await expect(page.getByRole('button', { name: 'Checking saved report…' })).toBeDisabled();
+
+  // The direct-input selection models a replacement file event during the
+  // pending read. It must cancel the previous import and unlock the UI.
+  await input.setInputFiles({
+    name: 'empty.json', mimeType: 'application/json', buffer: Buffer.alloc(0),
+  });
+  await expect(page.getByRole('button', { name: 'Restore checklist from JSON' })).toBeEnabled();
+  await expect(page.getByText(/Choose a NoticeBridge evidence report/)).toBeVisible();
+  await page.evaluate(async () => {
+    await (window as typeof window & { releaseReviewRead?: () => Promise<void> })
+      .releaseReviewRead?.();
+  });
+  await expect(checked).not.toBeChecked();
+  await expect(page.getByText(/Choose a NoticeBridge evidence report/)).toBeVisible();
+});
+
 test('page-specific OCR reports a coverage gap when a selected page exceeds the render budget', async ({
   page,
 }) => {
@@ -1217,8 +1264,209 @@ test('revision table review panel stays inside the mobile viewport', async ({ pa
   const overflow = await page.evaluate(() =>
     document.documentElement.scrollWidth - document.documentElement.clientWidth
   );
+  if (overflow > 1) {
+    // Report the actual overflowing elements instead of hiding clipped content.
+    const offenders = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>('body *')]
+        .filter(element => {
+          const box = element.getBoundingClientRect();
+          return box.width > 0 && box.right > document.documentElement.clientWidth + 1
+            && getComputedStyle(element).position !== 'fixed';
+        })
+        .slice(0, 12)
+        .map(element => {
+          const box = element.getBoundingClientRect();
+          return `${element.tagName.toLowerCase()}.${String(element.className).slice(0, 80)}: ${Math.round(box.right)}px`;
+        })
+    );
+    console.log('Mobile horizontal overflow candidates:', offenders.join(', '));
+  }
   expect(overflow).toBeLessThanOrEqual(1);
   await panel.getByRole('button', { name: /Open revised notice page 1/ }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.keyboard.press('Escape');
+});
+
+test('comparison workflow tracks selected PDFs and prevents exporting stale evidence after removal', async ({ page }) => {
+  await page.goto('/');
+  const steps = page.getByRole('list', { name: 'Comparison workflow' });
+  await expect(steps.locator('[aria-current="step"]')).toContainText('Choose PDFs');
+  await expect(page.getByRole('button', { name: /Compare documents/ })).toBeDisabled();
+
+  await page.locator('#original').setInputFiles({
+    name: 'original.pdf', mimeType: 'application/pdf', buffer: originalPdf,
+  });
+  await page.locator('#revised').setInputFiles({
+    name: 'revised.pdf', mimeType: 'application/pdf', buffer: revisedPdf,
+  });
+  await expect(steps.locator('[aria-current="step"]')).toContainText('Compare');
+  await expect(page.locator('.upload-file-ready').first()).toContainText(/(?:bytes|KiB)/);
+  await expect(page.getByRole('button', { name: 'Remove updated notice' })).toBeVisible();
+  await page.getByRole('button', { name: 'Remove updated notice' }).click();
+  await expect(page.locator('#revised')).toBeFocused();
+  await expect(steps.locator('[aria-current="step"]')).toContainText('Choose PDFs');
+  await expect(page.getByRole('button', { name: /Compare documents/ })).toBeDisabled();
+
+  await page.locator('#revised').setInputFiles({
+    name: 'revised.pdf', mimeType: 'application/pdf', buffer: revisedPdf,
+  });
+  await page.getByRole('button', { name: /Compare documents/ }).click();
+  await expect(page.locator('.finding')).toHaveCount(1);
+  await expect(steps.locator('[aria-current="step"]')).toContainText('Review');
+  await expect(page.getByRole('heading', { name: 'Turn extracted changes into checked evidence' }))
+    .toBeVisible();
+  await expect(page.getByRole('link', { name: 'Ask about this comparison' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Remove original notice' }).click();
+  await expect(page.getByRole('heading', { name: 'Findings', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Export evidence report/ })).toHaveCount(0);
+  await expect(steps.locator('[aria-current="step"]')).toContainText('Choose PDFs');
+});
+
+test('cancel comparison keeps selected files and ignores a late request result', async ({ page }) => {
+  let release: (() => void) | undefined;
+  let captured: (() => void) | undefined;
+  const requestCaptured = new Promise<void>(resolve => { captured = resolve; });
+  await page.route('**/api/compare', async route => {
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    captured?.();
+    await gate;
+    try {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
+    } catch {
+      // Aborting the fetch can close the request before this simulated late result.
+    }
+  });
+  await addSources(page);
+  await page.getByRole('button', { name: /Compare documents/ }).click();
+  await requestCaptured;
+  await expect(page.getByRole('button', { name: 'Cancel comparison' })).toBeVisible();
+  await page.getByRole('button', { name: 'Cancel comparison' }).click();
+  await expect(page.getByRole('alert')).toContainText('Comparison canceled');
+  await expect(page.getByRole('button', { name: /Compare documents/ })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Remove original notice' })).toBeVisible();
+  release?.();
+  await expect(page.locator('.results')).toHaveCount(0);
+});
+
+test('narrow workspace retains keyboard skip navigation and readable upload controls', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.goto('/');
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: 'Skip to main content' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#main-content')).toBeFocused();
+  await expect(page.getByRole('navigation', { name: 'Primary navigation' })
+    .getByRole('link', { name: 'Batch review' })).toBeVisible();
+  await expect(page.locator('.workflow-step')).toHaveCount(3);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
+});
+
+test('empty and incorrectly named PDFs fail early without submitting to the backend', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('#original').setInputFiles({
+    name: 'empty.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(0),
+  });
+  await expect(page.getByRole('alert')).toContainText('Choose a nonempty PDF up to 10 MiB');
+  await expect(page.getByRole('button', { name: /Compare documents/ })).toBeDisabled();
+  await page.locator('#original').setInputFiles({
+    name: 'not-a-pdf.txt', mimeType: 'text/plain', buffer: Buffer.from('example'),
+  });
+  await expect(page.getByRole('alert')).toContainText('Choose a nonempty PDF up to 10 MiB');
+  await page.locator('#original').setInputFiles({
+    name: 'valid.pdf', mimeType: 'application/pdf', buffer: originalPdf,
+  });
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Remove original notice' })).toBeVisible();
+});
+
+test('human checklist meter updates only with manual marks and never suggests issuer verification', async ({ page }) => {
+  await addSources(page);
+  await page.getByRole('button', { name: /Compare documents/ }).click();
+  await expect(page.locator('.finding')).toHaveCount(1);
+  const meter = page.getByRole('progressbar', { name: 'Human review checklist progress' });
+  await expect(meter).toHaveAttribute('value', '0');
+  await expect(page.locator('.review-next')).toContainText('not verification by the issuing organization');
+  await page.locator('.finding .checklist-item input[type="checkbox"]').first().check();
+  await expect(meter).toHaveAttribute('value', '1');
+  await expect(page.locator('.review-next')).toContainText('1 of 1 review tasks marked by you');
+  await page.locator('.finding .checklist-item input[type="checkbox"]').first().uncheck();
+  await expect(meter).toHaveAttribute('value', '0');
+});
+
+test('swapping selected PDF roles clears old evidence and preserves each document OCR page selection', async ({ page }) => {
+  await addSources(page);
+  await page.getByRole('button', { name: /Compare documents/ }).click();
+  await expect(page.locator('.finding')).toHaveCount(1);
+  await page.locator('.finding .checklist-item input').first().check();
+  await expect(page.getByRole('progressbar', { name: 'Human review checklist progress' }))
+    .toHaveAttribute('value', '1');
+
+  // Explicit OCR choices follow their original PDF when the roles are reversed.
+  await page.locator('.ocr-recovery summary').click();
+  await page.locator('#ocr-original-pages').fill('1');
+  await page.locator('#ocr-revised-pages').fill('2');
+  await page.getByRole('button', { name: 'Swap original and updated notices' }).click();
+
+  await expect(page.locator('.upload-detail').first()).toHaveText('revised.pdf');
+  await expect(page.locator('.upload-detail').last()).toHaveText('original.pdf');
+  await expect(page.locator('#ocr-original-pages')).toHaveValue('2');
+  await expect(page.locator('#ocr-revised-pages')).toHaveValue('1');
+  await expect(page.locator('.results')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Export evidence report/ })).toHaveCount(0);
+  await expect(page.getByRole('list', { name: 'Comparison workflow' })
+    .locator('[aria-current="step"]')).toContainText('Compare');
+
+  // Reverse the roles and clear OCR overrides, then verify the source digests
+  // are bound to the swapped original/updated PDFs in the new report.
+  await page.locator('#ocr-original-pages').fill('');
+  await page.locator('#ocr-revised-pages').fill('');
+  await page.getByRole('button', { name: /Compare documents/ }).click();
+  await expect(page.locator('.finding')).toHaveCount(1);
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: /Export evidence report/ }).click();
+  const download = await downloadPromise;
+  const exported = JSON.parse(await readFile(await download.path(), 'utf8'));
+  const { createHash } = await import('node:crypto');
+  expect(exported.documents[0].sha256).toBe(createHash('sha256').update(revisedPdf).digest('hex'));
+  expect(exported.documents[1].sha256).toBe(createHash('sha256').update(originalPdf).digest('hex'));
+  await expect(page.getByRole('progressbar', { name: 'Human review checklist progress' }))
+    .toHaveAttribute('value', '0');
+});
+
+test('dragging a PDF uses the same validation path and never preserves stale comparison results', async ({ page }) => {
+  await addSources(page);
+  await page.getByRole('button', { name: /Compare documents/ }).click();
+  await expect(page.locator('.finding')).toHaveCount(1);
+  const dispatchPdfDrop = async (filename: string, contents: string) => {
+    await page.evaluate(({ filename, contents }) => {
+      const bytes = Uint8Array.from(atob(contents), char => char.charCodeAt(0));
+      const transfer = new DataTransfer();
+      transfer.items.add(new File([bytes], filename, { type: 'application/pdf' }));
+      const target = document.querySelector('.upload-card[for="original"]');
+      if (!target) throw new Error('Original upload card missing');
+      for (const type of ['dragenter', 'dragover', 'drop']) {
+        target.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: transfer }));
+      }
+    }, { filename, contents });
+  };
+  await dispatchPdfDrop('replacement.pdf', originalPdf.toString('base64'));
+  await expect(page.locator('.upload-detail').first()).toHaveText('replacement.pdf');
+  await expect(page.locator('.results')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Export evidence report/ })).toHaveCount(0);
+
+  await dispatchPdfDrop('wrong.txt', originalPdf.toString('base64'));
+  await expect(page.getByRole('alert')).toContainText('Choose a nonempty PDF');
+  await expect(page.locator('.upload-detail').first()).toContainText('Select a PDF');
+  await expect(page.getByRole('button', { name: /Compare documents/ })).toBeDisabled();
+});
+
+test('swap control remains usable on a 320px viewport without horizontal overflow', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await addSources(page);
+  const swap = page.getByRole('button', { name: 'Swap original and updated notices' });
+  await expect(swap).toBeVisible();
+  await swap.click();
+  await expect(page.locator('.upload-detail').first()).toHaveText('revised.pdf');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
 });

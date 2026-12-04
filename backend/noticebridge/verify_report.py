@@ -79,10 +79,16 @@ def _same_engine_json(raw: object, canonical: object) -> bool:
 
 
 def _load_report(path: Path) -> ComparisonReport:
-    data = _read_bounded(path, MAX_SAVED_REPORT_BYTES, "saved report")
+    return _parse_report(_read_bounded(path, MAX_SAVED_REPORT_BYTES, "saved report"))
+
+
+def _parse_report(data: bytes) -> ComparisonReport:
+    """Validate bounded saved evidence bytes without trusting external claims."""
     try:
         raw = json.loads(
-            data, object_pairs_hook=_unique_object, parse_constant=_reject_nonfinite,
+            data,
+            object_pairs_hook=_unique_object,
+            parse_constant=_reject_nonfinite,
             parse_float=_finite_float,
         )
     except ReplayError:
@@ -99,7 +105,8 @@ def _load_report(path: Path) -> ComparisonReport:
     # Do not silently discard unknown engine claims or synthesize missing fields
     # from Pydantic defaults. Pre-OCR-mode exports may omit automatic_ocr.
     engine = {
-        key: value for key, value in raw.items()
+        key: value
+        for key, value in raw.items()
         if key not in ("review", "comparison_source", "exported_at")
     }
     engine.setdefault("automatic_ocr", None)
@@ -112,7 +119,11 @@ def _load_report(path: Path) -> ComparisonReport:
 
 
 def verify_saved_report(
-    report: ComparisonReport, original: bytes, revised: bytes, *, ocr: OcrMode | None = None,
+    report: ComparisonReport,
+    original: bytes,
+    revised: bytes,
+    *,
+    ocr: OcrMode | None = None,
 ) -> None:
     """Check fingerprints and reproduce the engine fields from the supplied bytes."""
     if [document.id for document in report.documents] != ["original", "revised"]:
@@ -142,7 +153,11 @@ def verify_saved_report(
     # Validate the source hashes and read the saved document roles before
     # sending any bytes to a parser. Names from the report are display metadata.
     verify_report_provenance(
-        report, original=original, revised=revised, ocr_requested=automatic, **options,
+        report,
+        original=original,
+        revised=revised,
+        ocr_requested=automatic,
+        **options,
     )
     replayed = run_isolated_comparison(original, revised, enable_ocr=automatic, **options)
     if report.automatic_ocr is None:
@@ -160,7 +175,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("original", type=Path, help="Original source PDF")
     parser.add_argument("revised", type=Path, help="Revised source PDF")
     parser.add_argument(
-        "--ocr", choices=("off", "selected", "automatic"),
+        "--ocr",
+        choices=("off", "selected", "automatic"),
         help="Set the OCR mode for an older export. New exports record it automatically.",
     )
     args = parser.parse_args(argv)

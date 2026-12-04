@@ -14,20 +14,27 @@ from evaluate_labeled import evaluate_labeled  # noqa: E402
 from reconcile_labeled_reviews import reconcile_reviews  # noqa: E402
 
 PAIR = {
-    "original_page": 1, "original_text": "Application deadline: 19 December 2026",
-    "revised_page": 1, "revised_text": "Application deadline: 13 December 2026",
+    "original_page": 1,
+    "original_text": "Application deadline: 19 December 2026",
+    "revised_page": 1,
+    "revised_text": "Application deadline: 13 December 2026",
 }
 EXTRA_PAIR = {
-    "original_page": 1, "original_text": "Registration instructions",
-    "revised_page": 1, "revised_text": "Application instructions",
+    "original_page": 1,
+    "original_text": "Registration instructions",
+    "revised_page": 1,
+    "revised_text": "Application instructions",
 }
 
 
 @pytest.fixture
 def corpus(tmp_path, pdf_bytes):
     case = {
-        "id": "fixture", "source_kind": "fictional", "label_method": "independent_human",
-        "review_complete": True, "expected_pairs": [PAIR],
+        "id": "fixture",
+        "source_kind": "fictional",
+        "label_method": "independent_human",
+        "review_complete": True,
+        "expected_pairs": [PAIR],
     }
     for role in ("original", "revised"):
         filename = f"{role}.pdf"
@@ -46,17 +53,32 @@ def _save(root: Path, name: str, *cases: dict) -> Path:
 
 def _cli(first, second, *args):
     return subprocess.run(
-        [sys.executable, str(BENCHMARKS / "reconcile_labeled_reviews.py"), str(first), str(second),
-         "--reviewer-a", "review-a", "--reviewer-b", "review-b", *map(str, args)],
-        capture_output=True, text=True, timeout=30,
+        [
+            sys.executable,
+            str(BENCHMARKS / "reconcile_labeled_reviews.py"),
+            str(first),
+            str(second),
+            "--reviewer-a",
+            "review-a",
+            "--reviewer-b",
+            "review-b",
+            *map(str, args),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=30,
     )
 
 
 def test_agreement_ignores_label_order_and_uses_evaluator_normalization(tmp_path, corpus):
     a = _save(tmp_path, "a", corpus, {**corpus, "id": "no-changes", "expected_pairs": []})
     formatted = {**PAIR, "original_text": "  APPLICATION  DEADLINE: 19 December 2026"}
-    b = _save(tmp_path, "b", {**corpus, "id": "no-changes", "expected_pairs": []},
-              {**corpus, "expected_pairs": [formatted]})
+    b = _save(
+        tmp_path,
+        "b",
+        {**corpus, "id": "no-changes", "expected_pairs": []},
+        {**corpus, "expected_pairs": [formatted]},
+    )
     output = tmp_path / "resolved.json"
     result = _cli(a, b, "--output", output)
     assert result.returncode == 0, result.stderr
@@ -114,14 +136,17 @@ def test_two_completed_negative_labels_agree_without_a_positive_pair_score(tmp_p
     assert audit["positive_pair_agreement"] is None
 
 
-@pytest.mark.parametrize(("mutation", "error"), [
-    ({"review_complete": False}, "explicitly set review_complete"),
-    ({"review_complete": 1}, "explicitly set review_complete"),
-    ({"label_method": "synthetic"}, "declare independent_human"),
-    ({"original_ocr_pages": [1]}, "reviews disagree on the source or OCR page selections"),
-    ({"original_sha256": "b" * 64}, "reviews disagree on the source or OCR page selections"),
-    ({"id": "other-case"}, "exact same case IDs"),
-])
+@pytest.mark.parametrize(
+    ("mutation", "error"),
+    [
+        ({"review_complete": False}, "explicitly set review_complete"),
+        ({"review_complete": 1}, "explicitly set review_complete"),
+        ({"label_method": "synthetic"}, "declare independent_human"),
+        ({"original_ocr_pages": [1]}, "reviews disagree on the source or OCR page selections"),
+        ({"original_sha256": "b" * 64}, "reviews disagree on the source or OCR page selections"),
+        ({"id": "other-case"}, "exact same case IDs"),
+    ],
+)
 def test_incompatible_reviews_fail_closed(tmp_path, corpus, mutation, error):
     a = _save(tmp_path, "a", corpus)
     b = _save(tmp_path, "b", {**corpus, **mutation})
@@ -147,8 +172,9 @@ def test_adjudicator_cannot_override_agreed_or_omit_disputed_cases(tmp_path, cor
     b = _save(tmp_path, "b", {**corpus, "expected_pairs": []}, agreed)
     final = _save(tmp_path, "decision", agreed)
     with pytest.raises(ValueError, match="cover exactly the cases"):
-        reconcile_reviews(a, b, reviewer_a="A", reviewer_b="B",
-                          adjudication_path=final, adjudicator="C")
+        reconcile_reviews(
+            a, b, reviewer_a="A", reviewer_b="B", adjudication_path=final, adjudicator="C"
+        )
 
 
 def test_verify_reconciled_manifest_accepts_reformatted_json_without_rewriting(tmp_path, corpus):
@@ -166,9 +192,17 @@ def test_verify_reconciled_manifest_accepts_reformatted_json_without_rewriting(t
     assert PAIR["original_text"] not in result.stdout
 
 
-@pytest.mark.parametrize("mutation", [
-    "labels", "audit_count", "reviewer", "fingerprint", "extra_claim", "missing_audit",
-])
+@pytest.mark.parametrize(
+    "mutation",
+    [
+        "labels",
+        "audit_count",
+        "reviewer",
+        "fingerprint",
+        "extra_claim",
+        "missing_audit",
+    ],
+)
 def test_verify_reconciled_manifest_rejects_tampering(tmp_path, corpus, mutation):
     a = _save(tmp_path, "a", corpus)
     b = _save(tmp_path, "b", corpus)

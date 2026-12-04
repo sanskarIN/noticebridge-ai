@@ -13,8 +13,16 @@ from pathlib import Path
 CONSTRAINTS = Path(__file__).resolve().parents[1] / "constraints-py312.txt"
 ENTRY = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*)==([A-Za-z0-9][A-Za-z0-9.!+_-]*)$")
 REQUIRED = {
-    "fastapi", "uvicorn", "pydantic", "pymupdf", "python-multipart",
-    "httpx", "pytest", "ruff", "starlette", "pydantic-core",
+    "fastapi",
+    "uvicorn",
+    "pydantic",
+    "pymupdf",
+    "python-multipart",
+    "httpx",
+    "pytest",
+    "ruff",
+    "starlette",
+    "pydantic-core",
 }
 
 

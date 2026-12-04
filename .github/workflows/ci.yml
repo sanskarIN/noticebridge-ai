@@ -73,6 +73,22 @@ jobs:
           node --check tools/review-workbench/core.js
           node --check tools/review-workbench/ui.js
           node --test tools/review-workbench/core.test.cjs
+      # Run the full offline browser-toolkit suite, including cross-language
+      # artifact validation, review integrity and deterministic chat tests.
+      # Both globs expand in the Ubuntu shell to tracked .test.mjs files.
+      - name: Test offline document, review, and evidence toolkits
+        run: |
+          node --experimental-strip-types --test \
+            devtools/*.test.mjs \
+            devtools/*/*.test.mjs
+      - name: Type-check standalone review and audit modules
+        run: |
+          # These independent strict TypeScript entrypoints are not all imported
+          # by the main Vite app and would otherwise evade its normal build.
+          for config in devtools/*/tsconfig.json; do
+            echo "Type-checking $config"
+            frontend/node_modules/.bin/tsc --project "$config" --noEmit
+          done
       - run: npm run build
         working-directory: frontend
 

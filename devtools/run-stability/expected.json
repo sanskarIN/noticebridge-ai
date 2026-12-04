@@ -1,0 +1,263 @@
+{
+  "kind": "noticebridge-private-comparison-stability",
+  "schema_version": 1,
+  "source_documents": [
+    {
+      "role": "original",
+      "sha256": "0682c5f2076f099c34cfdd15a9e063849ed437a49677e6fcc5b4198c76575be5",
+      "page_count": 3
+    },
+    {
+      "role": "revised",
+      "sha256": "1e4de31f94535968f4e4ca8fd577a4598e984bc5c89dae095924e944c121c7a3",
+      "page_count": 3
+    }
+  ],
+  "run_count": 3,
+  "run_fingerprints": [
+    "4c5a82dfe9b3e83c2be98ea715618fd0601e87abe6f0ace1397bc0c17fa6d3a6",
+    "15fba205efc26c3e5e6d18bb53bca006e273bfab46010decb8d410a457b72d19",
+    "e31141a39af73de6a68c88a868acfafe834ba87386848d2a4dd59fa914c29029"
+  ],
+  "series_sha256": "d36200020bb1bbdcb93bdd8c850cdb323f99d9aeb1ceca5582b8d8f72d562b08",
+  "run_metrics": [
+    {
+      "run": 1,
+      "findings": 2,
+      "review_tasks": 2,
+      "coverage": "all_pages_have_text",
+      "semantic_assistance": "not_requested",
+      "warning_count": 0,
+      "status_counts": {
+        "confirmed_change": 2,
+        "possible_change": 0,
+        "contradiction": 0,
+        "missing_information": 0
+      }
+    },
+    {
+      "run": 2,
+      "findings": 3,
+      "review_tasks": 3,
+      "coverage": "all_pages_have_text",
+      "semantic_assistance": "not_requested",
+      "warning_count": 1,
+      "status_counts": {
+        "confirmed_change": 1,
+        "possible_change": 1,
+        "contradiction": 0,
+        "missing_information": 1
+      }
+    },
+    {
+      "run": 3,
+      "findings": 2,
+      "review_tasks": 2,
+      "coverage": "all_pages_have_text",
+      "semantic_assistance": "not_requested",
+      "warning_count": 0,
+      "status_counts": {
+        "confirmed_change": 2,
+        "possible_change": 0,
+        "contradiction": 0,
+        "missing_information": 0
+      }
+    }
+  ],
+  "evidence_count": 3,
+  "stable_evidence_count": 1,
+  "unstable_evidence_count": 2,
+  "risk_counts": {
+    "intermittent_evidence": 1,
+    "duplicate_evidence": 0,
+    "changed_machine_conclusion": 1,
+    "status_changed": 1,
+    "matching_method_changed": 0,
+    "ocr_needs_review": 0,
+    "checklist_membership_changed": 0
+  },
+  "coverage_changed": false,
+  "warnings_changed": true,
+  "semantic_assistance_changed": false,
+  "rows": [
+    {
+      "evidence_sha256": "5c4ce970be482c911df124932d474c7161cffdf30bbf1cf4644c5585e994fa64",
+      "category": "deadline",
+      "presence_count": 3,
+      "occurrence_count": 3,
+      "stable_in_all_runs": false,
+      "flags": [
+        "changed_machine_conclusion",
+        "status_changed"
+      ],
+      "review_priority": 5,
+      "human_review_required": true,
+      "status_history": [
+        {
+          "run": 1,
+          "finding_id": "f1",
+          "status": "confirmed_change",
+          "match_method": "deterministic",
+          "conclusion_sha256": "2fa685f53412f908922281fff706f4f0a739fca2da681054abfe0234f9d3917d",
+          "checklist": true,
+          "ocr_citation_count": 0
+        },
+        {
+          "run": 2,
+          "finding_id": "f41",
+          "status": "possible_change",
+          "match_method": "deterministic",
+          "conclusion_sha256": "cc420e1188b4b3e9d227673921069f3e4fd42cc18001b47a9b76432b1358bd6b",
+          "checklist": true,
+          "ocr_citation_count": 0
+        },
+        {
+          "run": 3,
+          "finding_id": "f70",
+          "status": "confirmed_change",
+          "match_method": "deterministic",
+          "conclusion_sha256": "2fa685f53412f908922281fff706f4f0a739fca2da681054abfe0234f9d3917d",
+          "checklist": true,
+          "ocr_citation_count": 0
+        }
+      ],
+      "source_pages": [
+        {
+          "role": "original",
+          "page": 1,
+          "extraction": "native"
+        },
+        {
+          "role": "revised",
+          "page": 1,
+          "extraction": "native"
+        }
+      ],
+      "source_authority_verified": false
+    },
+    {
+      "evidence_sha256": "47957c47f07ab2e595f5a892153dd68e2ce21026d1b4bd9d668dce8c64d63c2a",
+      "category": "instruction",
+      "presence_count": 1,
+      "occurrence_count": 1,
+      "stable_in_all_runs": false,
+      "flags": [
+        "intermittent_evidence"
+      ],
+      "review_priority": 4,
+      "human_review_required": true,
+      "status_history": [
+        {
+          "run": 2,
+          "finding_id": "f43",
+          "status": "missing_information",
+          "match_method": "deterministic",
+          "conclusion_sha256": "8c191bafb07cabc4027f23e71a7e75cd9a25f32de437f2a5a5fc83feae8790a0",
+          "checklist": true,
+          "ocr_citation_count": 0
+        }
+      ],
+      "source_pages": [
+        {
+          "role": "revised",
+          "page": 1,
+          "extraction": "native"
+        }
+      ],
+      "source_authority_verified": false
+    },
+    {
+      "evidence_sha256": "739127f25ab24e2cc0c90b4cf482c5f00d20bc787078db02b491b3ebf90ea5b4",
+      "category": "fee",
+      "presence_count": 3,
+      "occurrence_count": 3,
+      "stable_in_all_runs": true,
+      "flags": [],
+      "review_priority": 0,
+      "human_review_required": false,
+      "status_history": [
+        {
+          "run": 1,
+          "finding_id": "f2",
+          "status": "confirmed_change",
+          "match_method": "deterministic",
+          "conclusion_sha256": "2fa685f53412f908922281fff706f4f0a739fca2da681054abfe0234f9d3917d",
+          "checklist": true,
+          "ocr_citation_count": 0
+        },
+        {
+          "run": 2,
+          "finding_id": "f42",
+          "status": "confirmed_change",
+          "match_method": "deterministic",
+          "conclusion_sha256": "2fa685f53412f908922281fff706f4f0a739fca2da681054abfe0234f9d3917d",
+          "checklist": true,
+          "ocr_citation_count": 0
+        },
+        {
+          "run": 3,
+          "finding_id": "f2",
+          "status": "confirmed_change",
+          "match_method": "deterministic",
+          "conclusion_sha256": "2fa685f53412f908922281fff706f4f0a739fca2da681054abfe0234f9d3917d",
+          "checklist": true,
+          "ocr_citation_count": 0
+        }
+      ],
+      "source_pages": [
+        {
+          "role": "original",
+          "page": 1,
+          "extraction": "native"
+        },
+        {
+          "role": "revised",
+          "page": 1,
+          "extraction": "native"
+        }
+      ],
+      "source_authority_verified": false
+    }
+  ],
+  "review_page_queue": [
+    {
+      "role": "revised",
+      "page": 1,
+      "affected_distinct_evidence": 3,
+      "ocr_evidence": 0,
+      "max_severity": 5,
+      "flags": [
+        "intermittent_evidence",
+        "changed_machine_conclusion",
+        "status_changed"
+      ],
+      "source_authority_verified": false
+    },
+    {
+      "role": "original",
+      "page": 1,
+      "affected_distinct_evidence": 2,
+      "ocr_evidence": 0,
+      "max_severity": 5,
+      "flags": [
+        "changed_machine_conclusion",
+        "status_changed"
+      ],
+      "source_authority_verified": false
+    }
+  ],
+  "baseline_reviewed_count": 1,
+  "carry_forward_review_ids": [],
+  "review_marks_not_carried": 1,
+  "latest_review_tasks_pending": 2,
+  "human_review_required": true,
+  "official_authority_verified": false,
+  "release_approved": false,
+  "limitations": [
+    "The snapshots are machine analysis of the same PDF byte fingerprints, not new notices.",
+    "A stored fingerprint is not independent authentication of the publisher.",
+    "Source evidence is not re-extracted or revalidated against PDF bytes here.",
+    "Stable citations do not prove that all changes were found or that an interpretation is correct.",
+    "Human decisions carry forward only when evidence, conclusion and review task are unchanged in all runs."
+  ]
+}

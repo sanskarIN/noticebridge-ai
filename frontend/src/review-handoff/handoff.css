@@ -1,0 +1,62 @@
+:root { font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  color:#182b43;background:#f2f6fb;line-height:1.55; }
+* { box-sizing:border-box; }
+body { margin:0; }
+button,input { font:inherit; }
+button { background:#204e7c;color:#fff;border:1px solid #1d4671;
+  border-radius:8px;padding:.65rem .92rem;font-weight:700;cursor:pointer; }
+button:hover:not(:disabled) { background:#173d65; }
+button:disabled { opacity:.55;cursor:not-allowed; }
+:focus-visible { outline:3px solid #e3a64c;outline-offset:3px; }
+a { color:#17568b; }
+.handoff-shell { min-height:100vh;display:flex;flex-direction:column; }
+.handoff-nav { display:flex;align-items:center;justify-content:space-between;gap:16px;
+  padding:16px max(20px,calc((100% - 1040px)/2));border-bottom:1px solid #dae3ee;background:#fff; }
+.handoff-nav strong { font-size:1.2rem;color:#225387; }
+.handoff-nav span { font-size:.86rem;color:#63758c; }
+.handoff-shell main { flex:1;width:min(1040px,calc(100% - 28px));margin:0 auto;padding:32px 0 68px; }
+.handoff-hero { max-width:850px;margin-bottom:28px; }
+.handoff-hero h1 { letter-spacing:-.04em;font-size:clamp(2rem,4.2vw,2.8rem);
+  line-height:1.18;margin:12px 0; }
+.handoff-hero>p:not(.handoff-eyebrow) { color:#506680; }
+.handoff-eyebrow { color:#336799;text-transform:uppercase;letter-spacing:.14em;
+  font-size:.75rem;font-weight:800; }
+.handoff-caution { border-left:4px solid #cb8f30;background:#fff7e6;
+  border-radius:7px;padding:18px;margin:22px 0; }
+.handoff-pick,.handoff-verified { background:#fff;border:1px solid #d8e1ed;
+  padding:24px;border-radius:14px;box-shadow:0 7px 22px #2031460b;margin-bottom:22px; }
+.handoff-pick h2,.handoff-verified h2 { font-size:1.42rem; }
+.handoff-pick label { display:flex;flex-direction:column;gap:12px;font-weight:700;
+  border:1px dashed #97b4d2;padding:18px;border-radius:9px; }
+.handoff-pick input { font-weight:400;max-width:100%; }
+.handoff-pick p { color:#556b83; }
+.handoff-pick code { display:inline-block;margin:0 5px;font-size:.82rem; }
+.handoff-error { color:#992f32!important;background:#fff1f1;padding:12px;border-radius:8px;
+  border-left:3px solid #aa3134; }
+.handoff-empty { color:#60718a;text-align:center;padding:35px 16px;border:1px dashed #a8bfd4;
+  border-radius:10px;background:#fff; }
+.handoff-verified>p { max-width:840px;color:#526985; }
+.handoff-summary { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px; }
+.handoff-summary div { padding:14px;background:#eef4fb;border-radius:9px;min-width:0; }
+.handoff-summary dt { color:#5d6f85;font-size:.83rem;margin-bottom:5px; }
+.handoff-summary dd { margin:0;overflow-wrap:anywhere;font-weight:700; }
+.handoff-summary code { font-size:.8rem; }
+.handoff-source-grid { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px; }
+.handoff-source { border:1px solid #d4e3ef;background:#f9fbfe;border-radius:10px;padding:18px; }
+.handoff-source h4 { margin-top:0; }
+.handoff-source p { font-size:.9rem;color:#566d83; }
+.handoff-source code { font-size:.82rem;overflow-wrap:anywhere; }
+.handoff-next { margin:24px 0;padding:23px;background:#f0f5fb;border-radius:12px; }
+.handoff-ack { display:flex;align-items:flex-start;gap:10px;margin:18px 0;font-size:.91rem; }
+.handoff-ack input { margin-top:5px; }
+.handoff-actions { display:flex;align-items:center;gap:12px;flex-wrap:wrap; }
+.handoff-actions a { background:#fff;padding:.55rem .9rem;border:1px solid #aac1d7;
+  text-decoration:none;border-radius:7px;font-weight:700; }
+.handoff-actions a:hover { background:#e6eff9; }
+.handoff-limits { padding-left:20px;color:#52647c; }
+.handoff-limits li { margin:7px 0; }
+.handoff-shell footer { background:#e8eff8;text-align:center;padding:21px;color:#5d728b;font-size:.83rem; }
+@media(max-width:650px){.handoff-source-grid,.handoff-summary { grid-template-columns:1fr; }
+  .handoff-pick,.handoff-verified { padding:16px; }
+  .handoff-nav { align-items:flex-start;flex-direction:column;gap:4px; }}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto;}}

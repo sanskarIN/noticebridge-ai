@@ -1,0 +1,88 @@
+{
+  "authority_verified": false,
+  "chain_sha256": "47de7a3f6ada69514ce90635bdec8460a25a349fe4e0834ef19710b66d29a0fb",
+  "fully_independent_source_review_completed": false,
+  "kind": "noticebridge-non-authoritative-revision-chain-audit",
+  "latest_pdf_is_current": false,
+  "limitations": [
+    "A hash-linked sequence does not demonstrate that all official notices were collected.",
+    "Manual mapping of requirements does not authenticate the mapped sources.",
+    "Repeated printed dates or fees do not establish policy reversal or legal effect.",
+    "The listed source roles reflect only how local comparison files were supplied."
+  ],
+  "mapped_source_fields": 2,
+  "notice_sequence_complete": false,
+  "pattern_counts": {
+    "changed_printed_value": 0,
+    "oscillating_printed_value_candidate": 0,
+    "printed_value_reversion_candidate": 1,
+    "unchanged_printed_value": 0,
+    "unresolved": 0
+  },
+  "schema_version": 1,
+  "scope_count": 1,
+  "scopes": [
+    {
+      "human_source_review_required": true,
+      "issuer_verified": false,
+      "net_printed_delta": {
+        "calendar_day_delta": 0,
+        "first_printed": "2026-12-20",
+        "kind": "date",
+        "last_printed": "2026-12-20",
+        "manually_mapped_and_verified": false,
+        "same_syntactic_value": true
+      },
+      "pattern": "printed_value_reversion_candidate",
+      "printed_transitions": [
+        {
+          "original_canonical": "2026-12-20",
+          "outcome": "changed",
+          "revised_canonical": "2026-12-25",
+          "syntactically_parsed": true
+        },
+        {
+          "original_canonical": "2026-12-25",
+          "outcome": "changed",
+          "revised_canonical": "2026-12-20",
+          "syntactically_parsed": true
+        }
+      ],
+      "scope_id": "registration.deadline",
+      "scope_note_sha256": "2bff4807060391ef485409782f23ee971f89f49ceae889ae356f9c9b1a4327c6",
+      "source_hashes": [
+        {
+          "original": "0fa8be5f8bdf9d5cea6d631cb2faa89780b3dea3a7821284c90c35c9edce53dc",
+          "revised": "df2eb3e3de4f32a1208f7aec0eeb522db1d4c937b012eb4c06a2329520148b1d"
+        },
+        {
+          "original": "df2eb3e3de4f32a1208f7aec0eeb522db1d4c937b012eb4c06a2329520148b1d",
+          "revised": "3a3eb85a7609b4ed656f13e93b7f7b70208ad19e606da8e1a73e918652e025d3"
+        }
+      ],
+      "source_occurrences": [
+        {
+          "finding_id": "f1",
+          "stage": 0,
+          "value_index": 0,
+          "value_kind": "date"
+        },
+        {
+          "finding_id": "f1",
+          "stage": 1,
+          "value_index": 0,
+          "value_kind": "date"
+        }
+      ],
+      "source_series_complete": false,
+      "timeline_event_ids": [
+        "timeline-38b7f218751fd16c85ca79b1",
+        "timeline-eab9f548e3582b028fcd65a2"
+      ],
+      "uncertainty_reasons": [],
+      "value_kind": "date"
+    }
+  ],
+  "stage_count": 2,
+  "unmapped_source_fields": 0
+}

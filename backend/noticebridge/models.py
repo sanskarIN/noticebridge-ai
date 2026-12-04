@@ -68,9 +68,9 @@ class Finding(BaseModel):
     revised: Evidence | None = None
     supporting_evidence: list[Evidence] = Field(default_factory=list)
     similarity: float = Field(ge=0, le=1)
-    match_method: Literal[
-        "deterministic", "semantic_proposal", "explicit_amendment"
-    ] = "deterministic"
+    match_method: Literal["deterministic", "semantic_proposal", "explicit_amendment"] = (
+        "deterministic"
+    )
     authority_verified: bool = False
     field_changes: list[ValueChange] = Field(default_factory=list)
 
@@ -92,8 +92,7 @@ class ComparisonReport(BaseModel):
     # Older exports do not record whether automatic OCR was enabled.
     automatic_ocr: StrictBool | None = None
     semantic_assistance: Literal[
-        "not_requested", "no_candidates", "unavailable", "no_verified_pairs",
-        "proposals_added"
+        "not_requested", "no_candidates", "unavailable", "no_verified_pairs", "proposals_added"
     ] = "not_requested"
     verification_policy: str = (
         "Uploaded order does not establish authority. Verify consequential claims "

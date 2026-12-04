@@ -1,0 +1,140 @@
+{
+  "kind": "noticebridge-private-blinded-stability-inspection",
+  "schema_version": 1,
+  "source_fingerprints": {
+    "original": "0682c5f2076f099c34cfdd15a9e063849ed437a49677e6fcc5b4198c76575be5",
+    "revised": "1e4de31f94535968f4e4ca8fd577a4598e984bc5c89dae095924e944c121c7a3"
+  },
+  "page_counts": {
+    "original": 3,
+    "revised": 3
+  },
+  "case_count": 3,
+  "cases": [
+    {
+      "case_id": "inspection-1ef5b585fdda6e04bdb6b237",
+      "source_references": [
+        {
+          "role": "revised",
+          "page": 1,
+          "quote": "New library requirement",
+          "quote_sha256": "78d24ee054224c6ed7a5d2da61d5ab6f8fb2a1ec41aff4134a93be1e444d762e",
+          "bbox": [
+            40,
+            70,
+            500,
+            91
+          ],
+          "extraction": "native",
+          "page_width": 595,
+          "page_height": 842,
+          "page_rotation": 0
+        }
+      ],
+      "question": "Check the printed source passages and whether they address the same requirement."
+    },
+    {
+      "case_id": "inspection-137fb03cf79aa3051e81ec40",
+      "source_references": [
+        {
+          "role": "original",
+          "page": 1,
+          "quote": "Deadline 13 January 2027",
+          "quote_sha256": "4f08d4657900a3217b72ecfd00577535fbaf89dc28798201e44f266f08e7b1b1",
+          "bbox": [
+            40,
+            70,
+            500,
+            91
+          ],
+          "extraction": "native",
+          "page_width": 595,
+          "page_height": 842,
+          "page_rotation": 0
+        },
+        {
+          "role": "revised",
+          "page": 1,
+          "quote": "Deadline 19 January 2027",
+          "quote_sha256": "b641838220aea90e5f780e5a6798453cc06d109c2c3ad8112cde5bb6ef23cbb1",
+          "bbox": [
+            40,
+            70,
+            500,
+            91
+          ],
+          "extraction": "native",
+          "page_width": 595,
+          "page_height": 842,
+          "page_rotation": 0
+        }
+      ],
+      "question": "Check the printed source passages and whether they address the same requirement."
+    },
+    {
+      "case_id": "inspection-7fcb977ca2e8dfb0dea8179e",
+      "source_references": [
+        {
+          "role": "original",
+          "page": 1,
+          "quote": "Fee INR 1500",
+          "quote_sha256": "bd89a811a5704b217b37b92981f90468a3fea86cb4e0d72a45c55bb0b397b904",
+          "bbox": [
+            40,
+            70,
+            500,
+            91
+          ],
+          "extraction": "native",
+          "page_width": 595,
+          "page_height": 842,
+          "page_rotation": 0
+        },
+        {
+          "role": "revised",
+          "page": 1,
+          "quote": "Fee INR 1900",
+          "quote_sha256": "59b467861db20a8f5c21146ad501d17490d52e826531d047e0bc5a768608dad0",
+          "bbox": [
+            40,
+            70,
+            500,
+            91
+          ],
+          "extraction": "native",
+          "page_width": 595,
+          "page_height": 842,
+          "page_rotation": 0
+        }
+      ],
+      "question": "Check the printed source passages and whether they address the same requirement."
+    }
+  ],
+  "authority_verified": false,
+  "reanalysis_claims_disclosed": false,
+  "reviewer_slot": "reviewer-b",
+  "answers": [
+    {
+      "case_id": "inspection-1ef5b585fdda6e04bdb6b237",
+      "quotation_check": "unanswered",
+      "meaning_check": "unanswered",
+      "note": "",
+      "source_visually_inspected": false
+    },
+    {
+      "case_id": "inspection-137fb03cf79aa3051e81ec40",
+      "quotation_check": "unanswered",
+      "meaning_check": "unanswered",
+      "note": "",
+      "source_visually_inspected": false
+    },
+    {
+      "case_id": "inspection-7fcb977ca2e8dfb0dea8179e",
+      "quotation_check": "unanswered",
+      "meaning_check": "unanswered",
+      "note": "",
+      "source_visually_inspected": false
+    }
+  ],
+  "completed": false
+}

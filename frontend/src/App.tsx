@@ -1,4 +1,5 @@
 import CoverageReview, { type CoveragePage, type SelectedOcrPages } from './CoverageReview';
+import ChatWorkbench from './ChatWorkbench';
 import ReviewFindings from './ReviewFindings';
 import ReviewRestore from './ReviewRestore';
 import type { DocumentRole, Evidence, Report } from './comparison';
@@ -22,6 +23,11 @@ const SHOWCASE_ONLY = import.meta.env.MODE === 'showcase';
 const DEFAULT_OPTIONS: CompareOptions = {
   enableOcr: false, ocrPages: { original: '', revised: '' }, enableSemantic: false,
 };
+const WORKFLOW_STEPS = [
+  { name: 'Choose PDFs', detail: 'Attach both notice versions.' },
+  { name: 'Compare', detail: 'Find evidence-linked differences.' },
+  { name: 'Review', detail: 'Check source pages before acting.' },
+] as const;
 const t = {
   title: 'Know when a notice changes.',
   detail: 'Compare two PDFs, see which deadlines and requirements changed, and open the exact source passages before you act.',
@@ -36,7 +42,7 @@ const t = {
   authority: 'Authority not verified', warnings: 'Processing warnings',
   closePreview: 'Close preview', newTab: 'Open PDF in new tab', pairedPreview: 'Compare source pages',
   export: 'Export evidence report (JSON)', exportCsv: 'Export review CSV',
-  invalidFile: 'Select a PDF no larger than 10 MiB.',
+  invalidFile: 'Choose a nonempty PDF up to 10 MiB.',
   ocr: 'Enable local OCR for scanned pages',
   ocrNote: 'Requires Tesseract and the configured language data on the server. Check OCR quotations against the PDF. The limit is 12 pages per PDF.',
   ocrRecovery: 'Recover text on selected pages with OCR',
@@ -55,6 +61,12 @@ const t = {
   semanticUnavailable: 'Local AI was unavailable; deterministic findings remain available.',
   semanticRejected: 'No local AI suggestions passed source verification.',
 };
+
+function readableFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} bytes`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KiB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MiB`;
+}
 
 async function requestComparison(
   original: File, revised: File, options: CompareOptions, signal: AbortSignal,
@@ -87,6 +99,7 @@ export default function App() {
   });
   const [enableSemantic, setEnableSemantic] = useState(false);
   const [error, setError] = useState('');
+  const [dragTarget, setDragTarget] = useState<DocumentRole | null>(null);
   const [checked, setChecked] = useState<ReadonlySet<string>>(() => new Set());
   const [activePreview, setPreview] = useState<Preview[] | null>(null);
   const preview = activePreview?.length === 1 ? activePreview[0] : null;
@@ -165,15 +178,43 @@ export default function App() {
     setError('');
   }
 
+  function cancelComparison() {
+    // Invalidate the current request before React processes any late response.
+    controllerRef.current?.abort();
+    controllerRef.current = null;
+    setPending(false);
+    setError('Comparison canceled in this browser. Server processing may continue; selected PDFs remain available.');
+  }
+
   function setSource(role: DocumentRole, file: File | null) {
     clearComparison();
     setOcrPages(pages => ({ ...pages, [role]: '' }));
-    if (file && (!file.name.toLowerCase().endsWith('.pdf') || file.size > MAX_FILE_BYTES)) {
+    if (file && (!file.name.toLowerCase().endsWith('.pdf') || !file.size || file.size > MAX_FILE_BYTES)) {
       setError(t.invalidFile);
       if (role === 'original') setOriginal(null); else setRevised(null);
       return;
     }
     if (role === 'original') setOriginal(file); else setRevised(file);
+  }
+
+  function swapSources() {
+    if (!original || !revised || pending) return;
+    // The meaning of every existing finding changes when the PDF roles flip.
+    // Invalidate the request and review before changing both sources.
+    clearComparison();
+    setOriginal(revised);
+    setRevised(original);
+    // OCR page selections belong to the PDF, not the upload-card position.
+    setOcrPages(pages => ({ original: pages.revised, revised: pages.original }));
+  }
+
+  function onDropSource(role: DocumentRole, files: FileList) {
+    setDragTarget(null);
+    if (files.length !== 1) {
+      setError('Drop exactly one PDF into each notice card.');
+      return;
+    }
+    setSource(role, files[0]);
   }
 
   function openSource(...sources: [CoveragePage | Evidence] | [Evidence, Evidence]) {
@@ -301,14 +342,23 @@ export default function App() {
 
   const tableReviews = report ? revisionTableReviews(report) : [];
   const coverageKey = report?.documents.map(doc => doc.ocr_override_pages?.join(',') ?? '').join(':');
+  const workflowStep = report ? 3 : original && revised ? 2 : 1;
+  const reviewableCount = report?.checklist.length ?? 0;
+  const reviewedCount = report?.checklist.filter(item => checked.has(item.finding_id)).length ?? 0;
 
   return <div className="app-shell">
+    <a className="skip-link" href="#main-content">Skip to main content</a>
     <header className="topbar" inert={Boolean(activePreview)}>
       <div className="brand"><span className="brand-mark">N<span>↗</span></span><span>NoticeBridge <b>AI</b></span></div>
-      <a className="repo-link" href="https://github.com/sanskarIN/noticebridge-ai">View source code</a>
+      <nav className="top-links" aria-label="Primary navigation">
+        <a href={SHOWCASE_ONLY ? '#try-example' : '#upload-notices'} aria-current="page">Compare PDFs</a>
+        <a href="?view=batch">Batch review</a>
+        <a className="repo-link" href="https://github.com/sanskarIN/noticebridge-ai">View source code</a>
+      </nav>
     </header>
-    <main inert={Boolean(activePreview)}>
-      <section className="hero">
+    <main id="main-content" tabIndex={-1} inert={Boolean(activePreview)}>
+      <section className="hero" id="try-example">
+        <p className="hero-eyebrow"><span aria-hidden="true" className="hero-eyebrow-dot" />Evidence-first document review</p>
         <h1>{t.title}</h1>
         <p className="hero-copy">{t.detail}</p>
         <div className="showcase-actions">
@@ -317,6 +367,11 @@ export default function App() {
             <span aria-hidden="true">→</span>
           </button>
           {!SHOWCASE_ONLY && <a href="#upload-notices">Compare your own PDFs</a>}
+          <a href="?view=batch">Inspect saved batch</a>
+          {pending && comparisonSource !== 'live_upload' &&
+            <button type="button" className="cancel-button" onClick={cancelComparison}>
+              Cancel example
+            </button>}
         </div>
         <p className="showcase-intro">
           {SHOWCASE_ONLY
@@ -329,20 +384,86 @@ export default function App() {
       </section>
       {!SHOWCASE_ONLY && <section id="upload-notices" className="workspace" aria-label="PDF comparison workspace">
         <div className="section-heading"><h2>{t.comparisonHeading}</h2></div>
+        <p className="workspace-guide">Start with the original and revised PDFs. Each change of
+          source or processing options clears earlier evidence so you never export stale findings.</p>
+        <ol className="workflow-steps" aria-label="Comparison workflow">
+          {WORKFLOW_STEPS.map((step, index) => {
+            const number = index + 1;
+            const state = number < workflowStep ? 'complete' :
+              number === workflowStep ? 'current' : 'upcoming';
+            return <li key={step.name} className={`workflow-step ${state}`}
+              aria-current={state === 'current' ? 'step' : undefined}>
+              <span className="workflow-number" aria-hidden="true">
+                {state === 'complete' ? '✓' : number}
+              </span>
+              <span className="workflow-copy">
+                <strong>{step.name}</strong>
+                <small>{step.detail}</small>
+              </span>
+            </li>;
+          })}
+        </ol>
         <form onSubmit={submit}>
           <div className="upload-grid">
             {([['original', original, t.original], ['revised', revised, t.revised]] as const).map(([id, file, label], i) =>
-              <label className="upload-card" key={id} htmlFor={id}>
-                <span className="upload-icon">{i === 0 ? '01' : '02'}</span><strong>{label}</strong>
-                <span className="upload-detail">{file ? file.name : t.drop}</span>
-                <span className="upload-action">{file ? t.replaceFile : t.browseFile}</span>
-                <input id={id} type="file" accept=".pdf,application/pdf" onChange={event => {
-                  const selected = event.currentTarget.files?.[0];
-                  event.currentTarget.value = '';
-                  if (selected) setSource(id, selected);
-                }} />
-              </label>)}
+              <div className="upload-slot" key={id}>
+                <label className={`upload-card${file ? ' has-file' : ''}${dragTarget === id ? ' is-dragging' : ''}`}
+                  htmlFor={id}
+                  onDragEnter={event => {
+                    if (event.dataTransfer.types.includes('Files')) setDragTarget(id);
+                  }}
+                  onDragOver={event => {
+                    if (!event.dataTransfer.types.includes('Files')) return;
+                    event.preventDefault();
+                    event.dataTransfer.dropEffect = 'copy';
+                    setDragTarget(id);
+                  }}
+                  onDragLeave={event => {
+                    const next = event.relatedTarget;
+                    if (!(next instanceof Node) || !event.currentTarget.contains(next)) {
+                      setDragTarget(current => current === id ? null : current);
+                    }
+                  }}
+                  onDrop={event => {
+                    event.preventDefault();
+                    onDropSource(id, event.dataTransfer.files);
+                  }}>
+                  <span className="upload-icon">{i === 0 ? '01' : '02'}</span>
+                  <strong>{label}</strong>
+                  <span className="upload-detail">{file ? file.name : t.drop}</span>
+                  <span className="upload-action">
+                    {dragTarget === id ? 'Drop PDF here' :
+                      file ? t.replaceFile : t.browseFile}
+                  </span>
+                  <input id={id} type="file" accept=".pdf,application/pdf"
+                    aria-describedby={`${id}-upload-help`} onChange={event => {
+                      const selected = event.currentTarget.files?.[0];
+                      event.currentTarget.value = '';
+                      if (selected) setSource(id, selected);
+                    }} />
+                </label>
+                <div className="upload-file-toolbar" id={`${id}-upload-help`}>
+                  {file ? <>
+                    <span className="upload-file-ready" role="status">
+                      PDF selected · {readableFileSize(file.size)}
+                    </span>
+                    <button type="button" className="upload-remove" onClick={event => {
+                      const input = event.currentTarget.closest('.upload-slot')
+                        ?.querySelector<HTMLInputElement>('input[type="file"]');
+                      setSource(id, null);
+                      input?.focus();
+                    }}>Remove {label.toLowerCase()}</button>
+                  </> : <span>PDF only · 10 MiB maximum</span>}
+                </div>
+              </div>)}
           </div>
+          {original && revised && <div className="upload-pair-actions">
+            <button type="button" className="swap-sources-button"
+              disabled={pending} onClick={swapSources}>
+              <span aria-hidden="true">⇄</span> Swap original and updated notices
+            </button>
+            <p>Changes are always described from the original notice to the updated notice.</p>
+          </div>}
           <label className="ocr-option"><input type="checkbox" checked={enableOcr} onChange={(e) => { clearComparison(); setEnableOcr(e.target.checked); }} /><span><strong>{t.ocr}</strong><small>{t.ocrNote}</small></span></label>
           <details className="ocr-recovery" ref={ocrRecoveryRef}>
             <summary>{t.ocrRecovery}</summary>
@@ -361,7 +482,20 @@ export default function App() {
             </div>
           </details>
           <label className="ocr-option"><input type="checkbox" checked={enableSemantic} onChange={(e) => { clearComparison(); setEnableSemantic(e.target.checked); }} /><span><strong>{t.semantic}</strong><small>{t.semanticNote}</small></span></label>
-          <div className="upload-footer"><p>{t.note}</p><button type="submit" disabled={!original || !revised || pending} className="primary-button">{pending ? t.comparing : t.button}<span>→</span></button></div>
+          <div className="upload-footer">
+            <p>{t.note}</p>
+            <div className="upload-cta">
+              <button type="submit" disabled={!original || !revised || pending}
+                className="primary-button">{pending ? t.comparing : t.button}
+                <span aria-hidden="true">→</span>
+              </button>
+              {pending && <button type="button" className="cancel-button"
+                onClick={cancelComparison}>Cancel comparison</button>}
+            </div>
+          </div>
+          {pending && <p className="comparison-pending" role="status">
+            Processing the selected documents. You can cancel without clearing the files.
+          </p>}
           {error && !report && <p role="alert" className="error-banner">{error}</p>}
         </form>
       </section>}
@@ -378,6 +512,26 @@ export default function App() {
           <div><b>{report.findings.filter(f => f.status === 'possible_change').length}</b><span>{t.possible}</span></div>
         </div>
         <div className="caution"><span>!</span><p>{t.verify} <strong>{t.authority}.</strong></p></div>
+        <section className="review-next" aria-labelledby="review-next-heading">
+          <div>
+            <p className="review-next-kicker">Your next step</p>
+            <h3 id="review-next-heading">Turn extracted changes into checked evidence</h3>
+            <p role="status">
+              {reviewableCount
+                ? `${reviewedCount} of ${reviewableCount} review tasks marked by you.`
+                : 'No manual review tasks are listed for this comparison.'}
+              {' '}A checklist mark is not verification by the issuing organization.
+            </p>
+            {reviewableCount > 0 && <progress className="review-progress-meter"
+              aria-label="Human review checklist progress" value={reviewedCount}
+              max={reviewableCount}>{reviewedCount} of {reviewableCount} marked</progress>}
+          </div>
+          <nav className="review-next-links" aria-label="Review workspace shortcuts">
+            {report.findings.length > 0 &&
+              <a href="#review-heading">Review findings</a>}
+            <a href="#chat-heading">Ask about this comparison</a>
+          </nav>
+        </section>
         {tableReviews.length > 0 && <section className="table-review-panel"
           aria-labelledby="table-review-heading">
           <h3 id="table-review-heading">{t.tableReviewHeading}</h3>
@@ -410,6 +564,10 @@ export default function App() {
           report={report} checked={checked} onCheck={setReviewed} onOpen={openSource}
           onCompareSources={openSource}
         />}
+        <ChatWorkbench key={`chat-${report.documents.map(doc => doc.sha256).join('-')}-${coverageKey}`}
+          report={report} checked={checked} onOpen={openSource} sourceFilesAvailable={Boolean(original && revised)}
+          original={original} revised={revised}
+          onOpenPage={(document_id, page, filename) => openSource({ document_id, page, filename })} />
         {report.warnings.length > 0 && <aside className="warnings"><h3>{t.warnings}</h3>{report.warnings.map((warning, i) => <p key={i}>{warning}</p>)}</aside>}
       </section>}
     </main>

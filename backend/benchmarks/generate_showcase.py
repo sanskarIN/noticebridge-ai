@@ -24,24 +24,36 @@ def build_showcase() -> str:
         root = Path(directory)
         paths = [root / "original-fictional-notice.pdf", root / "revised-fictional-notice.pdf"]
         for path, day, fee, interview in zip(
-            paths, (19, 13), (500, 350), ("01/02/2027", "02/01/2027"), strict=True,
+            paths,
+            (19, 13),
+            (500, 350),
+            ("01/02/2027", "02/01/2027"),
+            strict=True,
         ):
-            generate_pdf(path, title=TITLE, lines=[
-                f"Application deadline: {day} December 2026",
-                f"Application fee: Rs. {fee}",
-                f"Interview booking deadline: {interview}",
-                *COMMON,
-            ])
+            generate_pdf(
+                path,
+                title=TITLE,
+                lines=[
+                    f"Application deadline: {day} December 2026",
+                    f"Application fee: Rs. {fee}",
+                    f"Interview booking deadline: {interview}",
+                    *COMMON,
+                ],
+            )
         pdfs = [path.read_bytes() for path in paths]
         report = run_isolated_comparison(
-            *pdfs, old_name=paths[0].name, new_name=paths[1].name,
-            enable_ocr=False, enable_semantic=False,
+            *pdfs,
+            old_name=paths[0].name,
+            new_name=paths[1].name,
+            enable_ocr=False,
+            enable_semantic=False,
         )
         payload = {
             "format_version": 1,
             "sources": [
                 {
-                    "name": path.name, "role": role,
+                    "name": path.name,
+                    "role": role,
                     "base64": base64.b64encode(pdf).decode("ascii"),
                 }
                 for path, role, pdf in zip(paths, ("original", "revised"), pdfs, strict=True)

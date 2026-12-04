@@ -14,11 +14,13 @@ from noticebridge.extract import extract_pdf
 def unmatched_report(pdf_bytes):
     old = extract_pdf(
         pdf_bytes([["Deadline: 13 December 2026"]]),
-        document_id="original", filename="old.pdf",
+        document_id="original",
+        filename="old.pdf",
     )
     new = extract_pdf(
         pdf_bytes([["Apply by 14 December 2026"]]),
-        document_id="revised", filename="new.pdf",
+        document_id="revised",
+        filename="new.pdf",
     )
     result = compare_documents(old, new)
     assert len(result.findings) == 2
@@ -62,23 +64,28 @@ def test_opt_in_model_pairing_remains_unverified_and_preserves_citations(
     assert unmatched_report.semantic_assistance == "not_requested"
 
     # Proposals and deterministic citations must not share mutable objects.
-    unmatched_original = next(f.original for f in result.findings if
-                              f.status == "missing_information" and f.original)
-    unmatched_revised = next(f.revised for f in result.findings if
-                             f.status == "missing_information" and f.revised)
+    unmatched_original = next(
+        f.original for f in result.findings if f.status == "missing_information" and f.original
+    )
+    unmatched_revised = next(
+        f.revised for f in result.findings if f.status == "missing_information" and f.revised
+    )
     assert proposal.original is not unmatched_original
     assert proposal.revised is not unmatched_revised
     proposal.original.text = "Untrusted rewritten quotation"
     assert unmatched_original.text == original_text
 
 
-@pytest.mark.parametrize("response", [
-    {"pairs": [{"original_id": "invented", "revised_id": "f9999"}]},
-    {"pairs": [{"original_id": 123, "revised_id": "f1"}]},
-    {"pairs": "not a list"},
-    {"pairs": [{"original_id": "f1", "revised_id": "f9999"}]},
-    {"wrong": []},
-])
+@pytest.mark.parametrize(
+    "response",
+    [
+        {"pairs": [{"original_id": "invented", "revised_id": "f9999"}]},
+        {"pairs": [{"original_id": 123, "revised_id": "f1"}]},
+        {"pairs": "not a list"},
+        {"pairs": [{"original_id": "f1", "revised_id": "f9999"}]},
+        {"wrong": []},
+    ],
+)
 def test_invented_or_malformed_model_ids_cannot_change_findings(
     monkeypatch, unmatched_report, response
 ):
@@ -103,11 +110,10 @@ def test_duplicate_ai_suggestions_are_never_double_counted(monkeypatch, unmatche
     assert proposals[0].status == "possible_change"
 
 
-def test_offline_model_does_not_break_deterministic_comparison(
-    monkeypatch, unmatched_report
-):
+def test_offline_model_does_not_break_deterministic_comparison(monkeypatch, unmatched_report):
     def unavailable(*args):
         raise httpx.ConnectError("Ollama offline")
+
     monkeypatch.setattr(semantic, "_model_pairs", unavailable)
     result = semantic.propose_semantic_matches(unmatched_report)
     assert result.semantic_assistance == "unavailable"
@@ -202,36 +208,46 @@ def test_bad_model_name_is_not_sent_to_ollama(monkeypatch):
 def test_only_shared_categories_are_eligible(monkeypatch, pdf_bytes):
     old = extract_pdf(
         pdf_bytes([["Deadline: 13 December 2026"]]),
-        document_id="original", filename="old.pdf",
+        document_id="original",
+        filename="old.pdf",
     )
     new = extract_pdf(
         pdf_bytes([["Application fee: INR 300"]]),
-        document_id="revised", filename="new.pdf",
+        document_id="revised",
+        filename="new.pdf",
     )
     report = compare_documents(old, new)
+
     def forbidden(*args):
         raise AssertionError("No shared categories; model must not run")
+
     monkeypatch.setattr(semantic, "_model_pairs", forbidden)
     result = semantic.propose_semantic_matches(report)
     assert result.semantic_assistance == "no_candidates"
     assert all(f.status == "missing_information" for f in result.findings)
 
 
-@pytest.mark.parametrize("raw", [
-    '{"pairs":[],"pairs":[]}',
-    '{"pairs":[{"original_id":"f1","original_id":"f2","revised_id":"f3"}]}',
-    '{"pairs":[],"score":NaN}',
-    '{"pairs":[],"score":Infinity}',
-])
+@pytest.mark.parametrize(
+    "raw",
+    [
+        '{"pairs":[],"pairs":[]}',
+        '{"pairs":[{"original_id":"f1","original_id":"f2","revised_id":"f3"}]}',
+        '{"pairs":[],"score":NaN}',
+        '{"pairs":[],"score":Infinity}',
+    ],
+)
 def test_model_json_rejects_ambiguous_or_nonstandard_members(raw):
     with pytest.raises(ValueError):
         semantic._decode_model_json(raw)
 
 
-@pytest.mark.parametrize("raw", [
-    b'{"response":"{}","response":"{}"}',
-    json.dumps({"response": '{"pairs":[],"pairs":[]}'}).encode(),
-])
+@pytest.mark.parametrize(
+    "raw",
+    [
+        b'{"response":"{}","response":"{}"}',
+        json.dumps({"response": '{"pairs":[],"pairs":[]}'}).encode(),
+    ],
+)
 def test_local_model_malformed_envelope_and_inner_json_are_rejected(monkeypatch, raw):
     class Response:
         def __enter__(self):
@@ -272,7 +288,7 @@ def test_model_json_depth_boundary_and_string_escapes(as_bytes):
     excessive = '{"value":' + data + "}"
     with pytest.raises(ValueError, match="nesting limit"):
         semantic._decode_model_json(excessive.encode() if as_bytes else excessive)
-    quoted = {"text": '[{' * 100 + '"\\' + '}]' * 100}
+    quoted = {"text": "[{" * 100 + '"\\' + "}]" * 100}
     raw = json.dumps(quoted)
     assert semantic._decode_model_json(raw.encode() if as_bytes else raw) == quoted
 
@@ -321,7 +337,9 @@ def _expanded_unmatched(report):
 
 @pytest.mark.parametrize("reverse", [False, True])
 def test_conflicting_model_edges_are_rejected_independent_of_order(
-    monkeypatch, unmatched_report, reverse,
+    monkeypatch,
+    unmatched_report,
+    reverse,
 ):
     report = _expanded_unmatched(unmatched_report)
     old = next(f.id for f in report.findings if f.original)
@@ -340,7 +358,7 @@ def test_conflicting_model_edges_are_rejected_independent_of_order(
     assert len(suggestions) == 1
     assert suggestions[0].original.text.endswith("phase 3")
     assert suggestions[0].revised.text.endswith("phase 3")
-    assert result.findings[:len(report.findings)] == report.findings
+    assert result.findings[: len(report.findings)] == report.findings
 
 
 def test_valid_pairs_have_stable_ids_regardless_of_model_order(monkeypatch, unmatched_report):

@@ -65,7 +65,10 @@ def _win32():
     kernel.CreateJobObjectW.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p]
     kernel.CreateJobObjectW.restype = ctypes.c_void_p
     kernel.SetInformationJobObject.argtypes = [
-        ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD,
+        ctypes.c_void_p,
+        ctypes.c_int,
+        ctypes.c_void_p,
+        wintypes.DWORD,
     ]
     kernel.SetInformationJobObject.restype = wintypes.BOOL
     kernel.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
@@ -99,20 +102,23 @@ class WindowsWorkerJob:
         try:
             settings = _ExtendedLimits()
             settings.BasicLimitInformation.LimitFlags = (
-                KILL_ON_CLOSE | ACTIVE_PROCESS_LIMIT
-                | PROCESS_MEMORY_LIMIT | JOB_MEMORY_LIMIT
+                KILL_ON_CLOSE | ACTIVE_PROCESS_LIMIT | PROCESS_MEMORY_LIMIT | JOB_MEMORY_LIMIT
             )
             settings.BasicLimitInformation.ActiveProcessLimit = MAX_JOB_PROCESSES
             settings.ProcessMemoryLimit = WORKER_MEMORY_LIMIT
             settings.JobMemoryLimit = WORKER_MEMORY_LIMIT
             if not api.SetInformationJobObject(
-                job, EXTENDED_LIMIT_INFORMATION,
-                ctypes.byref(settings), ctypes.sizeof(settings),
+                job,
+                EXTENDED_LIMIT_INFORMATION,
+                ctypes.byref(settings),
+                ctypes.sizeof(settings),
             ):
                 raise _failure("SetInformationJobObject")
 
             process = api.OpenProcess(
-                PROCESS_SET_QUOTA | PROCESS_TERMINATE, False, pid,
+                PROCESS_SET_QUOTA | PROCESS_TERMINATE,
+                False,
+                pid,
             )
             if not process:
                 raise _failure("OpenProcess")
@@ -129,9 +135,7 @@ class WindowsWorkerJob:
 
     def terminate(self) -> bool:
         """Stop the entire worker tree (including OCR descendants)."""
-        return bool(
-            self._handle and self._api.TerminateJobObject(self._handle, 1)
-        )
+        return bool(self._handle and self._api.TerminateJobObject(self._handle, 1))
 
     def close(self) -> None:
         """Close the last owner handle to terminate leftover descendants."""

@@ -4,9 +4,12 @@ import asyncio
 import unicodedata
 from typing import Annotated
 
-from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.concurrency import run_in_threadpool
+from starlette.responses import JSONResponse
 
 from .body_limit import FRONTEND_ORIGINS, CompareBodyLimit
 from .extract import MAX_UPLOAD_BYTES, InvalidDocument, parse_ocr_selection
@@ -56,10 +59,22 @@ def safe_filename(filename: str | None, *, fallback: str) -> str:
     basename = normalized.replace("\\", "/").split("/")[-1]
     # Preserve legitimate Indic combining marks and ZWJ while removing
     # explicit bidirectional display controls that can spoof extensions.
-    bidi_controls = {"\u200e", "\u200f", "\u202a", "\u202b", "\u202c",
-                     "\u202d", "\u202e", "\u2066", "\u2067", "\u2068", "\u2069"}
-    cleaned = "".join(c for c in basename if unicodedata.category(c) != "Cc"
-                      and c not in bidi_controls).strip(" .")
+    bidi_controls = {
+        "\u200e",
+        "\u200f",
+        "\u202a",
+        "\u202b",
+        "\u202c",
+        "\u202d",
+        "\u202e",
+        "\u2066",
+        "\u2067",
+        "\u2068",
+        "\u2069",
+    }
+    cleaned = "".join(
+        c for c in basename if unicodedata.category(c) != "Cc" and c not in bidi_controls
+    ).strip(" .")
     # Do not truncate the visible PDF suffix off a long accepted filename.
     # This name is display-only metadata, not a trusted filesystem path.
     if len(cleaned) > 200:
@@ -79,7 +94,60 @@ async def _read_pdf(upload: UploadFile) -> bytes:
     return data
 
 
-@app.post("/api/compare", response_model=ComparisonReport)
+COMPARE_FILE_FIELDS = frozenset({"original", "revised"})
+COMPARE_BOOLEAN_FIELDS = frozenset({"enable_ocr", "enable_semantic"})
+COMPARE_FORM_FIELDS = COMPARE_FILE_FIELDS | COMPARE_BOOLEAN_FIELDS | frozenset({
+    "original_ocr_pages", "revised_ocr_pages",
+})
+INVALID_COMPARE_FORM = "Invalid comparison form: provide two PDFs and valid comparison options"
+
+
+async def validate_compare_form(request: Request) -> None:
+    """Reject ambiguous input before any PDF worker or optional AI call.
+
+    FastAPI has already parsed the multipart body and owns its cleanup.
+    Request.form() returns that cached FormData, preserving repeated fields.
+    Scalar argument binding alone would silently choose the final occurrence.
+    """
+    form = await request.form()
+    seen: set[str] = set()
+    for field, _ in form.multi_items():
+        if field not in COMPARE_FORM_FIELDS or field in seen:
+            # Field names can contain submitted private data, too.
+            raise HTTPException(
+                status_code=422, detail="Unexpected or repeated comparison form field",
+            )
+        seen.add(field)
+
+    # Validate types and consent only after checking every field name and
+    # multiplicity. This prevents order-dependent handling of duplicate parts.
+    for field, value in form.multi_items():
+        if (field in COMPARE_FILE_FIELDS) == isinstance(value, str):
+            raise HTTPException(status_code=422, detail=INVALID_COMPARE_FORM)
+        if field in COMPARE_BOOLEAN_FIELDS and value not in ("true", "false"):
+            # Do not infer consent from an empty field or Pydantic's permissive
+            # boolean aliases such as "on", "yes" or "1".
+            raise HTTPException(status_code=422, detail=INVALID_COMPARE_FORM)
+
+
+@app.exception_handler(RequestValidationError)
+async def handle_request_validation(request: Request, exc: RequestValidationError):
+    """Do not reflect invalid upload/form contents into comparison responses."""
+    if request.method == "POST" and request.scope.get("path") == "/api/compare":
+        # FastAPI's default error representation may include the raw invalid
+        # input value, filenames or multipart validation context. Do not echo
+        # or log these values. Known application errors remain actionable.
+        return JSONResponse(
+            status_code=422,
+            content={"detail": INVALID_COMPARE_FORM},
+        )
+    return await request_validation_exception_handler(request, exc)
+
+
+@app.post(
+    "/api/compare", response_model=ComparisonReport,
+    dependencies=[Depends(validate_compare_form)],
+)
 async def compare(
     original: Annotated[UploadFile, File()],
     revised: Annotated[UploadFile, File()],
@@ -107,9 +175,14 @@ async def compare(
             # wall-clock deadline; never block the ASGI event loop.
             return await run_in_threadpool(
                 run_isolated_comparison,
-                a, b, old_name=old_name, new_name=new_name,
-                enable_ocr=enable_ocr, enable_semantic=enable_semantic,
-                original_ocr_pages=old_pages, revised_ocr_pages=new_pages,
+                a,
+                b,
+                old_name=old_name,
+                new_name=new_name,
+                enable_ocr=enable_ocr,
+                enable_semantic=enable_semantic,
+                original_ocr_pages=old_pages,
+                revised_ocr_pages=new_pages,
             )
     except InvalidDocument as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc

@@ -42,14 +42,15 @@ def _summary(documents: dict, pairs: dict, digest: str) -> dict:
         "case_count": sum(len(ids) for ids in pairs.values()),
         "distinct_document_count": len(documents),
         "distinct_pair_count": len(pairs),
-        "repeated_pair_groups": [
-            sorted(ids) for _, ids in sorted(pairs.items()) if len(ids) > 1
-        ],
+        "repeated_pair_groups": [sorted(ids) for _, ids in sorted(pairs.items()) if len(ids) > 1],
     }
 
 
 def audit_split(
-    development: Path, heldout: Path, *, require_event_groups: bool = False,
+    development: Path,
+    heldout: Path,
+    *,
+    require_event_groups: bool = False,
 ) -> dict:
     """Report exact shared document bytes, including swapped document roles."""
     if development.resolve() == heldout.resolve():
@@ -87,8 +88,10 @@ def audit_split(
             for sha in sorted(shared_docs)
         ],
         "passed": not (
-            shared_docs or shared_groups
-            or dev["repeated_pair_groups"] or test["repeated_pair_groups"]
+            shared_docs
+            or shared_groups
+            or dev["repeated_pair_groups"]
+            or test["repeated_pair_groups"]
             or (require_event_groups and (dev_ungrouped or test_ungrouped))
         ),
         "note": (
@@ -106,7 +109,9 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         report = audit_split(
-            args.development, args.heldout, require_event_groups=args.require_event_groups,
+            args.development,
+            args.heldout,
+            require_event_groups=args.require_event_groups,
         )
     except (OSError, ValueError, KeyError, RecursionError) as exc:
         parser.error(str(exc))

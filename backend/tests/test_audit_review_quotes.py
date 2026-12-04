@@ -12,16 +12,21 @@ sys.path.insert(0, str(BENCHMARKS))
 from audit_review_quotes import audit_review_quotes, main  # noqa: E402
 
 PAIR = {
-    "original_page": 1, "original_text": "Deadline: 13 December 2026",
-    "revised_page": 1, "revised_text": "Deadline: 14 December 2026",
+    "original_page": 1,
+    "original_text": "Deadline: 13 December 2026",
+    "revised_page": 1,
+    "revised_text": "Deadline: 14 December 2026",
 }
 
 
 @pytest.fixture
 def dataset(tmp_path, pdf_bytes):
     case = {
-        "id": "fixture", "source_kind": "fictional", "label_method": "independent_human",
-        "review_complete": True, "expected_pairs": [PAIR],
+        "id": "fixture",
+        "source_kind": "fictional",
+        "label_method": "independent_human",
+        "review_complete": True,
+        "expected_pairs": [PAIR],
     }
     for role in ("original", "revised"):
         name = f"{role}.pdf"
@@ -50,28 +55,37 @@ def test_exact_native_lines_pass_without_echoing_quotes(dataset, capsys):
     assert "Deadline:" not in raw
 
 
-@pytest.mark.parametrize(("change", "status"), [
-    ({"original_text": "Invented quotation"}, "native_quote_not_found"),
-    ({"original_page": 2}, "native_quote_not_found"),
-    ({"original_page": 3}, "page_out_of_bounds"),
-    ({"original_text": "Deadline:"}, "native_quote_not_found"),
-])
+@pytest.mark.parametrize(
+    ("change", "status"),
+    [
+        ({"original_text": "Invented quotation"}, "native_quote_not_found"),
+        ({"original_page": 2}, "native_quote_not_found"),
+        ({"original_page": 3}, "page_out_of_bounds"),
+        ({"original_text": "Deadline:"}, "native_quote_not_found"),
+    ],
+)
 def test_wrong_page_or_nonexact_quote_is_flagged(dataset, change, status):
     _mutate(dataset, lambda c: c["expected_pairs"][0].update(change))
     result = audit_review_quotes(dataset)
     assert result["flagged_endpoint_count"] == 1
     assert result["review_flags"][0] == {
-        "case_id": "fixture", "pair_index": 1, "role": "original",
-        "page": change.get("original_page", 1), "status": status,
+        "case_id": "fixture",
+        "pair_index": 1,
+        "role": "original",
+        "page": change.get("original_page", 1),
+        "status": status,
     }
     assert result["all_labeled_endpoints_native_exact"] is False
     assert main([str(dataset), "--require-native-exact"]) == 1
 
 
 def test_normalized_equivalent_quote_matches(dataset):
-    _mutate(dataset, lambda c: c["expected_pairs"][0].update(
-        original_text="  DEADLINE: 13   December 2026 ",
-    ))
+    _mutate(
+        dataset,
+        lambda c: c["expected_pairs"][0].update(
+            original_text="  DEADLINE: 13   December 2026 ",
+        ),
+    )
     assert audit_review_quotes(dataset)["endpoint_counts"] == {"native_exact": 2}
 
 
@@ -113,9 +127,12 @@ def test_incomplete_review_and_changed_source_fail(dataset):
 
 
 def test_diagnostic_output_is_bounded(dataset):
-    _mutate(dataset, lambda c: c.update(expected_pairs=[
-        {**PAIR, "original_text": f"unmatched-{i}"} for i in range(120)
-    ]))
+    _mutate(
+        dataset,
+        lambda c: c.update(
+            expected_pairs=[{**PAIR, "original_text": f"unmatched-{i}"} for i in range(120)]
+        ),
+    )
     result = audit_review_quotes(dataset)
     assert result["flagged_endpoint_count"] == 120
     assert len(result["review_flags"]) == 100
