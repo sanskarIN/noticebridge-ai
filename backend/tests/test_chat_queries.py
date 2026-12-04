@@ -255,6 +255,71 @@ def test_summary_count_uses_all_report_entries_without_claiming_effective_policy
     assert result.citations == []
 
 
+def test_count_query_markers_do_not_become_required_document_tokens():
+    parsed = parse_query("How many nursing deadlines changed?")
+    assert parsed.is_count
+    assert parsed.specific == ("nursing",)
+    assert "many" not in parsed.important
+    assert "count" not in parse_query("Count of nursing deadlines").important
+
+
+def test_narrow_count_returns_cited_matches_not_unrelated_category_total():
+    report = _report(
+        [
+            _finding(
+                "f1", "deadline",
+                old="Nursing registration deadline 10 June 2026",
+                new="Nursing registration deadline 20 June 2026",
+            ),
+            _finding(
+                "f2", "deadline",
+                old="Pharmacy registration deadline 2 July 2026",
+                new="Pharmacy registration deadline 3 July 2026",
+            ),
+        ]
+    )
+    answer = ask_report(report, "How many nursing deadlines changed?")
+    assert answer.status == "summary"
+    assert "1 finding(s)" in answer.lines[0]
+    assert answer.finding_ids == ["f1"]
+    assert {item.role for item in answer.citations} == {"original", "revised"}
+    assert all(item.finding_id == "f1" for item in answer.citations)
+
+
+def test_narrow_count_abstains_when_only_category_matches():
+    answer = ask_report(_report(), "How many nursing deadlines changed in 2027?")
+    assert answer.status == "no_evidence"
+    assert answer.citations == []
+    assert answer.finding_ids == []
+
+
+def test_role_scoped_count_does_not_invent_missing_side():
+    answer = ask_report(_report(), "How many revised instruction findings?")
+    assert answer.status == "no_evidence"
+    assert answer.citations == []
+
+
+def test_count_by_finding_id_is_not_replaced_by_category_wide_total():
+    answer = ask_report(_report(), "How many cases for finding f2?")
+    assert answer.status == "summary"
+    assert "1 finding(s)" in answer.lines[0]
+    assert answer.finding_ids == ["f2"]
+    assert {item.role for item in answer.citations} == {"original", "revised"}
+
+
+def test_scoped_count_discloses_index_truncation_instead_of_false_complete_total():
+    report = _report()
+    limited_index = index_report(report, limit=1)
+    answer = ask_report(
+        report, "How many registration deadlines changed?", search_index=limited_index
+    )
+    assert answer.status == "summary"
+    assert answer.index_limited
+    assert "at least 1 finding(s)" in answer.lines[0]
+    assert any("omitted 4 later" in line for line in answer.lines)
+    assert answer.finding_ids == ["f1"]
+
+
 def test_coverage_reports_empty_pages_and_ocr_ambiguity():
     r = _report()
     r.documents[0].pages_without_text = [2]
