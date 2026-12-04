@@ -34,7 +34,9 @@ MAX_CONTEXT_TOKENS = 20
 MAX_RESULTS = 50
 MAX_WORD_LENGTH = 80
 MAX_QUERY_TERMS = 50
-COUNT_QUERY_TOKENS = frozenset({"many", "number", "count", "total", "case", "cases", "item", "items"})
+COUNT_QUERY_TOKENS = frozenset(
+    {"many", "number", "count", "total", "case", "cases", "item", "items"}
+)
 
 STATUS_NAMES = {
     "confirmed_change": "Matched text difference",
@@ -255,7 +257,12 @@ def parse_query(question: str, *, preceding: str | None = None) -> Query:
     for status_value, triggers in (
         (
             "confirmed_change",
-            ("confirmed change", "confirmed changes", "matched text change", "matched text changes"),
+            (
+                "confirmed change",
+                "confirmed changes",
+                "matched text change",
+                "matched text changes",
+            ),
         ),
         (
             "possible_change",
@@ -263,7 +270,12 @@ def parse_query(question: str, *, preceding: str | None = None) -> Query:
         ),
         (
             "missing_information",
-            ("missing information", "missing statements", "unmatched statement", "unmatched statements"),
+            (
+                "missing information",
+                "missing statements",
+                "unmatched statement",
+                "unmatched statements",
+            ),
         ),
         (
             "contradiction",
@@ -816,7 +828,7 @@ def _count(
         answer.finding_ids.append(entry.finding.id)
         candidates = [
             (source, terms)
-            for source, (_, terms) in zip(entry.source, entry.quote_terms)
+            for source, (_, terms) in zip(entry.source, entry.quote_terms, strict=True)
             if not query.role or query.comparison or source.document_id == query.role
         ]
         # Evidence that actually contains the query terms must come first:
