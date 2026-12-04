@@ -98,6 +98,21 @@ BROAD_WORDS = frozenset(
         "authority",
         "original",
         "revised",
+        # Generic phrasing must not become a required source topic merely
+        # because the question uses extra words around a named requirement.
+        "happen",
+        "happened",
+        "say",
+        "said",
+        "says",
+        "vs",
+        "versus",
+        "total",
+        "condition",
+        "requirement",
+        "rule",
+        "rules",
+        "much",
     }
 )
 BIDI_CONTROLS = frozenset(
