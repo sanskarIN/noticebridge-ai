@@ -228,6 +228,21 @@ test('count does not combine identifying terms across unrelated PDF quotations',
   assert.equal(response.citations.length, 0);
 });
 
+test('specific count prioritizes a supporting quotation with a one-citation budget', () => {
+  const source = report([finding({
+    id: 'f1', category: 'deadline',
+    original: 'Registration deadline 10 June 2026',
+    revised: 'Nursing application deadline 20 June 2026',
+  })]);
+  const response = answerQuestion(buildChatIndex(source), 'How many nursing deadlines?', {
+    maxCitations: 1,
+  });
+  assert.equal(response.kind, 'overview');
+  assert.equal(response.citations.length, 1);
+  assert.equal(response.citations[0].documentId, 'revised');
+  assert.match(response.citations[0].text, /Nursing/);
+});
+
 test('role-specific count cannot include evidence from the other PDF', () => {
   const result = answer('How many revised offline verification instructions?');
   assert.equal(result.kind, 'no_evidence');

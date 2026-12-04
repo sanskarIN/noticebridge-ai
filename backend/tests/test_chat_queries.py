@@ -347,6 +347,23 @@ def test_count_cannot_join_unrelated_quotes_into_a_single_topic():
     assert answer.citations == []
 
 
+def test_specific_count_prioritizes_relevant_quote_when_citations_are_limited():
+    report = _report(
+        [
+            _finding(
+                "f1", "deadline",
+                old="Registration deadline 10 June 2026",
+                new="Nursing application deadline 20 June 2026",
+            )
+        ]
+    )
+    answer = ask_report(report, "How many nursing deadlines?", max_sources=1)
+    assert answer.status == "summary"
+    assert len(answer.citations) == 1
+    assert answer.citations[0].role == "revised"
+    assert "Nursing" in answer.citations[0].quote
+
+
 def test_role_scoped_count_does_not_invent_missing_side():
     answer = ask_report(_report(), "How many revised instruction findings?")
     assert answer.status == "no_evidence"

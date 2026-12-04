@@ -784,12 +784,25 @@ def _count(
     )
     for entry in matching[:max_findings]:
         answer.finding_ids.append(entry.finding.id)
-        for source in entry.source:
-            if query.role and not query.comparison and source.document_id != query.role:
-                continue
+        candidates = [
+            (source, terms)
+            for source, (_, terms) in zip(entry.source, entry.quote_terms)
+            if not query.role or query.comparison or source.document_id == query.role
+        ]
+        # Evidence that actually contains the query terms must come first:
+        # a narrow citation budget cannot silently select only a generic
+        # counterpart passage and imply it backs the named topic.
+        candidates.sort(
+            key=lambda item: not all(term in item[1] for term in query.specific)
+        )
+        for source, _ in candidates:
             if len(answer.citations) < max_sources:
                 answer.citations.append(_citation(entry.finding.id, source))
     answer.examined = len(matching)
+    if len(answer.citations) < len(answer.finding_ids):
+        answer.lines.append(
+            "The citation limit was reached; inspect the full findings list for other references."
+        )
     if index.truncated:
         answer.lines.append(
             f"The index omitted {index.omitted} later finding(s); this is a lower-bound "

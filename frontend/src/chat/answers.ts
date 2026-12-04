@@ -373,10 +373,21 @@ function countAnswer(index: ChatIndex, query: QueryIntent, maxCitations = MAX_CI
   }
   const limit = Math.max(1, Math.min(16, maxCitations));
   for (const entry of matching.slice(0, MAX_ANSWER_FINDINGS)) {
-    for (const evidence of sourcesFor(entry.finding, index.report, role ?? 'both')) {
+    const sources = sourceEvidence(entry.finding, index.report)
+      .map((evidence, order) => ({ evidence, terms: entry.sourcePassageTokens[order]?.terms }))
+      .filter(item => !role || item.evidence.document_id === role);
+    // Prioritize the quotation containing the named topic over a generic
+    // counterpart, especially when only one citation can be displayed.
+    const supports = (item: typeof sources[number]) =>
+      specific.every(term => item.terms?.has(term) === true);
+    sources.sort((a, b) => Number(supports(b)) - Number(supports(a)));
+    for (const { evidence } of sources) {
       if (answer.citations.length >= limit) break;
       answer.citations.push(citationFor(entry.finding.id, evidence, answer.citations.length + 1));
     }
+  }
+  if (answer.citations.length < answer.findingIds.length) {
+    answer.paragraphs.push('Some findings have no displayed citation because the citation limit was reached.');
   }
   answer.limitation = VERIFY_NOTICE;
   return answer;
