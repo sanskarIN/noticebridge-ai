@@ -432,6 +432,14 @@ def test_normal_question_does_not_retrieve_topic_found_only_in_parsed_metadata()
     assert answer.citations == []
 
 
+def test_query_treats_generic_what_did_the_original_say_as_filler():
+    intent = parse_query("What did the original nursing deadline say?")
+    assert intent.focus == "findings"
+    assert intent.role == "original"
+    assert intent.category == "deadline"
+    assert intent.specific == ("nursing",)
+
+
 def test_normal_role_question_cannot_borrow_topic_from_original_quote():
     report = _report(
         [
