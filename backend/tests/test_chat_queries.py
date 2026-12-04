@@ -453,7 +453,20 @@ def test_normal_role_question_cannot_borrow_topic_from_original_quote():
     revised = ask_report(report, "What does the revised nursing deadline say?")
     assert revised.status == "no_evidence"
     original = ask_report(report, "What did the original nursing deadline say?")
-    assert original.status == "report_match"
+    if original.status != "report_match":
+        from noticebridge.chat_queries import _score
+
+        parsed = parse_query("What did the original nursing deadline say?")
+        inspected = index_report(report)
+        rankings = [(score, item.finding.id) for score, item in _score(inspected, parsed)]
+        diagnostic = [
+            (item.finding.id, item.quote_terms, item.term_weights)
+            for item in inspected.entries
+        ]
+        pytest.fail(
+            f"Expected the source-backed original answer: intent={parsed!r}; "
+            f"ranked={rankings!r}; quotes={diagnostic!r}; answer={original.status!r}"
+        )
     assert original.citations
     assert all(item.role == "original" for item in original.citations)
 
