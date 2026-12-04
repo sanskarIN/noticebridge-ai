@@ -34,7 +34,7 @@ MAX_CONTEXT_TOKENS = 20
 MAX_RESULTS = 50
 MAX_WORD_LENGTH = 80
 MAX_QUERY_TERMS = 50
-COUNT_QUERY_TOKENS = frozenset({"many", "number", "count", "total"})
+COUNT_QUERY_TOKENS = frozenset({"many", "number", "count", "total", "case", "cases", "item", "items"})
 
 STATUS_NAMES = {
     "confirmed_change": "Matched text difference",
@@ -249,10 +249,23 @@ def parse_query(question: str, *, preceding: str | None = None) -> Query:
             break
     status = None
     for status_value, triggers in (
-        ("confirmed_change", ("confirmed change", "matched text change")),
-        ("possible_change", ("possible change", "unverified match")),
-        ("missing_information", ("missing information", "unmatched statement")),
-        ("contradiction", ("contradiction", "conflicting date", "conflicting information")),
+        (
+            "confirmed_change",
+            ("confirmed change", "confirmed changes", "matched text change", "matched text changes"),
+        ),
+        (
+            "possible_change",
+            ("possible change", "possible changes", "unverified match", "unverified matches"),
+        ),
+        (
+            "missing_information",
+            ("missing information", "missing statements", "unmatched statement", "unmatched statements"),
+        ),
+        (
+            "contradiction",
+            ("contradiction", "contradictions", "conflicting date", "conflicting dates",
+             "conflicting information"),
+        ),
     ):
         if _has(clean, triggers):
             status = status_value

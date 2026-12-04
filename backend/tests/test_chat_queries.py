@@ -391,6 +391,31 @@ def test_scoped_count_discloses_index_truncation_instead_of_false_complete_total
     assert answer.finding_ids == ["f1"]
 
 
+@pytest.mark.parametrize(
+    "question,status,expected",
+    [
+        ("How many confirmed changes?", "confirmed_change", 2),
+        ("How many possible changes?", "possible_change", 2),
+        ("How many unmatched statements?", "missing_information", 1),
+        ("How many contradictions?", "contradiction", 0),
+    ],
+)
+def test_plural_status_counts_filter_instead_of_reporting_everything(
+    question, status, expected
+):
+    assert parse_query(question).status == status
+    result = ask_report(_report(), question)
+    assert result.status == "summary"
+    assert f"{expected} finding(s)" in result.lines[0]
+
+
+def test_count_query_filler_terms_do_not_override_named_topic():
+    query = parse_query("How many cases for nursing deadlines?")
+    assert query.is_count
+    assert query.specific == ("nursing",)
+    assert "cases" not in query.important
+
+
 def test_coverage_reports_empty_pages_and_ocr_ambiguity():
     r = _report()
     r.documents[0].pages_without_text = [2]

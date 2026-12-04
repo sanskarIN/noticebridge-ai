@@ -175,6 +175,16 @@ test('count queries support category and status intersections', () => {
   assert.match(result.paragraphs[0], /1 finding/);
 });
 
+test('plural missing-information and contradiction requests scope exact count status', () => {
+  assert.equal(parseIntent('How many unmatched statements?').status, 'missing_information');
+  const missing = answer('How many unmatched statements?');
+  assert.equal(missing.kind, 'overview');
+  assert.match(missing.paragraphs[0], /1 finding/);
+  const contradictions = answer('How many contradictions?');
+  assert.equal(parseIntent('How many contradictions?').status, 'contradiction');
+  assert.match(contradictions.paragraphs[0], /0 findings/);
+});
+
 test('specific count includes only matching topic and cites source pages', () => {
   const result = answer('How many registration deadlines changed?');
   assert.equal(result.kind, 'overview');

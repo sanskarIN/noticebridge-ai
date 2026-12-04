@@ -59,10 +59,10 @@ function statusRequest(text: string): QueryIntent['status'] {
   if (includesAny(text, ['possible changes', 'possible change', 'unverified matches'])) {
     return 'possible_change';
   }
-  if (includesAny(text, ['missing information', 'unmatched statement', 'not found'])) {
+  if (includesAny(text, ['missing information', 'missing statements', 'unmatched statement', 'unmatched statements', 'not found'])) {
     return 'missing_information';
   }
-  if (includesAny(text, ['contradiction', 'contradictory', 'conflicting dates'])) {
+  if (includesAny(text, ['contradiction', 'contradictions', 'contradictory', 'conflicting dates'])) {
     return 'contradiction';
   }
   return null;
