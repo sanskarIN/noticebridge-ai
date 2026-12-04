@@ -230,7 +230,13 @@ def main(argv: list[str] | None = None) -> int:
             history: list[tuple[str, Answer]] = []
             prior: str | None = None
             while len(history) < MAX_SESSION_QUESTIONS:
-                question = _read_question()
+                try:
+                    question = _read_question()
+                except QueryCliError:
+                    # The oversized line has already been drained. Keep the
+                    # valid in-memory session instead of losing its transcript.
+                    print(f"Question exceeds {MAX_QUESTION_CHARS} characters; try a shorter one.")
+                    continue
                 if question is None:
                     break
                 if not question:

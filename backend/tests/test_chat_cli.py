@@ -260,6 +260,31 @@ def test_main_interactive_empty_session_does_not_write_export(
     assert "No question was submitted" in capsys.readouterr().out
 
 
+def test_interactive_session_recovers_from_oversized_line_and_keeps_valid_answers(
+    source, fake_saved_loader, fake_atomic_writer, tmp_path, monkeypatch, capsys
+):
+    report_path = tmp_path / "source.json"
+    report_path.write_text("{}", encoding="utf-8")
+    output_path = tmp_path / "session.json"
+    question_one = "Which registration deadline changed?"
+    question_two = "What changed about the application fee?"
+    monkeypatch.setattr(
+        sys, "stdin",
+        io.StringIO(f"{question_one}\\n" + "x" * 800 + f"\\n{question_two}\\n/exit\\n"),
+    )
+    assert main([str(report_path), "--interactive", "--output", str(output_path)]) == 0
+    printed = capsys.readouterr().out
+    assert "Question exceeds 500 characters" in printed
+    assert "Answer 1:" in printed
+    assert "Answer 2:" in printed
+    assert "10 June" not in printed
+    assert "INR 200" not in printed
+    transcript = json.loads(output_path.read_text(encoding="utf-8"))
+    assert [entry["question"] for entry in transcript["questions"]] == [
+        question_one, question_two,
+    ]
+
+
 def test_both_pdf_paths_are_required_for_replay(source):
     with pytest.raises(QueryCliError, match="both"):
         _verify_optional_sources(source, Path("old.pdf"), None)
