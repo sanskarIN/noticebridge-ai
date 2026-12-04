@@ -536,7 +536,10 @@ def _score(index: ReportSearchIndex, query: Query) -> list[tuple[float, FindingE
             ),
             default=0,
         )
-        if query.specific and quote_specific_hits < max(1, (len(query.specific) + 1) // 2):
+        # Named multi-term questions require one genuine quotation that
+        # supports the complete topic. Unrelated passages must not be joined
+        # into a fictional composite requirement or misleading citation.
+        if query.specific and quote_specific_hits < len(query.specific):
             continue
         if not hits and not query.category and not query.status:
             continue
@@ -732,9 +735,17 @@ def _answer_found(
         finding = entry.finding
         answer.finding_ids.append(finding.id)
         answer.bullets.append(_render_finding(finding))
-        for source in entry.source:
-            if query.role and not query.comparison and source.document_id != query.role:
-                continue
+        # A narrow citation budget must cite the quotation that actually
+        # contains the requested topic before generic counterpart passages.
+        candidates = [
+            (source, terms)
+            for source, (_, terms) in zip(entry.source, entry.quote_terms, strict=True)
+            if not query.role or query.comparison or source.document_id == query.role
+        ]
+        candidates.sort(
+            key=lambda item: not all(term in item[1] for term in query.specific)
+        )
+        for source, _ in candidates:
             if len(answer.citations) < max_sources:
                 answer.citations.append(_citation(finding.id, source))
     if any(
