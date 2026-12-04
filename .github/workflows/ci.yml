@@ -73,8 +73,14 @@ jobs:
           node --check tools/review-workbench/core.js
           node --check tools/review-workbench/ui.js
           node --test tools/review-workbench/core.test.cjs
-      - name: Test deterministic chat and transcript integrity
-        run: node --experimental-strip-types --test devtools/chat-*.test.mjs
+      # Run the full offline browser-toolkit suite, including cross-language
+      # artifact validation, review integrity and deterministic chat tests.
+      # Both globs expand in the Ubuntu shell to tracked .test.mjs files.
+      - name: Test offline document, review, and evidence toolkits
+        run: |
+          node --experimental-strip-types --test \
+            devtools/*.test.mjs \
+            devtools/*/*.test.mjs
       - run: npm run build
         working-directory: frontend
 
