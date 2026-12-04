@@ -34,6 +34,7 @@ MAX_CONTEXT_TOKENS = 20
 MAX_RESULTS = 50
 MAX_WORD_LENGTH = 80
 MAX_QUERY_TERMS = 50
+COUNT_QUERY_TOKENS = frozenset({"many", "number", "count", "total"})
 
 STATUS_NAMES = {
     "confirmed_change": "Matched text difference",
@@ -229,7 +230,12 @@ def parse_query(question: str, *, preceding: str | None = None) -> Query:
         raise ValueError(f"Question must contain 1 to {MAX_QUESTION_CHARS} characters")
     clean = normalize(question)
     words = tokens(clean)[:MAX_QUERY_TERMS]
-    important = tuple(word for word in words if word not in STOP_WORDS)
+    is_count = _has(clean, ("how many", "number of", "count of", "total findings"))
+    important = tuple(
+        word
+        for word in words
+        if word not in STOP_WORDS and not (is_count and word in COUNT_QUERY_TOKENS)
+    )
     category = None
     for name, triggers in (
         ("deadline", ("deadline", "closing", "last date", "due")),
@@ -335,7 +341,6 @@ def parse_query(question: str, *, preceding: str | None = None) -> Query:
                 important = previous_query.important[:MAX_CONTEXT_TOKENS]
             inherited = True
     specific = tuple(word for word in important if word not in BROAD_WORDS)
-    is_count = _has(clean, ("how many", "number of", "count of", "total findings"))
     return Query(
         question,
         clean,
@@ -699,23 +704,90 @@ def _answer_found(
     return answer
 
 
-def _count(index: ReportSearchIndex, query: Query) -> Answer:
+def _count(
+    index: ReportSearchIndex,
+    query: Query,
+    max_findings: int,
+    max_sources: int,
+) -> Answer:
+    """Never turn a named-topic count into a count of unrelated report findings."""
+    # Broad category/status counts can use all entries (including findings
+    # without quotes). An identifying term, explicit ID or requested PDF side
+    # must instead be grounded in the bounded, citation-validated source index.
+    scoped = bool(query.specific or query.finding_id or query.role)
+    if not scoped:
+        matching = [
+            item
+            for item in index.report.findings
+            if (not query.category or item.category == query.category)
+            and (not query.status or item.status == query.status)
+        ]
+        return Answer(
+            "summary",
+            "Recorded finding count",
+            [
+                f"The report contains {len(matching)} finding(s) "
+                "matching the requested category/status.",
+                "This is not a count of legally effective or independently verified changes.",
+            ],
+            limitations=[VERIFY_NOTICE],
+        )
+
     matching = [
-        item
-        for item in index.report.findings
-        if (not query.category or item.category == query.category)
-        and (not query.status or item.status == query.status)
+        entry
+        for entry in index.entries
+        if (not query.category or entry.finding.category == query.category)
+        and (not query.status or entry.finding.status == query.status)
+        and (
+            not query.finding_id or entry.finding.id.casefold() == query.finding_id
+        )
+        and (
+            not query.role
+            or query.comparison
+            or any(source.document_id == query.role for source in entry.source)
+        )
+        and (
+            query.finding_id
+            or all(word in entry.term_weights for word in query.specific)
+        )
     ]
-    return Answer(
+    if not matching:
+        return _unknown(
+            "No source-backed finding matches this count's identifying terms and PDF role.",
+            limited=index.truncated,
+        )
+
+    count = len(matching)
+    qualifier = "at least " if index.truncated else ""
+    answer = Answer(
         "summary",
-        "Recorded finding count",
+        "Source-backed finding count",
         [
-            f"The report contains {len(matching)} finding(s) "
-            f"matching the requested category/status.",
+            f"The inspected source index contains {qualifier}{count} "
+            "finding(s) matching the requested terms, status and PDF role.",
             "This is not a count of legally effective or independently verified changes.",
         ],
+        index_limited=index.truncated,
         limitations=[VERIFY_NOTICE],
     )
+    for entry in matching[:max_findings]:
+        answer.finding_ids.append(entry.finding.id)
+        for source in entry.source:
+            if query.role and not query.comparison and source.document_id != query.role:
+                continue
+            if len(answer.citations) < max_sources:
+                answer.citations.append(_citation(entry.finding.id, source))
+    answer.examined = len(matching)
+    if index.truncated:
+        answer.lines.append(
+            f"The index omitted {index.omitted} later finding(s); this is a lower-bound "
+            "count, not a complete total."
+        )
+    if count > max_findings:
+        answer.lines.append(
+            f"Only the first {max_findings} matching finding IDs are listed."
+        )
+    return answer
 
 
 def ask_report(
@@ -743,7 +815,7 @@ def ask_report(
     if query.focus == "review":
         return _review(report, actions=False)
     if query.is_count:
-        return _count(index, query)
+        return _count(index, query, max_findings, max_sources)
     if query.focus == "overview" and not query.category and not query.status:
         return _overview(report, index.truncated, index.omitted)
     if query.finding_id:
