@@ -81,6 +81,14 @@ jobs:
           node --experimental-strip-types --test \
             devtools/*.test.mjs \
             devtools/*/*.test.mjs
+      - name: Type-check standalone review and audit modules
+        run: |
+          # These independent strict TypeScript entrypoints are not all imported
+          # by the main Vite app and would otherwise evade its normal build.
+          for config in devtools/*/tsconfig.json; do
+            echo "Type-checking $config"
+            frontend/node_modules/.bin/tsc --project "$config" --noEmit
+          done
       - run: npm run build
         working-directory: frontend
 
