@@ -53,6 +53,24 @@ test.describe('Evidence-first document question answering', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 
+  test('specific count provides report-backed citations instead of a category-wide total', async ({ page }) => {
+    await page.getByLabel('Your question').fill('How many registration deadlines changed?');
+    await page.getByRole('button', { name: 'Ask', exact: true }).click();
+    const log = page.getByRole('log', { name: 'Questions and evidence-grounded answers' });
+    await expect(log.getByRole('heading', { name: 'Source-backed finding count' })).toBeVisible();
+    await expect(log).toContainText('source-backed finding');
+    await expect(log).toContainText('Referenced source passages');
+    await expect(log.getByRole('button', { name: 'Open cited PDF page' }).first()).toBeEnabled();
+  });
+
+  test('an unsupported named-topic count abstains instead of claiming zero or another total', async ({ page }) => {
+    await page.getByLabel('Your question').fill('How many nursing deadlines changed in 2027?');
+    await page.getByRole('button', { name: 'Ask', exact: true }).click();
+    const log = page.getByRole('log', { name: 'Questions and evidence-grounded answers' });
+    await expect(log.getByRole('heading', { name: 'No supporting finding located' })).toBeVisible();
+    await expect(log.getByRole('button', { name: 'Open cited PDF page' })).toHaveCount(0);
+  });
+
   test('unsupported question does not fabricate evidence', async ({ page }) => {
     await page.getByLabel('Your question').fill('What is the intergalactic scholarship eligibility?');
     await page.getByRole('button', { name: 'Ask', exact: true }).click();
