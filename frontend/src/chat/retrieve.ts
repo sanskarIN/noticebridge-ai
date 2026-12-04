@@ -5,6 +5,10 @@ const CATEGORY_TOKENS = new Set(['deadline', 'fee', 'eligibility', 'time', 'inst
 const BROAD_TOKENS = new Set([
   'date', 'amount', 'review', 'change', 'possible', 'confirmed', 'missing', 'old', 'revised',
   'deadline', 'fee', 'eligibility', 'instruction', 'time',
+  // Conversational wording and generic policy nouns are not identifying
+  // source facts; strict topic matching applies only to substantive names.
+  'happen', 'happened', 'say', 'said', 'says', 'vs', 'versus', 'total',
+  'condition', 'requirement', 'rule', 'rules', 'much',
 ]);
 
 function inverseDocumentFrequency(count: number, total: number): number {
