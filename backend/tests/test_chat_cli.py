@@ -270,7 +270,7 @@ def test_interactive_session_recovers_from_oversized_line_and_keeps_valid_answer
     question_two = "What changed about the application fee?"
     monkeypatch.setattr(
         sys, "stdin",
-        io.StringIO(f"{question_one}\\n" + "x" * 800 + f"\\n{question_two}\\n/exit\\n"),
+        io.StringIO(f"{question_one}\n" + "x" * 800 + f"\n{question_two}\n/exit\n"),
     )
     assert main([str(report_path), "--interactive", "--output", str(output_path)]) == 0
     printed = capsys.readouterr().out
