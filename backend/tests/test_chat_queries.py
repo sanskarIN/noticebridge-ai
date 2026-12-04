@@ -332,6 +332,21 @@ def test_role_scoped_count_requires_topic_on_requested_pdf_side():
     assert [item.role for item in original.citations] == ["original"]
 
 
+def test_count_cannot_join_unrelated_quotes_into_a_single_topic():
+    report = _report(
+        [
+            _finding(
+                "f1", "deadline",
+                old="Nursing registration deadline 10 June 2026",
+                new="Scholarship application deadline 20 June 2026",
+            )
+        ]
+    )
+    answer = ask_report(report, "How many nursing scholarship deadlines?")
+    assert answer.status == "no_evidence"
+    assert answer.citations == []
+
+
 def test_role_scoped_count_does_not_invent_missing_side():
     answer = ask_report(_report(), "How many revised instruction findings?")
     assert answer.status == "no_evidence"

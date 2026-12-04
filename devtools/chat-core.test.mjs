@@ -217,6 +217,17 @@ test('role-restricted topic counts cannot borrow matching words from the other P
   assert.deepEqual(original.citations.map(item => item.documentId), ['original']);
 });
 
+test('count does not combine identifying terms across unrelated PDF quotations', () => {
+  const source = report([finding({
+    id: 'f1', category: 'deadline',
+    original: 'Nursing registration deadline 10 June 2026',
+    revised: 'Scholarship application deadline 20 June 2026',
+  })]);
+  const response = answerQuestion(buildChatIndex(source), 'How many nursing scholarship deadlines?');
+  assert.equal(response.kind, 'no_evidence');
+  assert.equal(response.citations.length, 0);
+});
+
 test('role-specific count cannot include evidence from the other PDF', () => {
   const result = answer('How many revised offline verification instructions?');
   assert.equal(result.kind, 'no_evidence');

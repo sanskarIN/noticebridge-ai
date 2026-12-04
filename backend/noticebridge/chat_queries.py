@@ -428,8 +428,9 @@ class FindingEntry:
     source: tuple[Evidence, ...]
     term_weights: dict[str, float]
     order: int
-    source_terms: frozenset[str]
-    role_source_terms: dict[str, frozenset[str]]
+    # Each quote independently grounds the question; combining unrelated
+    # source passages must never manufacture an identifying topic match.
+    quote_terms: tuple[tuple[Role, frozenset[str]], ...]
 
 
 @dataclass
@@ -451,27 +452,19 @@ def index_report(report: ComparisonReport, limit: int = MAX_REPORT_INDEX) -> Rep
         if not source:
             continue
         weights: dict[str, float] = {}
-        source_terms: set[str] = set()
-        role_source_terms: dict[str, set[str]] = {"original": set(), "revised": set()}
+        quote_terms: list[tuple[Role, frozenset[str]]] = []
         for evidence in source:
-            for token in tokens(evidence.text)[:800]:
+            terms = frozenset(tokens(evidence.text)[:800])
+            quote_terms.append((evidence.document_id, terms))
+            for token in terms:
                 weights[token] = max(weights.get(token, 0.0), 3.0)
-                source_terms.add(token)
-                role_source_terms[evidence.document_id].add(token)
         for change in finding.field_changes:
             for text in (change.original.raw, change.revised.raw):
                 for token in tokens(text)[:100]:
                     weights[token] = max(weights.get(token, 0.0), 4.0)
         weights[finding.category] = max(weights.get(finding.category, 0.0), 2.0)
         entries.append(
-            FindingEntry(
-                finding,
-                tuple(source),
-                weights,
-                index,
-                frozenset(source_terms),
-                {role: frozenset(terms) for role, terms in role_source_terms.items()},
-            )
+            FindingEntry(finding, tuple(source), weights, index, tuple(quote_terms))
         )
         frequency.update(weights)
     return ReportSearchIndex(
@@ -763,13 +756,10 @@ def _count(
         )
         and (
             query.finding_id
-            or all(
-                word in (
-                    entry.role_source_terms[query.role]
-                    if query.role and not query.comparison
-                    else entry.source_terms
-                )
-                for word in query.specific
+            or any(
+                (not query.role or query.comparison or role == query.role)
+                and all(word in terms for word in query.specific)
+                for role, terms in entry.quote_terms
             )
         )
     ]
