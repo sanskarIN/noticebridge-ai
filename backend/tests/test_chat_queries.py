@@ -418,6 +418,29 @@ def test_session_context_inherits_previous_question_not_previous_answer():
     assert not any("payment" in token for token in follow.important if token == "malicious")
 
 
+def test_followup_without_new_topic_inherits_precise_user_context():
+    report = _report()
+    prior = "Which registration deadlines changed?"
+    for followup in ("And what about those?", "And the same one?"):
+        answer = ask_report(report, followup, previous_question=prior)
+        assert answer.status == "report_match"
+        assert answer.finding_ids == ["f1"]
+        assert answer.citations
+        assert all(item.finding_id == "f1" for item in answer.citations)
+
+
+def test_contextual_followup_can_select_only_the_revised_pdf():
+    answer = ask_report(
+        _report(),
+        "And what about the revised version?",
+        previous_question="What changed about application fees?",
+    )
+    assert answer.status == "report_match"
+    assert answer.finding_ids == ["f2"]
+    assert answer.citations
+    assert all(item.role == "revised" for item in answer.citations)
+
+
 def test_quote_free_output_cannot_accidentally_log_uploaded_paragraphs():
     r = _report()
     answer = ask_report(r, "What changed about application fees?")
