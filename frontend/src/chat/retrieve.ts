@@ -40,7 +40,9 @@ export function rankFindings(index: ChatIndex, query: QueryIntent): ScoredFindin
       .filter(source => !query.requestedRole || query.comparisonRequested ||
         source.role === query.requestedRole)
       .map(source => specific.filter(term => source.terms.has(term)).length));
-    if (specific.length && specificMatched < Math.ceil(specific.length / 2)) continue;
+    // A named multi-term topic must occur in one source quotation. Half
+    // matches can splice unrelated original/revised requirements together.
+    if (specific.length && specificMatched < specific.length) continue;
     if (!matched.length && !query.category && !query.status &&
         query.focus !== 'review' && query.focus !== 'overview') continue;
     if (query.category) score += 2.2;
