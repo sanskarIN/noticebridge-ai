@@ -68,9 +68,29 @@ function readableFileSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MiB`;
 }
 
+const PDF_MAGIC = [0x25, 0x50, 0x44, 0x46, 0x2d] as const;
+const PDF_PREFIX_SCAN_BYTES = 64;
+
+async function assertPdfSignature(file: File, label: string, signal: AbortSignal): Promise<void> {
+  const bytes = new Uint8Array(await file.slice(0, PDF_PREFIX_SCAN_BYTES).arrayBuffer());
+  signal.throwIfAborted();
+  let offset = 0;
+  while (offset < bytes.length && [0x09, 0x0a, 0x0c, 0x0d, 0x20].includes(bytes[offset])) {
+    offset += 1;
+  }
+  if (!PDF_MAGIC.every((value, index) => bytes[offset + index] === value)) {
+    throw new Error(`${label} does not contain a valid PDF header. Choose a real PDF file.`);
+  }
+}
+
 async function requestComparison(
   original: File, revised: File, options: CompareOptions, signal: AbortSignal,
 ): Promise<Report> {
+  await Promise.all([
+    assertPdfSignature(original, 'Original notice', signal),
+    assertPdfSignature(revised, 'Updated notice', signal),
+  ]);
+  signal.throwIfAborted();
   const body = new FormData();
   body.append('original', original);
   body.append('revised', revised);
@@ -78,7 +98,15 @@ async function requestComparison(
   body.append('original_ocr_pages', options.ocrPages.original);
   body.append('revised_ocr_pages', options.ocrPages.revised);
   body.append('enable_semantic', String(options.enableSemantic));
-  const response = await fetch('/api/compare', { method: 'POST', body, signal });
+  const response = await fetch('/api/compare', {
+    method: 'POST',
+    body,
+    signal,
+    cache: 'no-store',
+    credentials: 'same-origin',
+    redirect: 'error',
+    referrerPolicy: 'no-referrer',
+  });
   if (!response.ok) {
     const payload = await response.json().catch(() => null);
     throw new Error(typeof payload?.detail === 'string'
@@ -403,7 +431,7 @@ export default function App() {
             </li>;
           })}
         </ol>
-        <form onSubmit={submit}>
+        <form onSubmit={submit} aria-busy={pending}>
           <div className="upload-grid">
             {([['original', original, t.original], ['revised', revised, t.revised]] as const).map(([id, file, label], i) =>
               <div className="upload-slot" key={id}>
