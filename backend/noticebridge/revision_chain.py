@@ -26,11 +26,14 @@ MAX_OCCURRENCES = 8000
 MAX_PAGE_COUNTS = 80
 SCOPE_NAME = re.compile(r"^[a-z][a-z0-9_.:-]{2,95}$", re.ASCII)
 FINDING_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_.:-]{0,79}$", re.ASCII)
-SOURCE_KINDS = frozenset({"date", "time", "amount"})
+SOURCE_KINDS = frozenset({"date", "time", "amount", "percentage", "age", "modality"})
 FIELD_CATEGORIES = {
-    "date": frozenset({"deadline"}),
-    "time": frozenset({"deadline", "time"}),
+    "date": frozenset({"deadline", "exam_date"}),
+    "time": frozenset({"deadline", "exam_date", "time"}),
     "amount": frozenset({"fee"}),
+    "percentage": frozenset({"eligibility"}),
+    "age": frozenset({"eligibility"}),
+    "modality": frozenset({"instruction"}),
 }
 
 
@@ -275,7 +278,9 @@ def validate_scope_map(raw: object, *, chain: dict[str, Any]) -> tuple[Scope, ..
         if positions != sorted(set(positions)):
             raise RevisionChainError("Scope stages must be strictly increasing without duplicates")
         if len({item.value_kind for item in items}) != 1:
-            raise RevisionChainError("Cannot combine dates, times and fees into one scope")
+            raise RevisionChainError(
+                "Cannot combine different structured value kinds into one scope"
+            )
         for item in items:
             key = (item.stage, item.finding_id, item.value_index, item.value_kind)
             if key in globally_mapped:
@@ -369,6 +374,23 @@ def _net_change(rows: list[dict[str, Any]], stages: list[int]) -> dict[str, Any]
     elif kind == "time":
         result["calendar_day_delta"] = None
         result["clock_time_zone_known"] = False
+    elif kind == "percentage":
+        try:
+            result["printed_percentage_point_delta"] = format(
+                (Decimal(new) - Decimal(old)).normalize(),
+                "f",
+            )
+        except InvalidOperation as exc:
+            raise RevisionChainError(
+                "A scoped percentage is not a valid canonical number"
+            ) from exc
+    elif kind == "age":
+        try:
+            result["printed_age_year_delta"] = int(new) - int(old)
+        except ValueError as exc:
+            raise RevisionChainError("A scoped age is not a valid canonical number") from exc
+    elif kind == "modality":
+        result["policy_effect_inferred"] = False
     return result
 
 

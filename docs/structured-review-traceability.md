@@ -44,3 +44,16 @@ The private comparison-drift analyzer now recognizes `exam_date` plus the newer
 `percentage`, `age`, and `modality` parsed-value kinds. Identical saved evidence
 therefore remains reproducibly comparable after these structured intelligence features
 are enabled. Unknown categories or value kinds still fail closed.
+
+
+## Timeline and multi-revision compatibility
+
+The non-authoritative change timeline now accepts examination dates plus percentage,
+age and instruction-modality value changes. These remain review events: examination
+dates do not become an official calendar, eligibility values do not establish whether
+a rule is stricter or easier, and modal wording does not establish legal force.
+
+Explicit revision-chain scopes can also map these value kinds after human source
+inspection. Percentage chains use exact decimal percentage-point differences, age
+chains report numeric year differences, and modality chains record only the first and
+last printed class while explicitly refusing to infer policy effect.

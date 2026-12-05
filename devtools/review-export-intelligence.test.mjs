@@ -58,5 +58,5 @@ test('CSV source quotations remain inert when they begin with spreadsheet formul
 
   const csv = serializeReviewCsv(source, new Set());
   assert.match(csv, /"'=HYPERLINK/);
-  assert.match(csv, /"'+SUM/);
+  assert.match(csv, /"'\+SUM/);
 });
