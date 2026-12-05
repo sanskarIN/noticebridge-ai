@@ -240,6 +240,10 @@ def compare_documents(old: ExtractedDocument, new: ExtractedDocument) -> Compari
             )
             continue
         if oi not in match_for_old:
+            # Exact reflow and proven repeated page chrome are intentionally
+            # consumed without creating a synthetic paired finding.
+            if oi not in unmatched_old:
+                continue
             # Missing line is not automatically a canceled requirement.
             findings.append(
                 Finding(
