@@ -10,6 +10,7 @@ from .amendments import (
     original_statement,
     revised_amendment,
 )
+from .boilerplate import consume_repeated_margin_boilerplate
 from .classification import SPACE, category_for, normalize
 from .extract import ExtractedDocument
 from .facts import (
@@ -29,6 +30,7 @@ from .impact import build_impact_summaries
 from .matching import StatementKey, fuzzy_proposals
 from .messages import SUMMARY_MESSAGES, review_messages
 from .models import ChecklistItem, ComparisonReport, Evidence, Finding, ValueChange
+from .reflow import consume_exact_reflow_matches
 from .warning_policy import MAX_CROSS_PAGE_DETAILS
 
 NUMBER = re.compile(r"\b\d+(?:[.:]\d+)?\b")
@@ -174,6 +176,12 @@ def compare_documents(old: ExtractedDocument, new: ExtractedDocument) -> Compari
             match_for_old[oi] = (ni, 1.0, False)
             unmatched_old.remove(oi)
             unmatched_new.remove(ni)
+
+    # Suppress only layout-only exact reflow and proven unchanged repeated
+    # page chrome. Both passes operate before masked/fuzzy matching and keep
+    # uncertain or consequential text visible for review.
+    consume_exact_reflow_matches(old, new, unmatched_old, unmatched_new)
+    consume_repeated_margin_boilerplate(old, new, unmatched_old, unmatched_new)
 
     # Pass two: use matching labels with masked values, but explicitly mark
     # duplicates as ambiguous. Repeated "Deadline" rows can mean different
