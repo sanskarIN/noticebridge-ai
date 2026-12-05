@@ -3,6 +3,7 @@
 import hashlib
 import math
 import re
+import unicodedata
 from dataclasses import dataclass
 
 import pymupdf as fitz
@@ -23,6 +24,11 @@ OCR_LANGUAGES = "eng+hin"
 MAX_OCR_SELECTION_LENGTH = 160
 PAGE_RANGE = re.compile(r"(\d{1,2})(?:\s*[-–]\s*(\d{1,2}))?")
 NATIVE_TEXT_FLAGS = fitz.TEXTFLAGS_DICT & ~fitz.TEXT_PRESERVE_IMAGES
+PAGE_NAVIGATION = re.compile(
+    r"^\s*[-–—]?\s*(?:page\s*)?(?P<page>\d{1,3})"
+    r"(?:\s*(?:of|/)\s*(?P<total>\d{1,3}))?\s*[-–—]?\s*$",
+    re.IGNORECASE,
+)
 
 
 class InvalidDocument(ValueError):
@@ -79,6 +85,40 @@ def bbox_intersects_page(
         width, height = height, width
     x0, y0, x1, y1 = bbox
     return x1 > 0 and y1 > 0 and x0 < width and y0 < height
+
+
+def _page_navigation_line(
+    text: str,
+    bbox: tuple[float, float, float, float],
+    *,
+    page_number: int,
+    page_count: int,
+    width: float,
+    height: float,
+    rotation: int,
+) -> bool:
+    """Ignore only page-number furniture near a physical page edge."""
+
+    normalized = "".join(
+        str(unicodedata.decimal(char)) if char.isdecimal() else char
+        for char in unicodedata.normalize("NFKC", text)
+    ).strip()
+    match = PAGE_NAVIGATION.fullmatch(normalized)
+    if match is None or int(match["page"]) != page_number:
+        return False
+    if match["total"] is not None and int(match["total"]) != page_count:
+        return False
+
+    source_height = width if rotation in (90, 270) else height
+    decorated = (
+        normalized.casefold().startswith("page")
+        or match["total"] is not None
+        or normalized.startswith(("-", "–", "—"))
+        or normalized.endswith(("-", "–", "—"))
+    )
+    edge_fraction = 0.10 if decorated else 0.06
+    edge = source_height * edge_fraction
+    return bbox[1] <= edge or bbox[3] >= source_height - edge
 
 
 def _within_ocr_pixel_budget(rect: fitz.Rect) -> bool:
@@ -206,12 +246,6 @@ def extract_pdf(
                         continue
                     if len(text) > MAX_LINE_CHARACTERS:
                         raise InvalidDocument("PDF contains an excessively long text line")
-                    total_lines += 1
-                    if total_lines > MAX_EXTRACTED_LINES:
-                        raise InvalidDocument("PDF contains too many text lines")
-                    total_characters += len(text)
-                    if total_characters > MAX_TOTAL_CHARACTERS:
-                        raise InvalidDocument("PDF contains too much extractable text")
                     box = tuple(round(float(c), 2) for c in (rawline.get("bbox") or ()))
                     if (
                         len(box) != 4
@@ -222,6 +256,22 @@ def extract_pdf(
                     ):
                         skipped_boxes += 1
                         continue
+                    if _page_navigation_line(
+                        text,
+                        box,
+                        page_number=page_number,
+                        page_count=len(pdf),
+                        width=width,
+                        height=height,
+                        rotation=rotation,
+                    ):
+                        continue
+                    total_lines += 1
+                    if total_lines > MAX_EXTRACTED_LINES:
+                        raise InvalidDocument("PDF contains too many text lines")
+                    total_characters += len(text)
+                    if total_characters > MAX_TOTAL_CHARACTERS:
+                        raise InvalidDocument("PDF contains too much extractable text")
                     evidence = Evidence(
                         document_id=document_id,
                         filename=filename,
