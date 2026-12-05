@@ -44,7 +44,9 @@ def _bare_value(text: str, category: str, *, label_text: str) -> bool:
             and len(percentages) == 1
             and percentages[0].canonical is not None
         )
-        age = "age" in label_text.casefold() and _bare_age(value)
+        age = re.search(r"\bage\b", label_text, re.IGNORECASE) is not None and _bare_age(
+            value
+        )
         return percentage or age
     if category == "time":
         clock = single_clock_token(value)

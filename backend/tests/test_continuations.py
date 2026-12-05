@@ -68,6 +68,7 @@ def test_split_deadline_revision_becomes_confirmed_source_linked_change():
         [(60, 100, "Application deadline"), (60, 118, "13 December 2026")],
         [(60, 100, "Reference number:"), (60, 118, "13 December 2026")],
         [(60, 100, "Eligibility:"), (60, 118, "21 years")],
+        [(60, 100, "Minimum percentage:"), (60, 118, "21 years")],
         [(60, 100, "Application deadline:"), (60, 118, "13 December 2026 to 15 December 2026")],
     ],
 )
