@@ -8,7 +8,8 @@ emits structured impact summaries for confirmed, native-text field deltas.
 The impact layer quantifies only changes that the deterministic matcher already marked
 as `confirmed_change` and whose parsed values are unambiguous:
 
-- deadline and examination-date shifts in days;
+- deadline and examination-date shifts in days when only the calendar date changes;
+- combined deadline/examination timestamp shifts in minutes when date and time both change;
 - INR fee increases or decreases;
 - deadline, examination and schedule time shifts in minutes.
 
@@ -17,8 +18,10 @@ names and page numbers. The ordinary finding still contains the exact quoted evi
 
 The layer deliberately does **not** infer whether an eligibility rule became stricter,
 whether an instruction became legally binding, or whether the revised upload is more
-authoritative. Clock-only changes that appear to cross midnight are reported as changed
-without guessing earlier/later direction.
+authoritative. Date-plus-clock changes are combined into one timestamp impact so a
+23:00-to-01:00 move across the next calendar day is measured correctly. Clock-only
+changes that appear to cross midnight are reported as changed without guessing
+earlier/later direction.
 
 ## JSON shape
 

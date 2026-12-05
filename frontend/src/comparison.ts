@@ -30,7 +30,7 @@ export type FindingCategory = 'deadline' | 'exam_date' | 'eligibility' | 'fee' |
 export type ImpactSummary = {
   finding_id: string;
   category: Extract<FindingCategory, 'deadline' | 'exam_date' | 'fee' | 'time'>;
-  kind: ValueChange['kind'];
+  kind: ValueChange['kind'] | 'datetime';
   direction: 'earlier' | 'later' | 'increased' | 'decreased' | 'changed';
   magnitude: string | null;
   unit: 'days' | 'minutes' | 'INR' | null;

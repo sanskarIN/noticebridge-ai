@@ -294,7 +294,10 @@ def compare_documents(old: ExtractedDocument, new: ExtractedDocument) -> Compari
         grouped: dict[tuple[str, str], list[tuple[str, Evidence]]] = defaultdict(list)
         cross_page_warnings = 0
         for line, (category, _) in zip(document.lines, keys, strict=True):
-            if category not in {"deadline", "exam_date"} or line.evidence.extraction_method != "native":
+            if (
+                category not in {"deadline", "exam_date"}
+                or line.evidence.extraction_method != "native"
+            ):
                 continue
             dates = date_tokens(line.text)
             if len(dates) == 1 and dates[0].canonical is not None:
@@ -343,7 +346,14 @@ def compare_documents(old: ExtractedDocument, new: ExtractedDocument) -> Compari
             )
 
     for finding in findings:
-        if finding.category in {"deadline", "exam_date", "eligibility", "fee", "time", "instruction"}:
+        if finding.category in {
+            "deadline",
+            "exam_date",
+            "eligibility",
+            "fee",
+            "time",
+            "instruction",
+        }:
             checklist.append(
                 ChecklistItem(
                     description_en=review_messages(finding.category)[0],

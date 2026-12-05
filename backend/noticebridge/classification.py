@@ -16,11 +16,13 @@ CATEGORIES = (
             "examination date",
             "examination dates",
             "date of examination",
+            "date of exam",
             "test date",
             "test dates",
             "date of test",
             "assessment date",
             "assessment dates",
+            "date of assessment",
         ),
     ),
     (

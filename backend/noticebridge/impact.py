@@ -5,10 +5,40 @@ comparison engine. They never infer issuer authority, eligibility semantics,
 or whether a revised upload legally supersedes an earlier notice.
 """
 
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 
-from .models import Finding, ImpactSummary, ValueChange
+from .models import Finding, ImpactKind, ImpactSummary, ValueChange
+
+
+def _summary(
+    finding: Finding,
+    *,
+    kind: ImpactKind,
+    direction: str,
+    magnitude: str | None,
+    unit: str | None,
+    summary: str,
+    original_value: str,
+    revised_value: str,
+) -> ImpactSummary:
+    if finding.original is None or finding.revised is None:
+        raise ValueError("Impact summaries require paired evidence")
+    return ImpactSummary(
+        finding_id=finding.id,
+        category=finding.category,
+        kind=kind,
+        direction=direction,
+        magnitude=magnitude,
+        unit=unit,
+        summary_en=summary,
+        original_value=original_value,
+        revised_value=revised_value,
+        original_filename=finding.original.filename,
+        original_page=finding.original.page,
+        revised_filename=finding.revised.filename,
+        revised_page=finding.revised.page,
+    )
 
 
 def _date_impact(finding: Finding, change: ValueChange) -> ImpactSummary | None:
@@ -25,14 +55,48 @@ def _date_impact(finding: Finding, change: ValueChange) -> ImpactSummary | None:
     label = "Examination date" if finding.category == "exam_date" else "Deadline"
     direction = "later" if days > 0 else "earlier"
     count = abs(days)
-    summary = f"{label} moved {count} day{'s' if count != 1 else ''} {direction}."
     return _summary(
         finding,
-        change,
+        kind="date",
         direction=direction,
         magnitude=str(count),
         unit="days",
-        summary=summary,
+        summary=f"{label} moved {count} day{'s' if count != 1 else ''} {direction}.",
+        original_value=change.original.raw,
+        revised_value=change.revised.raw,
+    )
+
+
+def _datetime_impact(
+    finding: Finding,
+    calendar: ValueChange,
+    clock: ValueChange,
+) -> ImpactSummary | None:
+    old_date, new_date = calendar.original.canonical, calendar.revised.canonical
+    old_time, new_time = clock.original.canonical, clock.revised.canonical
+    if None in (old_date, new_date, old_time, new_time):
+        return None
+    try:
+        old = datetime.fromisoformat(f"{old_date}T{old_time}")
+        new = datetime.fromisoformat(f"{new_date}T{new_time}")
+    except ValueError:
+        return None
+    seconds = int((new - old).total_seconds())
+    if seconds == 0 or seconds % 60:
+        return None
+    minutes = seconds // 60
+    direction = "later" if minutes > 0 else "earlier"
+    magnitude = abs(minutes)
+    label = "Examination timestamp" if finding.category == "exam_date" else "Deadline timestamp"
+    return _summary(
+        finding,
+        kind="datetime",
+        direction=direction,
+        magnitude=str(magnitude),
+        unit="minutes",
+        summary=f"{label} moved {magnitude} minute{'s' if magnitude != 1 else ''} {direction}.",
+        original_value=f"{calendar.original.raw} at {clock.original.raw}",
+        revised_value=f"{calendar.revised.raw} at {clock.revised.raw}",
     )
 
 
@@ -51,11 +115,13 @@ def _amount_impact(finding: Finding, change: ValueChange) -> ImpactSummary | Non
     magnitude = f"{abs(difference):.2f}"
     return _summary(
         finding,
-        change,
+        kind="amount",
         direction=direction,
         magnitude=magnitude,
         unit="INR",
         summary=f"Fee {direction} by INR {magnitude}.",
+        original_value=change.original.raw,
+        revised_value=change.revised.raw,
     )
 
 
@@ -83,53 +149,30 @@ def _time_impact(finding: Finding, change: ValueChange) -> ImpactSummary | None:
         if finding.category == "exam_date"
         else "Scheduled time"
     )
-    # A clock-only move across midnight needs a date to establish direction.
+    # A clock-only move across midnight needs a calendar date to establish
+    # direction. Combined date+time changes are handled by _datetime_impact.
     if abs(difference) > 12 * 60:
         return _summary(
             finding,
-            change,
+            kind="time",
             direction="changed",
             magnitude=None,
             unit=None,
             summary=f"{label} changed; day-boundary direction was not inferred.",
+            original_value=change.original.raw,
+            revised_value=change.revised.raw,
         )
     direction = "later" if difference > 0 else "earlier"
     minutes = abs(difference)
     return _summary(
         finding,
-        change,
+        kind="time",
         direction=direction,
         magnitude=str(minutes),
         unit="minutes",
         summary=f"{label} moved {minutes} minute{'s' if minutes != 1 else ''} {direction}.",
-    )
-
-
-def _summary(
-    finding: Finding,
-    change: ValueChange,
-    *,
-    direction: str,
-    magnitude: str | None,
-    unit: str | None,
-    summary: str,
-) -> ImpactSummary:
-    if finding.original is None or finding.revised is None:
-        raise ValueError("Impact summaries require paired evidence")
-    return ImpactSummary(
-        finding_id=finding.id,
-        category=finding.category,
-        kind=change.kind,
-        direction=direction,
-        magnitude=magnitude,
-        unit=unit,
-        summary_en=summary,
         original_value=change.original.raw,
         revised_value=change.revised.raw,
-        original_filename=finding.original.filename,
-        original_page=finding.original.page,
-        revised_filename=finding.revised.filename,
-        revised_page=finding.revised.page,
     )
 
 
@@ -137,10 +180,26 @@ def build_impact_summaries(findings: list[Finding]) -> list[ImpactSummary]:
     """Quantify only source-matched, native, unambiguous field changes."""
     summaries: list[ImpactSummary] = []
     for finding in findings:
-        if finding.status != "confirmed_change" or finding.original is None or finding.revised is None:
+        if (
+            finding.status != "confirmed_change"
+            or finding.original is None
+            or finding.revised is None
+        ):
             continue
-        for change in finding.field_changes:
-            if change.outcome != "changed":
+        changed = [change for change in finding.field_changes if change.outcome == "changed"]
+        consumed: set[int] = set()
+
+        if finding.category in {"deadline", "exam_date"}:
+            calendar = next((change for change in changed if change.kind == "date"), None)
+            clock = next((change for change in changed if change.kind == "time"), None)
+            if calendar is not None and clock is not None:
+                combined = _datetime_impact(finding, calendar, clock)
+                if combined is not None:
+                    summaries.append(combined)
+                    consumed.update({id(calendar), id(clock)})
+
+        for change in changed:
+            if id(change) in consumed:
                 continue
             impact = None
             if change.kind == "date" and finding.category in {"deadline", "exam_date"}:

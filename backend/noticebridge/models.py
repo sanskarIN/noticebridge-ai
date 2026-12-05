@@ -8,6 +8,7 @@ FindingStatus = Literal[
     "confirmed_change", "possible_change", "contradiction", "missing_information"
 ]
 ValueKind = Literal["date", "amount", "time"]
+ImpactKind = Literal["date", "amount", "time", "datetime"]
 ImpactDirection = Literal["earlier", "later", "increased", "decreased", "changed"]
 ImpactUnit = Literal["days", "minutes", "INR"]
 
@@ -65,7 +66,7 @@ class ImpactSummary(BaseModel):
 
     finding_id: str
     category: Literal["deadline", "exam_date", "fee", "time"]
-    kind: ValueKind
+    kind: ImpactKind
     direction: ImpactDirection
     magnitude: str | None = None
     unit: ImpactUnit | None = None
@@ -81,7 +82,9 @@ class ImpactSummary(BaseModel):
 class Finding(BaseModel):
     id: str
     status: FindingStatus
-    category: Literal["deadline", "exam_date", "eligibility", "fee", "time", "instruction", "general"]
+    category: Literal[
+        "deadline", "exam_date", "eligibility", "fee", "time", "instruction", "general"
+    ]
     summary_en: str
     summary_hi: str
     original: Evidence | None = None
