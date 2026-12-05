@@ -122,8 +122,11 @@ test.describe('Blinded PDF ZIP review handoff', () => {
       .toBeVisible({ timeout: 30_000 });
     await page.locator('#reviewer-id').fill('Reviewer_001');
     await page.getByRole('button', { name: 'Begin independent review' }).click();
+    await expect(page.getByRole('heading', { name: 'Inspect source cases' })).toBeVisible();
 
-    await page.getByLabel('Relationship of source passages').selectOption('material_change');
+    const relationship = page.getByLabel('Relationship of source passages');
+    await expect(relationship).toBeEnabled();
+    await relationship.selectOption('material_change');
     const category = page.getByLabel('Change category');
     await expect(category).toBeEnabled();
     await expect(category.locator('option[value="exam_date"]')).toHaveText('Examination date');
