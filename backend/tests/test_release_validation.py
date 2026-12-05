@@ -175,6 +175,16 @@ def test_reviewers_cannot_supply_unrelated_labels_or_kinds(mutate):
     mutation_test(lambda report: mutate(report["cases"][0]["reviewer_labels"][0]))
 
 
+def test_exam_date_category_and_human_label_are_supported_end_to_end():
+    reviewed = human_reviews()
+    row = reviewed["cases"][0]
+    row["machine_category"] = "exam_date"
+    row["agreed_change_kind"] = "exam_date"
+    for label in row["reviewer_labels"]:
+        label["change_kind"] = "exam_date"
+    assert check(reviewed)["cases"][0]["agreed_change_kind"] == "exam_date"
+
+
 def test_reviewers_cannot_be_duplicate_with_different_row_order():
     def change(report):
         rows = report["cases"][0]["reviewer_labels"]

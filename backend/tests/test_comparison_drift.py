@@ -141,6 +141,51 @@ def test_reordered_findings_still_match_their_original_source_quotes():
     assert outcome["carry_forward_review_ids"] == ["f201", "f202"]
 
 
+def test_exam_date_category_is_supported_by_drift_replay():
+    source = report(
+        finding(
+            "f1",
+            old="Exam date is 1 May 2027",
+            new="Exam date is 3 May 2027",
+            category="exam_date",
+        )
+    )
+    outcome = analyze_drift(source, clone(source))
+    assert outcome["counts"]["unchanged_evidence_and_conclusion"] == 1
+
+
+@pytest.mark.parametrize(
+    ("kind", "category", "original", "revised"),
+    [
+        ("percentage", "eligibility", "60", "65"),
+        ("age", "eligibility", "18", "21"),
+        ("modality", "instruction", "required", "permitted"),
+    ],
+)
+def test_policy_value_kinds_are_supported_by_drift_replay(
+    kind, category, original, revised
+):
+    source = report(finding("f1", category=category))
+    source["findings"][0]["field_changes"] = [
+        {
+            "kind": kind,
+            "outcome": "changed",
+            "original": {
+                "raw": original,
+                "canonical": original,
+                "confidence": "parsed",
+            },
+            "revised": {
+                "raw": revised,
+                "canonical": revised,
+                "confidence": "parsed",
+            },
+        }
+    ]
+    outcome = analyze_drift(source, clone(source))
+    assert outcome["counts"]["unchanged_evidence_and_conclusion"] == 1
+
+
 def test_changed_machine_status_cannot_inherit_review_even_if_quote_unchanged():
     first = baseline()
     second = report(finding("f2", status="possible_change"))

@@ -46,6 +46,7 @@ RELATION_LABELS = (
 )
 CHANGE_LABELS = (
     "deadline",
+    "exam_date",
     "fee",
     "eligibility",
     "time",
@@ -433,7 +434,15 @@ def validate_coordinator_key(key: object, packet: dict[str, Any]) -> dict[str, A
         )
         require(
             mapping["machine_category"]
-            in ("deadline", "fee", "eligibility", "time", "instruction", "general"),
+            in (
+                "deadline",
+                "exam_date",
+                "fee",
+                "eligibility",
+                "time",
+                "instruction",
+                "general",
+            ),
             "Invalid coordinator engine category",
         )
         require(
