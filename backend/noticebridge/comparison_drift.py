@@ -177,6 +177,10 @@ def _field_changes(value: object) -> list[dict]:
         pairs = []
         for side in ("original", "revised"):
             part = _record(delta.get(side), "Parsed value")
+            _require(
+                part.get("kind") == kind,
+                "Parsed token kind differs from its field comparison",
+            )
             _valid_text(part.get("raw"), "Parsed token", 1000)
             canonical = part.get("canonical")
             _require(

@@ -413,6 +413,29 @@ def test_invalid_finding_claims_cannot_enter_drift_output(field, value):
     expect_failure(broken, baseline())
 
 
+def test_nested_parsed_value_kind_cannot_disagree_with_outer_change():
+    broken = baseline()
+    broken["findings"][0]["field_changes"] = [
+        {
+            "kind": "date",
+            "outcome": "changed",
+            "original": {
+                "kind": "amount",
+                "raw": "13 January 2027",
+                "canonical": "2027-01-13",
+                "confidence": "parsed",
+            },
+            "revised": {
+                "kind": "date",
+                "raw": "19 January 2027",
+                "canonical": "2027-01-19",
+                "confidence": "parsed",
+            },
+        }
+    ]
+    expect_failure(broken, baseline(), "kind differs")
+
+
 def test_confirmed_change_with_single_role_is_rejected():
     broken = baseline()
     broken["findings"][0]["original"] = None
