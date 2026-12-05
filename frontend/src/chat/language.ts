@@ -96,7 +96,8 @@ export const CATEGORY_TERMS: Record<FindingCategory, readonly string[]> = {
   time: ['time', 'timing', 'hours', 'clock', 'am', 'pm'],
   instruction: [
     'instruction', 'instructions', 'procedure', 'how to', 'submit', 'apply',
-    'mandatory', 'optional', 'prohibited', 'permitted', 'must', 'shall',
+    'mandatory', 'compulsory', 'required', 'optional', 'prohibited',
+    'permitted', 'allowed', 'must', 'shall',
   ],
   general: [],
 };

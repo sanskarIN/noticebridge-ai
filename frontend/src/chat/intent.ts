@@ -112,7 +112,10 @@ export function parseIntent(question: string, previous?: ChatExchange | null): Q
           ? 'percentage' : includesAny(normalized, ['age', 'years old', 'age limit'])
             ? 'age' : includesAny(
                 normalized,
-                ['mandatory', 'optional', 'prohibited', 'permitted', 'must', 'shall', 'modality'],
+                [
+                  'mandatory', 'compulsory', 'required', 'optional', 'prohibited',
+                  'permitted', 'allowed', 'must', 'shall', 'modality',
+                ],
               ) ? 'modality' : null;
   return {
     raw, normalized, tokens, important, focus, category, status,

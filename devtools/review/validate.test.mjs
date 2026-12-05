@@ -152,6 +152,7 @@ test('single-sided quote cannot certify a material change even with attestation'
 
 for (const [relation, kind, inspection, acceptable] of [
   ['material_change', 'deadline', 'both_pages_checked', true],
+  ['material_change', 'exam_date', 'both_pages_checked', true],
   ['material_change', 'unknown', 'both_pages_checked', false],
   ['material_change', 'none', 'both_pages_checked', false],
   ['material_change', 'fee', 'partially_checked', false],

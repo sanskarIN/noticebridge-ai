@@ -89,6 +89,10 @@ def test_age_range_is_not_collapsed_to_one_endpoint():
         ("Candidates must submit the form", "required"),
         ("Candidates shall submit the form", "required"),
         ("Submission is mandatory", "required"),
+        ("Submission is compulsory", "required"),
+        ("Submission is not mandatory", "optional"),
+        ("Submission is not compulsory", "optional"),
+        ("Submission is not optional", "required"),
         ("Candidates may submit the form", "permitted"),
         ("Submission is allowed", "permitted"),
         ("Candidates must not enter", "prohibited"),
@@ -106,6 +110,45 @@ def test_instruction_modality_is_syntactic_not_authority_claim(text, canonical):
 def test_calendar_month_may_is_not_a_permission_modality():
     assert modality_tokens("Submit by May 13, 2026") == []
     assert modality_tokens("Candidates may submit by 13 June 2026")[0].canonical == "permitted"
+
+
+def test_not_prohibited_is_not_promoted_to_affirmative_permission():
+    (value,) = modality_tokens("Late entry is not prohibited")
+    assert value.canonical is None
+    assert value.confidence == "ambiguous"
+
+
+def test_not_prohibited_change_stays_uncertain_and_has_no_impact(pdf_bytes):
+    report = compare_documents(
+        *_pair(
+            pdf_bytes,
+            "Late entry is prohibited",
+            "Late entry is not prohibited",
+        )
+    )
+    (finding,) = report.findings
+    assert finding.category == "instruction"
+    assert finding.field_changes[0].outcome == "uncertain"
+    assert report.impact_summaries == []
+
+
+def test_mandatory_to_not_mandatory_is_optional_change(pdf_bytes):
+    report = compare_documents(
+        *_pair(
+            pdf_bytes,
+            "Certificate upload is mandatory",
+            "Certificate upload is not mandatory",
+        )
+    )
+    (finding,) = report.findings
+    assert finding.status == "confirmed_change"
+    (change,) = finding.field_changes
+    assert change.original.canonical == "required"
+    assert change.revised.canonical == "optional"
+    assert change.outcome == "changed"
+    assert report.impact_summaries[0].summary_en.startswith(
+        "Instruction modality changed from required to optional"
+    )
 
 
 def test_required_to_permitted_is_a_structured_modality_change():

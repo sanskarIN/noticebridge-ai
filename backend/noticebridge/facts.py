@@ -1,4 +1,4 @@
-"""Conservative extraction of dates, fees and clock times from notice passages.
+"""Conservative extraction of structured values from official-notice passages.
 
 A raw token is evidence; a parsed value is only a *syntactic* interpretation,
 never a statement about the authority or correctness of the issuing notice.
@@ -121,8 +121,9 @@ AGE_TOKEN = re.compile(
 MODALITY_TOKEN = re.compile(
     rf"(?<!{WORD_CHAR})(?P<modality>"
     r"must\s+not|shall\s+not|may\s+not|can\s+not|cannot|"
-    r"not\s+permitted|not\s+allowed|prohibited|"
-    r"not\s+required|optional|required|mandatory|must|shall|"
+    r"not\s+permitted|not\s+allowed|not\s+prohibited|prohibited|"
+    r"not\s+required|not\s+mandatory|not\s+compulsory|not\s+optional|"
+    r"optional|required|mandatory|compulsory|must|shall|"
     r"permitted|allowed|may|can"
     rf")(?!{WORD_CHAR})",
     re.IGNORECASE,
@@ -310,9 +311,13 @@ def modality_tokens(text: str) -> list[ParsedValue]:
         "not allowed": "prohibited",
         "prohibited": "prohibited",
         "not required": "optional",
+        "not mandatory": "optional",
+        "not compulsory": "optional",
+        "not optional": "required",
         "optional": "optional",
         "required": "required",
         "mandatory": "required",
+        "compulsory": "required",
         "must": "required",
         "shall": "required",
         "permitted": "permitted",
@@ -330,7 +335,13 @@ def modality_tokens(text: str) -> list[ParsedValue]:
                 kind="modality",
                 raw=raw,
                 canonical=canonical,
-                confidence="parsed" if canonical is not None else "invalid",
+                confidence=(
+                    "ambiguous"
+                    if normalized == "not prohibited"
+                    else "parsed"
+                    if canonical is not None
+                    else "invalid"
+                ),
             )
         )
     return values

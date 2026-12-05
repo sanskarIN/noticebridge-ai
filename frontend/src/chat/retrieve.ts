@@ -7,7 +7,8 @@ const CATEGORY_TOKENS = new Set([
 const BROAD_TOKENS = new Set([
   'date', 'amount', 'review', 'change', 'possible', 'confirmed', 'missing', 'old', 'revised',
   'deadline', 'exam', 'examination', 'fee', 'eligibility', 'instruction', 'time',
-  'percentage', 'percent', 'age', 'modality', 'mandatory', 'optional', 'permitted', 'prohibited',
+  'percentage', 'percent', 'age', 'modality', 'mandatory', 'compulsory', 'required',
+  'optional', 'permitted', 'allowed', 'prohibited',
   // Conversational wording and generic policy nouns are not identifying
   // source facts; strict topic matching applies only to substantive names.
   'happen', 'happened', 'say', 'said', 'says', 'vs', 'versus', 'total',

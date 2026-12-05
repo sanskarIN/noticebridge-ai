@@ -208,6 +208,15 @@ def test_coordinator_key_validates_against_packet():
     assert validate_coordinator_key(key, result) == key
 
 
+def test_exam_date_machine_category_survives_coordinator_validation():
+    candidate = report()
+    candidate.findings[0].category = "exam_date"
+    packet_value, key, _ = build_packet(candidate)
+    mapped = next(row for row in key["mapping"] if row["finding_id"] == "f1")
+    assert mapped["machine_category"] == "exam_date"
+    assert validate_coordinator_key(key, packet_value) == key
+
+
 def test_blank_submission_never_attests_independence_or_machine_fills_labels():
     result, _, _ = packet()
     form = blank_submission(result, "Reviewer_002")
@@ -326,7 +335,10 @@ def test_valid_review_rejects_forged_source_pair_even_when_ids_match():
         validate_submission(form, result)
 
 
-@pytest.mark.parametrize("change_kind", ["deadline", "fee", "eligibility", "time", "other"])
+@pytest.mark.parametrize(
+    "change_kind",
+    ["deadline", "exam_date", "fee", "eligibility", "time", "other"],
+)
 def test_material_change_requires_explicit_category(change_kind):
     result, _, _ = packet()
     form = filled_submission(result, "Reviewer_002", kind=change_kind)

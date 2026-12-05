@@ -177,9 +177,9 @@ def compare_documents(old: ExtractedDocument, new: ExtractedDocument) -> Compari
             unmatched_old.remove(oi)
             unmatched_new.remove(ni)
 
-    # Layout-only wrapping is not a content change. Suppress only unique,
-    # exact 1-to-2 / 2-to-1 native-text reflows before value masking or fuzzy
-    # matching; uncertain reflow remains visible for human review.
+    # Suppress only layout-only exact reflow and proven unchanged repeated
+    # page chrome. Both passes operate before masked/fuzzy matching and keep
+    # uncertain or consequential text visible for review.
     consume_exact_reflow_matches(old, new, unmatched_old, unmatched_new)
     consume_repeated_margin_boilerplate(old, new, unmatched_old, unmatched_new)
 

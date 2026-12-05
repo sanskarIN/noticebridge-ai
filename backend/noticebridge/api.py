@@ -11,7 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from starlette.concurrency import run_in_threadpool
 from starlette.responses import JSONResponse
 
-from .body_limit import FRONTEND_ORIGINS, CompareBodyLimit
+from .body_limit import FRONTEND_ORIGINS, SECURITY_RESPONSE_HEADERS, CompareBodyLimit
 from .extract import MAX_UPLOAD_BYTES, InvalidDocument, parse_ocr_selection
 from .isolation import ProcessingFailed, ProcessingTimedOut, run_isolated_comparison
 from .models import ComparisonReport
@@ -25,10 +25,9 @@ parse_slots = asyncio.Semaphore(4)
 
 
 @app.middleware("http")
-async def disable_cache(request: Request, call_next):
+async def security_headers(request: Request, call_next):
     response = await call_next(request)
-    response.headers["Cache-Control"] = "no-store"
-    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers.update(SECURITY_RESPONSE_HEADERS)
     return response
 
 
@@ -40,6 +39,7 @@ app.add_middleware(
     allow_origins=FRONTEND_ORIGINS,
     allow_methods=["GET", "POST"],
     allow_headers=["*"],
+    expose_headers=["Retry-After"],
 )
 
 
@@ -170,7 +170,14 @@ async def compare(
         # Never display an upload-controlled path as a filename in evidence.
         old_name = safe_filename(original.filename, fallback="original.pdf")
         new_name = safe_filename(revised.filename, fallback="revised.pdf")
-        async with parse_slots:
+        if parse_slots.locked():
+            raise HTTPException(
+                status_code=503,
+                detail="PDF processing capacity is busy; retry shortly",
+                headers={"Retry-After": "2"},
+            )
+        await parse_slots.acquire()
+        try:
             # Isolate parser/OCR work in a disposable subprocess with a hard
             # wall-clock deadline; never block the ASGI event loop.
             return await run_in_threadpool(
@@ -184,6 +191,8 @@ async def compare(
                 original_ocr_pages=old_pages,
                 revised_ocr_pages=new_pages,
             )
+        finally:
+            parse_slots.release()
     except InvalidDocument as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except ProcessingTimedOut as exc:
