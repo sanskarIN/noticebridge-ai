@@ -126,6 +126,11 @@ test.describe('Blinded PDF ZIP review handoff', () => {
 
     const relationship = page.getByLabel('Relationship of source passages');
     await expect(relationship).toBeEnabled();
+    const material = relationship.locator('option[value="material_change"]');
+    for (let index = 0; index < 5 && await material.count() === 0; index += 1) {
+      await page.getByRole('button', { name: 'Next case' }).click();
+    }
+    await expect(material).toHaveCount(1);
     await relationship.selectOption('material_change');
     const category = page.getByLabel('Change category');
     await expect(category).toBeEnabled();
