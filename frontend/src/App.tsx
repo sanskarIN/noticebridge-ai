@@ -35,7 +35,8 @@ const t = {
   comparisonHeading: 'Document comparison', replaceFile: '↻ Replace', browseFile: '+ Browse file',
   button: 'Compare documents', comparing: 'Comparing source passages…',
   note: 'Your PDFs are sent to this backend. Uploads may use temporary OS storage while processing; the app does not intentionally retain them permanently.',
-  findings: 'Findings', confirmed: 'Matched text changes', possible: 'Possible changes',
+  findings: 'Findings', impacts: 'Structured impacts',
+  confirmed: 'Matched text changes', possible: 'Possible changes',
   noFindings: 'No wording differences were identified in extractable text. This does not prove that the PDFs are equivalent.',
   insufficient: 'Comparison is inconclusive because one or both PDFs have no extractable text. Enable OCR for scanned pages or supply text-based PDFs.',
   page: 'Page', verify: 'Verify against the issuing organization before acting on a deadline or eligibility change.',
@@ -68,9 +69,29 @@ function readableFileSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MiB`;
 }
 
+const PDF_MAGIC = [0x25, 0x50, 0x44, 0x46, 0x2d] as const;
+const PDF_PREFIX_SCAN_BYTES = 64;
+
+async function assertPdfSignature(file: File, label: string, signal: AbortSignal): Promise<void> {
+  const bytes = new Uint8Array(await file.slice(0, PDF_PREFIX_SCAN_BYTES).arrayBuffer());
+  signal.throwIfAborted();
+  let offset = 0;
+  while (offset < bytes.length && [0x09, 0x0a, 0x0c, 0x0d, 0x20].includes(bytes[offset])) {
+    offset += 1;
+  }
+  if (!PDF_MAGIC.every((value, index) => bytes[offset + index] === value)) {
+    throw new Error(`${label} does not contain a valid PDF header. Choose a real PDF file.`);
+  }
+}
+
 async function requestComparison(
   original: File, revised: File, options: CompareOptions, signal: AbortSignal,
 ): Promise<Report> {
+  await Promise.all([
+    assertPdfSignature(original, 'Original notice', signal),
+    assertPdfSignature(revised, 'Updated notice', signal),
+  ]);
+  signal.throwIfAborted();
   const body = new FormData();
   body.append('original', original);
   body.append('revised', revised);
@@ -78,11 +99,26 @@ async function requestComparison(
   body.append('original_ocr_pages', options.ocrPages.original);
   body.append('revised_ocr_pages', options.ocrPages.revised);
   body.append('enable_semantic', String(options.enableSemantic));
-  const response = await fetch('/api/compare', { method: 'POST', body, signal });
+  const response = await fetch('/api/compare', {
+    method: 'POST',
+    body,
+    signal,
+    cache: 'no-store',
+    credentials: 'same-origin',
+    redirect: 'error',
+    referrerPolicy: 'no-referrer',
+  });
   if (!response.ok) {
     const payload = await response.json().catch(() => null);
-    throw new Error(typeof payload?.detail === 'string'
-      ? payload.detail : `Request failed (${response.status})`);
+    const detail = typeof payload?.detail === 'string'
+      ? payload.detail : `Request failed (${response.status})`;
+    const retryAfter = response.headers.get('Retry-After');
+    const retrySeconds = retryAfter && /^\d{1,4}$/u.test(retryAfter) ? Number(retryAfter) : null;
+    throw new Error(
+      response.status === 503 && retrySeconds !== null
+        ? `${detail} Retry after ${retrySeconds} second${retrySeconds === 1 ? '' : 's'}.`
+        : detail,
+    );
   }
   return await response.json() as Report;
 }
@@ -403,7 +439,7 @@ export default function App() {
             </li>;
           })}
         </ol>
-        <form onSubmit={submit}>
+        <form onSubmit={submit} aria-busy={pending}>
           <div className="upload-grid">
             {([['original', original, t.original], ['revised', revised, t.revised]] as const).map(([id, file, label], i) =>
               <div className="upload-slot" key={id}>
@@ -506,11 +542,12 @@ export default function App() {
             ? 'Saved comparison from the NoticeBridge engine · Fictional notices'
             : 'Live comparison · Fictional notices'}
         </p>}
-        <div className="metrics">
-          <div><b>{report.findings.length}</b><span>{t.findings}</span></div>
-          <div><b>{report.findings.filter(f => f.status === 'confirmed_change').length}</b><span>{t.confirmed}</span></div>
-          <div><b>{report.findings.filter(f => f.status === 'possible_change').length}</b><span>{t.possible}</span></div>
-        </div>
+        <dl className="metrics" aria-label="Comparison summary">
+          <div><dd>{report.findings.length}</dd><dt>{t.findings}</dt></div>
+          <div><dd>{report.impact_summaries?.length ?? 0}</dd><dt>{t.impacts}</dt></div>
+          <div><dd>{report.findings.filter(f => f.status === 'confirmed_change').length}</dd><dt>{t.confirmed}</dt></div>
+          <div><dd>{report.findings.filter(f => f.status === 'possible_change').length}</dd><dt>{t.possible}</dt></div>
+        </dl>
         <div className="caution"><span>!</span><p>{t.verify} <strong>{t.authority}.</strong></p></div>
         <section className="review-next" aria-labelledby="review-next-heading">
           <div>

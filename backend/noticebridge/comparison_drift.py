@@ -25,7 +25,15 @@ KIND = "noticebridge-private-comparison-drift"
 VERSION = 1
 ROLES = ("original", "revised")
 STATUSES = ("confirmed_change", "possible_change", "contradiction", "missing_information")
-CATEGORIES = ("deadline", "eligibility", "fee", "time", "instruction", "general")
+CATEGORIES = (
+    "deadline",
+    "exam_date",
+    "eligibility",
+    "fee",
+    "time",
+    "instruction",
+    "general",
+)
 MATCHES = ("deterministic", "semantic_proposal", "explicit_amendment")
 COVERAGES = ("all_pages_have_text", "partial", "inconclusive")
 ASSISTANCES = (
@@ -162,13 +170,17 @@ def _field_changes(value: object) -> list[dict]:
         kind = delta.get("kind")
         outcome = delta.get("outcome")
         _require(
-            kind in ("date", "amount", "time")
+            kind in ("date", "amount", "time", "percentage", "age", "modality")
             and outcome in ("changed", "same_value", "uncertain"),
             "Finding contains an unknown parsed value comparison",
         )
         pairs = []
         for side in ("original", "revised"):
             part = _record(delta.get(side), "Parsed value")
+            _require(
+                part.get("kind") == kind,
+                "Parsed token kind differs from its field comparison",
+            )
             _valid_text(part.get("raw"), "Parsed token", 1000)
             canonical = part.get("canonical")
             _require(

@@ -29,7 +29,7 @@ const STOP = new Set([
   'revised', 'latest', 'previous', 'earlier', 'old', 'version', 'changes', 'change',
   'changed', 'difference', 'differences', 'compare', 'comparison', 'find', 'found',
   'give', 'please', 'can', 'should', 'let', 'know', 'exactly', 'now', 'then', 'else',
-  'finding', 'findings', 'need', 'needs', 'human', 'checking',
+  'finding', 'findings', 'need', 'needs', 'human', 'checking', 'become', 'became',
 ]);
 
 /** Important query tokens exclude high-frequency prompt and document words. */
@@ -76,6 +76,7 @@ export function canonicalTokens(tokens: readonly string[]): string[] {
 
 export const CATEGORY_NAMES: Record<FindingCategory, string> = {
   deadline: 'deadline',
+  exam_date: 'examination date',
   fee: 'fee',
   eligibility: 'eligibility',
   time: 'time',
@@ -85,10 +86,19 @@ export const CATEGORY_NAMES: Record<FindingCategory, string> = {
 
 export const CATEGORY_TERMS: Record<FindingCategory, readonly string[]> = {
   deadline: ['deadline', 'deadlines', 'due', 'last date', 'closing date', 'extension', 'extended'],
+  exam_date: ['exam date', 'exam dates', 'examination date', 'examination dates',
+    'test date', 'test dates', 'assessment date', 'assessment dates'],
   fee: ['fee', 'fees', 'payment', 'charge', 'cost', 'amount'],
-  eligibility: ['eligibility', 'eligible', 'qualification', 'requirements', 'criteria'],
+  eligibility: [
+    'eligibility', 'eligible', 'qualification', 'requirements', 'criteria',
+    'minimum age', 'maximum age', 'age limit', 'minimum percentage', 'minimum marks',
+  ],
   time: ['time', 'timing', 'hours', 'clock', 'am', 'pm'],
-  instruction: ['instruction', 'instructions', 'procedure', 'how to', 'submit', 'apply'],
+  instruction: [
+    'instruction', 'instructions', 'procedure', 'how to', 'submit', 'apply',
+    'mandatory', 'compulsory', 'required', 'optional', 'prohibited',
+    'permitted', 'allowed', 'must', 'shall',
+  ],
   general: [],
 };
 

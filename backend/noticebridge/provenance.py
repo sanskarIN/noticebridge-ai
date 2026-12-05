@@ -265,7 +265,7 @@ def verify_report_provenance(
             _require(
                 finding.original is None
                 and finding.revised is None
-                and finding.category == "deadline"
+                and finding.category in {"deadline", "exam_date"}
                 and finding.match_method == "deterministic"
                 and not finding.field_changes
                 and len(evidence) == 2
@@ -282,10 +282,10 @@ def verify_report_provenance(
                 and first_dates[0].canonical is not None
                 and second_dates[0].canonical is not None
                 and first_dates[0].canonical != second_dates[0].canonical
-                and category_for(evidence[0].text) == "deadline"
-                and category_for(evidence[1].text) == "deadline"
-                and anchor(evidence[0].text, "deadline", mask_clock=False)
-                == anchor(evidence[1].text, "deadline", mask_clock=False),
+                and category_for(evidence[0].text) == finding.category
+                and category_for(evidence[1].text) == finding.category
+                and anchor(evidence[0].text, finding.category, mask_clock=False)
+                == anchor(evidence[1].text, finding.category, mask_clock=False),
                 "Contradiction must quote distinct parsed dates under the same label",
             )
         else:
@@ -446,7 +446,14 @@ def verify_report_provenance(
     required_review_ids = {
         finding.id
         for finding in report.findings
-        if finding.category in {"deadline", "fee", "eligibility", "time", "instruction"}
+        if finding.category in {
+            "deadline",
+            "exam_date",
+            "fee",
+            "eligibility",
+            "time",
+            "instruction",
+        }
     }
     _require(
         checklist_ids == required_review_ids,

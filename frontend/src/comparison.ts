@@ -13,7 +13,7 @@ export type Evidence = {
 };
 
 type ParsedValue = {
-  kind: 'date' | 'amount' | 'time';
+  kind: 'date' | 'amount' | 'time' | 'percentage' | 'age' | 'modality';
   raw: string;
   canonical: string | null;
   confidence: 'parsed' | 'ambiguous' | 'invalid';
@@ -26,7 +26,26 @@ export type ValueChange = {
   outcome: 'changed' | 'same_value' | 'uncertain';
 };
 
-export type FindingCategory = 'deadline' | 'eligibility' | 'fee' | 'time' | 'instruction' | 'general';
+export type FindingCategory = 'deadline' | 'exam_date' | 'eligibility' | 'fee' | 'time' | 'instruction' | 'general';
+export type ImpactSummary = {
+  finding_id: string;
+  category: Extract<
+    FindingCategory,
+    'deadline' | 'exam_date' | 'eligibility' | 'fee' | 'time' | 'instruction'
+  >;
+  kind: ValueChange['kind'] | 'datetime';
+  direction: 'earlier' | 'later' | 'increased' | 'decreased' | 'changed';
+  magnitude: string | null;
+  unit: 'days' | 'minutes' | 'INR' | 'percentage_points' | 'years' | null;
+  summary_en: string;
+  original_value: string;
+  revised_value: string;
+  original_filename: string;
+  original_page: number;
+  revised_filename: string;
+  revised_page: number;
+};
+
 export type Finding = {
   id: string;
   status: 'confirmed_change' | 'possible_change' | 'contradiction' | 'missing_information';
@@ -67,6 +86,7 @@ type DocumentSummary = {
 export type Report = {
   documents: DocumentSummary[];
   findings: Finding[];
+  impact_summaries?: ImpactSummary[];
   checklist: ChecklistItem[];
   warnings: string[];
   verification_policy: string;

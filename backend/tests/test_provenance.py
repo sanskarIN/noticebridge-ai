@@ -497,9 +497,61 @@ def test_dense_cross_page_deadline_warnings_are_bounded_and_accepted(pdf_bytes):
     )
     assert not report.findings
     assert len(report.warnings) == 2 * (MAX_CROSS_PAGE_DETAILS + 1)
-    assert "original: 2 additional repeated deadline labels need review" in report.warnings
-    assert "revised: 2 additional repeated deadline labels need review" in report.warnings
+    assert "original: 2 additional repeated date labels need review" in report.warnings
+    assert "revised: 2 additional repeated date labels need review" in report.warnings
     verify((source, source, report))
+
+
+def test_exam_date_cross_page_warnings_are_distinct_and_verified(pdf_bytes):
+    source = pdf_bytes(
+        [
+            ["Examination date: 13 December 2026"],
+            ["Examination date: 14 December 2026"],
+        ]
+    )
+    report = compare_documents(
+        extract_pdf(source, document_id="original", filename="old.pdf"),
+        extract_pdf(source, document_id="revised", filename="new.pdf"),
+    )
+    assert not report.findings
+    assert sum(
+        "repeated examination date label on pages 1, 2" in warning
+        for warning in report.warnings
+    ) == 2
+    verify((source, source, report))
+
+
+def test_exam_date_contradictions_satisfy_provenance(pdf_bytes):
+    source = pdf_bytes(
+        [[
+            "Examination date: 13 December 2026",
+            "Examination date: 14 December 2026",
+        ]]
+    )
+    report = compare_documents(
+        extract_pdf(source, document_id="original", filename="old.pdf"),
+        extract_pdf(source, document_id="revised", filename="new.pdf"),
+    )
+    contradictions = [finding for finding in report.findings if finding.status == "contradiction"]
+    assert len(contradictions) == 2
+    assert all(finding.category == "exam_date" for finding in contradictions)
+    verify((source, source, report))
+
+
+def test_exam_date_findings_require_human_review_checklist(pdf_bytes):
+    original = pdf_bytes([["Examination date: 13 December 2026"]])
+    revised = pdf_bytes([["Examination date: 14 December 2026"]])
+    report = compare_documents(
+        extract_pdf(original, document_id="original", filename="old.pdf"),
+        extract_pdf(revised, document_id="revised", filename="new.pdf"),
+    )
+    assert any(finding.category == "exam_date" for finding in report.findings)
+    assert report.checklist
+    verify((original, revised, report))
+
+    report.checklist.clear()
+    with pytest.raises(InvalidReportProvenance, match="checklist is missing"):
+        verify((original, revised, report))
 
 
 def test_geometry_warning_requires_a_valid_source_page(source_report):

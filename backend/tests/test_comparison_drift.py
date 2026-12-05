@@ -141,6 +141,53 @@ def test_reordered_findings_still_match_their_original_source_quotes():
     assert outcome["carry_forward_review_ids"] == ["f201", "f202"]
 
 
+def test_exam_date_category_is_supported_by_drift_replay():
+    source = report(
+        finding(
+            "f1",
+            old="Exam date is 1 May 2027",
+            new="Exam date is 3 May 2027",
+            category="exam_date",
+        )
+    )
+    outcome = analyze_drift(source, clone(source))
+    assert outcome["counts"]["unchanged_evidence_and_conclusion"] == 1
+
+
+@pytest.mark.parametrize(
+    ("kind", "category", "original", "revised"),
+    [
+        ("percentage", "eligibility", "60", "65"),
+        ("age", "eligibility", "18", "21"),
+        ("modality", "instruction", "required", "permitted"),
+    ],
+)
+def test_policy_value_kinds_are_supported_by_drift_replay(
+    kind, category, original, revised
+):
+    source = report(finding("f1", category=category))
+    source["findings"][0]["field_changes"] = [
+        {
+            "kind": kind,
+            "outcome": "changed",
+            "original": {
+                "kind": kind,
+                "raw": original,
+                "canonical": original,
+                "confidence": "parsed",
+            },
+            "revised": {
+                "kind": kind,
+                "raw": revised,
+                "canonical": revised,
+                "confidence": "parsed",
+            },
+        }
+    ]
+    outcome = analyze_drift(source, clone(source))
+    assert outcome["counts"]["unchanged_evidence_and_conclusion"] == 1
+
+
 def test_changed_machine_status_cannot_inherit_review_even_if_quote_unchanged():
     first = baseline()
     second = report(finding("f2", status="possible_change"))
@@ -159,8 +206,18 @@ def test_changed_value_outcome_blocks_review_carry():
         {
             "kind": "date",
             "outcome": "uncertain",
-            "original": {"raw": "13 Jan 2027", "canonical": "2027-01-13", "confidence": "parsed"},
-            "revised": {"raw": "19 Jan 2027", "canonical": "2027-01-19", "confidence": "parsed"},
+            "original": {
+                "kind": "date",
+                "raw": "13 Jan 2027",
+                "canonical": "2027-01-13",
+                "confidence": "parsed",
+            },
+            "revised": {
+                "kind": "date",
+                "raw": "19 Jan 2027",
+                "canonical": "2027-01-19",
+                "confidence": "parsed",
+            },
         }
     ]
     outcome = analyze_drift(first, second, reviewed_baseline=["f1"])
@@ -366,6 +423,29 @@ def test_invalid_finding_claims_cannot_enter_drift_output(field, value):
     broken = baseline()
     broken["findings"][0][field] = value
     expect_failure(broken, baseline())
+
+
+def test_nested_parsed_value_kind_cannot_disagree_with_outer_change():
+    broken = baseline()
+    broken["findings"][0]["field_changes"] = [
+        {
+            "kind": "date",
+            "outcome": "changed",
+            "original": {
+                "kind": "amount",
+                "raw": "13 January 2027",
+                "canonical": "2027-01-13",
+                "confidence": "parsed",
+            },
+            "revised": {
+                "kind": "date",
+                "raw": "19 January 2027",
+                "canonical": "2027-01-19",
+                "confidence": "parsed",
+            },
+        }
+    ]
+    expect_failure(broken, baseline(), "kind differs")
 
 
 def test_confirmed_change_with_single_role_is_rejected():

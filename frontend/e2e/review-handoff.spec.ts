@@ -115,6 +115,30 @@ test.describe('Blinded PDF ZIP review handoff', () => {
     await expect(page.getByText('confirmed_change')).toHaveCount(0);
   });
 
+  test('independent reviewer can label an examination-date change distinctly', async ({ page }) => {
+    await page.goto('/independent-review.html');
+    await page.getByLabel('Or load one private blinded PDF handoff ZIP').setInputFiles(HANDOFF);
+    await expect(page.getByText(/Loaded 5 blinded source cases and two locally verified PDFs/))
+      .toBeVisible({ timeout: 30_000 });
+    await page.locator('#reviewer-id').fill('Reviewer_001');
+    await page.getByRole('button', { name: 'Begin independent review' }).click();
+    await expect(page.getByRole('heading', { name: 'Inspect source cases' })).toBeVisible();
+
+    const relationship = page.getByLabel('Relationship of source passages');
+    await expect(relationship).toBeEnabled();
+    const material = relationship.locator('option[value="material_change"]');
+    for (let index = 0; index < 5 && await material.count() === 0; index += 1) {
+      await page.getByRole('button', { name: 'Next case' }).click();
+    }
+    await expect(material).toHaveCount(1);
+    await relationship.selectOption('material_change');
+    const category = page.getByLabel('Change category');
+    await expect(category).toBeEnabled();
+    await expect(category.locator('option[value="exam_date"]')).toHaveText('Examination date');
+    await category.selectOption('exam_date');
+    await expect(category).toHaveValue('exam_date');
+  });
+
   test('delayed independent draft import cannot overwrite a newer human note', async ({ page }) => {
     await page.goto('/independent-review.html');
     await page.getByLabel('Or load one private blinded PDF handoff ZIP').setInputFiles(HANDOFF);

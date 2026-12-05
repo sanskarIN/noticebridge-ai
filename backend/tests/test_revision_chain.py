@@ -69,7 +69,14 @@ def stage(
     old_quote.extraction_method = extraction
     entry = SimpleNamespace(
         id="f1",
-        category={"date": "deadline", "amount": "fee", "time": "time"}[kind],
+        category={
+            "date": "deadline",
+            "amount": "fee",
+            "time": "time",
+            "percentage": "eligibility",
+            "age": "eligibility",
+            "modality": "instruction",
+        }[kind],
         status="confirmed_change" if method == "deterministic" else "possible_change",
         match_method=method,
         original=old_quote,
@@ -168,10 +175,60 @@ def test_unbroken_fee_changes_use_exact_decimal_arithmetic():
 
 
 def test_time_revisions_never_claim_known_timezone_or_day():
-    reports = [stage(0, "09:30", "10:00", kind="time"), stage(1, "10:00", "12:00", kind="time")]
+    reports = [
+        stage(0, "09:30", "10:00", kind="time"),
+        stage(1, "10:00", "12:00", kind="time"),
+    ]
     record = analyze_revision_chain(reports, mapping(reports, kind="time"))["scopes"][0]
     assert record["net_printed_delta"]["clock_time_zone_known"] is False
     assert record["net_printed_delta"]["calendar_day_delta"] is None
+
+
+def test_exam_date_can_be_manually_mapped_across_revision_chain():
+    reports = [
+        stage(0, "2027-05-01", "2027-05-03"),
+        stage(1, "2027-05-03", "2027-05-05"),
+    ]
+    for source in reports:
+        source.findings[0].category = "exam_date"
+    record = analyze_revision_chain(reports, mapping(reports))["scopes"][0]
+    assert record["net_printed_delta"]["calendar_day_delta"] == 4
+    assert record["human_source_review_required"] is True
+
+
+def test_percentage_revisions_use_exact_decimal_point_delta():
+    reports = [
+        stage(0, "60", "65", kind="percentage"),
+        stage(1, "65", "62.5", kind="percentage"),
+    ]
+    record = analyze_revision_chain(
+        reports, mapping(reports, kind="percentage")
+    )["scopes"][0]
+    assert record["net_printed_delta"]["printed_percentage_point_delta"] == "2.5"
+    assert record["pattern"] == "changed_printed_value"
+
+
+def test_age_revisions_report_numeric_difference_without_policy_inference():
+    reports = [
+        stage(0, "18", "21", kind="age"),
+        stage(1, "21", "20", kind="age"),
+    ]
+    record = analyze_revision_chain(reports, mapping(reports, kind="age"))["scopes"][0]
+    assert record["net_printed_delta"]["printed_age_year_delta"] == 2
+    assert record["human_source_review_required"] is True
+
+
+def test_modality_revisions_never_infer_policy_effect():
+    reports = [
+        stage(0, "required", "permitted", kind="modality"),
+        stage(1, "permitted", "optional", kind="modality"),
+    ]
+    record = analyze_revision_chain(
+        reports, mapping(reports, kind="modality")
+    )["scopes"][0]
+    assert record["net_printed_delta"]["first_printed"] == "required"
+    assert record["net_printed_delta"]["last_printed"] == "optional"
+    assert record["net_printed_delta"]["policy_effect_inferred"] is False
 
 
 def test_inconsistent_printed_transition_is_not_connected_by_position():
