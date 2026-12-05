@@ -76,6 +76,7 @@ export function canonicalTokens(tokens: readonly string[]): string[] {
 
 export const CATEGORY_NAMES: Record<FindingCategory, string> = {
   deadline: 'deadline',
+  exam_date: 'examination date',
   fee: 'fee',
   eligibility: 'eligibility',
   time: 'time',
@@ -85,6 +86,8 @@ export const CATEGORY_NAMES: Record<FindingCategory, string> = {
 
 export const CATEGORY_TERMS: Record<FindingCategory, readonly string[]> = {
   deadline: ['deadline', 'deadlines', 'due', 'last date', 'closing date', 'extension', 'extended'],
+  exam_date: ['exam date', 'exam dates', 'examination date', 'examination dates',
+    'test date', 'test dates', 'assessment date', 'assessment dates'],
   fee: ['fee', 'fees', 'payment', 'charge', 'cost', 'amount'],
   eligibility: ['eligibility', 'eligible', 'qualification', 'requirements', 'criteria'],
   time: ['time', 'timing', 'hours', 'clock', 'am', 'pm'],
