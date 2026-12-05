@@ -44,6 +44,7 @@ function includesAny(text: string, terms: readonly string[]): boolean {
 
 function classifyCategory(text: string): FindingCategory | null {
   // Specific category terms win over generic 'date', 'amount' and 'time'.
+  if (includesAny(text, CATEGORY_TERMS.exam_date)) return 'exam_date';
   if (includesAny(text, CATEGORY_TERMS.deadline)) return 'deadline';
   if (includesAny(text, CATEGORY_TERMS.fee)) return 'fee';
   if (includesAny(text, CATEGORY_TERMS.eligibility)) return 'eligibility';
@@ -106,12 +107,24 @@ export function parseIntent(question: string, previous?: ChatExchange | null): Q
   }
   const valueRequested = includesAny(normalized, ['date', 'dates', 'deadline', 'closing'])
     ? 'date' : includesAny(normalized, ['amount', 'fee', 'cost', 'payment'])
-      ? 'amount' : includesAny(normalized, ['time', 'hour', 'timing']) ? 'time' : null;
+      ? 'amount' : includesAny(normalized, ['time', 'hour', 'timing'])
+        ? 'time' : includesAny(normalized, ['percentage', 'percent', 'marks'])
+          ? 'percentage' : includesAny(normalized, ['age', 'years old', 'age limit'])
+            ? 'age' : includesAny(
+                normalized,
+                [
+                  'mandatory', 'compulsory', 'required', 'optional', 'prohibited',
+                  'permitted', 'allowed', 'must', 'shall', 'modality',
+                ],
+              ) ? 'modality' : null;
   return {
     raw, normalized, tokens, important, focus, category, status,
     requestedRole, findingId, comparisonRequested, valueRequested,
-    isSpecific: important.some(token => !['deadline', 'fee', 'eligibility', 'time', 'instruction',
-      'amount', 'date', 'review', 'verify', 'possible', 'confirmed', 'missing'].includes(token)),
+    isSpecific: important.some(token => ![
+      'deadline', 'exam', 'examination', 'fee', 'eligibility', 'time', 'instruction',
+      'amount', 'date', 'percentage', 'percent', 'age', 'modality',
+      'review', 'verify', 'possible', 'confirmed', 'missing',
+    ].includes(token)),
     isFollowUp,
   };
 }

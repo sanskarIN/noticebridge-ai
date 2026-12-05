@@ -22,7 +22,7 @@ const VERIFY_NOTICE = 'These are passages from a comparison report, not a verifi
 const ABSENCE_NOTICE = 'The report contains differences and unmatched statements, not the full unchanged text of either PDF. A missing answer does not mean the requirement is absent.';
 
 const CATEGORY_LABEL: Record<FindingCategory, string> = {
-  deadline: 'deadline', eligibility: 'eligibility', fee: 'fee',
+  deadline: 'deadline', exam_date: 'examination date', eligibility: 'eligibility', fee: 'fee',
   time: 'time', instruction: 'instruction', general: 'general',
 };
 
@@ -134,7 +134,7 @@ export function nextStepsAnswer(report: Report, reviewed: ReadonlySet<string> = 
 
 export function helpAnswer(): ChatAnswer {
   const answer = base('help', 'Questions this workbench can answer');
-  answer.paragraphs.push('Ask about recorded deadline, fee, eligibility, time, or instruction changes; unmatched text; possible changes needing review; or PDF text coverage.');
+  answer.paragraphs.push('Ask about recorded deadline, examination-date, fee, eligibility, time, or instruction changes; unmatched text; possible changes needing review; or PDF text coverage.');
   answer.bullets = [
     'Which application deadlines changed?',
     'What is different about the fee?',
@@ -176,7 +176,7 @@ export function overviewAnswer(report: Report, limited = false, omitted = 0): Ch
     confirmed_change: 0, possible_change: 0, contradiction: 0, missing_information: 0,
   };
   const categories: Record<FindingCategory, number> = {
-    deadline: 0, eligibility: 0, fee: 0, time: 0, instruction: 0, general: 0,
+    deadline: 0, exam_date: 0, eligibility: 0, fee: 0, time: 0, instruction: 0, general: 0,
   };
   for (const finding of report.findings) {
     statuses[finding.status] += 1;
@@ -213,7 +213,14 @@ function summarizeFieldChanges(finding: Finding, intent: QueryIntent): string[] 
   const fieldChanges = finding.field_changes.filter(change =>
     !intent.valueRequested || change.kind === intent.valueRequested);
   return fieldChanges.slice(0, 3).map(change => {
-    const source = change.kind === 'date' ? 'date' : change.kind === 'time' ? 'time' : 'amount';
+    const source = {
+      date: 'date',
+      time: 'time',
+      amount: 'amount',
+      percentage: 'percentage',
+      age: 'age',
+      modality: 'instruction modality',
+    }[change.kind];
     const outcome = change.outcome === 'changed' ? 'different recorded values' :
       change.outcome === 'same_value' ? 'same parsed value' : 'uncertain interpretation';
     return `${source}: original “${quotedExcerpt(change.original.raw, 75)}”; revised “${quotedExcerpt(change.revised.raw, 75)}” (${outcome}).`;
@@ -326,8 +333,9 @@ function failureAnswer(index: ChatIndex, query: QueryIntent): ChatAnswer {
 
 const COUNT_PROMPT_TERMS = new Set(['many', 'number', 'count', 'total', 'case', 'cases', 'item', 'items']);
 const COUNT_BROAD_TERMS = new Set([
-  'deadline', 'fee', 'eligibility', 'time', 'instruction', 'general', 'date',
-  'amount', 'review', 'possible', 'confirmed', 'missing', 'unmatched', 'statement',
+  'deadline', 'exam', 'examination', 'fee', 'eligibility', 'time', 'instruction', 'general', 'date',
+  'amount', 'percentage', 'percent', 'age', 'modality', 'mandatory', 'compulsory',
+  'required', 'optional', 'permitted', 'allowed', 'prohibited', 'review', 'possible', 'confirmed', 'missing', 'unmatched', 'statement',
   'contradiction', 'conflicting', 'information', 'change', 'old', 'revised',
 ]);
 

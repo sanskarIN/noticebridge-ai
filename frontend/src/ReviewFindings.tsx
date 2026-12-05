@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { Evidence, Finding, FindingCategory, Report, ValueChange } from './comparison';
+import type { Evidence, Finding, FindingCategory, ImpactSummary, Report, ValueChange } from './comparison';
 import { reviewPriorities } from './reviewPriority';
 
 const PAGE_SIZE = 20;
@@ -39,7 +39,7 @@ const statuses: Record<Finding['status'], string> = {
 };
 
 const categories: Record<FindingCategory, string> = {
-  deadline: 'Deadline', eligibility: 'Eligibility', fee: 'Fee',
+  deadline: 'Deadline', exam_date: 'Examination date', eligibility: 'Eligibility', fee: 'Fee',
   time: 'Time', instruction: 'Instruction', general: 'General',
 };
 
@@ -47,6 +47,9 @@ const valueKinds: Record<ValueChange['kind'], string> = {
   date: 'Date',
   amount: 'Amount',
   time: 'Time',
+  percentage: 'Percentage',
+  age: 'Age',
+  modality: 'Instruction modality',
 };
 
 const valueOutcomes: Record<ValueChange['outcome'], string> = {
@@ -122,6 +125,15 @@ export default function ReviewFindings({ report, checked, onCheck, onOpen, onCom
     new Map(report.checklist.map(item => [item.finding_id, item])), [report.checklist]
   );
   const reviewable = useMemo(() => new Set(checklist.keys()), [checklist]);
+  const impacts = useMemo(() => {
+    const grouped = new Map<string, ImpactSummary[]>();
+    for (const impact of report.impact_summaries ?? []) {
+      const existing = grouped.get(impact.finding_id) ?? [];
+      existing.push(impact);
+      grouped.set(impact.finding_id, existing);
+    }
+    return grouped;
+  }, [report.impact_summaries]);
   const pendingPriorities = useMemo(
     () => reviewPriorities(report.findings, reviewable, checked),
     [report.findings, reviewable, checked],
@@ -238,6 +250,7 @@ export default function ReviewFindings({ report, checked, onCheck, onOpen, onCom
     <div className="findings-list">{shown.map(({ finding, evidence }) => {
       const task = checklist.get(finding.id);
       const changed = finding.field_changes.filter(delta => delta.outcome === 'changed');
+      const findingImpacts = impacts.get(finding.id) ?? [];
       const { original, revised } = finding;
       return <article className="finding" key={finding.id} id={`finding-${finding.id}`} tabIndex={-1}>
         <div className="finding-header">
@@ -252,6 +265,14 @@ export default function ReviewFindings({ report, checked, onCheck, onOpen, onCom
           </span>}
         </div>
         <p className="finding-summary">{finding.summary_en}</p>
+        {findingImpacts.length > 0 && <div className="impact-summary" aria-label="Structured change impact">
+          <b>Change impact</b>
+          {findingImpacts.map((impact, index) => <p key={`${impact.kind}-${index}`}>
+            <span>{impact.summary_en}</span>
+            <small>Source: {impact.original_filename} p.{impact.original_page} →{' '}
+              {impact.revised_filename} p.{impact.revised_page}</small>
+          </p>)}
+        </div>}
         {finding.field_changes.length > 0 && <div className="value-changes">
           <b>{t.values}</b>
           {finding.field_changes.map((delta, i) => <p key={i}>

@@ -20,6 +20,13 @@ IN_MEMORY_SPOOL_BYTES = 1024 * 1024
 REPLAY_CHUNK_BYTES = 64 * 1024
 MAX_RECEIVE_SECONDS = 90
 MAX_ACTIVE_COMPARE_REQUESTS = 8
+SECURITY_RESPONSE_HEADERS = {
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+    "X-Frame-Options": "DENY",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+}
 
 # Keep the API's CORS policy and the upload guard aligned. CORS alone does
 # not prevent an attacker-controlled page from submitting a simple multipart
@@ -69,10 +76,7 @@ class CompareBodyLimit:
         response = JSONResponse(
             {"detail": detail},
             status_code=status,
-            headers={
-                "Cache-Control": "no-store",
-                "X-Content-Type-Options": "nosniff",
-            },
+            headers=SECURITY_RESPONSE_HEADERS,
         )
         await response(scope, receive, send)
 

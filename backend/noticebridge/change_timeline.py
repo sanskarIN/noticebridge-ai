@@ -39,8 +39,10 @@ METHOD_OPTIONS = frozenset(
     }
 )
 CHANGE_OUTCOMES = frozenset({"changed", "same_value", "uncertain"})
-VALUE_KINDS = frozenset({"date", "time", "amount"})
-REVIEW_CATEGORIES = frozenset({"deadline", "fee", "time", "eligibility", "instruction", "general"})
+VALUE_KINDS = frozenset({"date", "time", "amount", "percentage", "age", "modality"})
+REVIEW_CATEGORIES = frozenset(
+    {"deadline", "exam_date", "fee", "time", "eligibility", "instruction", "general"}
+)
 ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$", re.ASCII)
 CLOCK = re.compile(r"^(?:[01]\d|2[0-3]):[0-5]\d$", re.ASCII)
 AMOUNT = re.compile(r"^INR (?:0|[1-9]\d*)\.\d{2}$", re.ASCII)
@@ -140,6 +142,21 @@ def _valid_canonical(kind: str, value: Any) -> bool:
             return value_decimal.is_finite() and value_decimal >= 0
         except InvalidOperation:
             return False
+    if kind == "percentage":
+        try:
+            value_decimal = Decimal(value)
+            return value_decimal.is_finite() and 0 <= value_decimal <= 100
+        except InvalidOperation:
+            return False
+    if kind == "age":
+        return (
+            value.isascii()
+            and value.isdigit()
+            and str(int(value)) == value
+            and int(value) <= 150
+        )
+    if kind == "modality":
+        return value in {"required", "permitted", "optional", "prohibited"}
     return False
 
 
@@ -242,6 +259,16 @@ def _reasons(
         result.append(
             "A calendar date does not establish applicability, scope or an exact cutoff time."
         )
+    if value.value_kind in {"percentage", "age"}:
+        result.append(
+            "A changed eligibility value does not establish whether the criterion "
+            "is applicable, stricter or easier."
+        )
+    if value.value_kind == "modality":
+        result.append(
+            "A changed modal word does not establish legal force or whether the "
+            "instruction applies to this user."
+        )
     return tuple(result[:MAX_REVIEW_NOTES])
 
 
@@ -256,7 +283,7 @@ def _priority(
         return "high_review"
     if finding.status != "confirmed_change":
         return "high_review"
-    if value.value_kind == "date":
+    if value.value_kind in {"date", "percentage", "age", "modality"}:
         return "high_review"
     return "standard_review"
 
@@ -316,6 +343,9 @@ def _event(
         "date": "date_delta_review",
         "amount": "fee_delta_review",
         "time": "time_delta_review",
+        "percentage": "eligibility_percentage_review",
+        "age": "eligibility_age_review",
+        "modality": "instruction_modality_review",
     }[value.value_kind]
     if value.outcome == "same_value":
         event_type = "same_syntactic_value_review"

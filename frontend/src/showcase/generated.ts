@@ -231,6 +231,38 @@ export default {
         ]
       }
     ],
+    "impact_summaries": [
+      {
+        "finding_id": "f1",
+        "category": "deadline",
+        "kind": "date",
+        "direction": "earlier",
+        "magnitude": "6",
+        "unit": "days",
+        "summary_en": "Deadline moved 6 days earlier.",
+        "original_value": "19 December 2026",
+        "revised_value": "13 December 2026",
+        "original_filename": "original-fictional-notice.pdf",
+        "original_page": 1,
+        "revised_filename": "revised-fictional-notice.pdf",
+        "revised_page": 1
+      },
+      {
+        "finding_id": "f2",
+        "category": "fee",
+        "kind": "amount",
+        "direction": "decreased",
+        "magnitude": "150.00",
+        "unit": "INR",
+        "summary_en": "Fee decreased by INR 150.00.",
+        "original_value": "Rs. 500",
+        "revised_value": "Rs. 350",
+        "original_filename": "original-fictional-notice.pdf",
+        "original_page": 1,
+        "revised_filename": "revised-fictional-notice.pdf",
+        "revised_page": 1
+      }
+    ],
     "checklist": [
       {
         "description_en": "Verify the deadline statement with the official issuer.",

@@ -50,12 +50,14 @@ OCR_TOTAL_RE = re.compile(
     r"transcription can be inaccurate and needs manual checking$"
 )
 CROSS_PAGE_RE = re.compile(
-    r"^(original|revised): differing dates under a repeated deadline label "
+    r"^(original|revised): differing dates under a repeated "
+    r"(deadline|examination date) label "
     r"on pages ((?:[1-9][0-9]{0,2})(?:, [1-9][0-9]{0,2})*); "
     r"verify whether they concern the same requirement$"
 )
 CROSS_PAGE_OVERFLOW_RE = re.compile(
-    r"^(original|revised): ([1-9][0-9]{0,4}) additional repeated deadline labels need review$"
+    r"^(original|revised): ([1-9][0-9]{0,4}) additional repeated "
+    r"(?:deadline|date) labels need review$"
 )
 
 
@@ -110,7 +112,7 @@ def warning_supported(
         ) == documents[role].ocr_page_count
     match = CROSS_PAGE_RE.fullmatch(message)
     if match:
-        role, pages = match.groups()
+        role, _label, pages = match.groups()
         numbers = [int(value) for value in pages.split(", ")]
         return (
             len(numbers) >= 2

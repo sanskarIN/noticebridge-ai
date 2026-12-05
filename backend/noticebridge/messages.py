@@ -7,6 +7,7 @@ before displaying or exporting the result.
 
 HINDI_CATEGORY = {
     "deadline": "अंतिम तिथि",
+    "exam_date": "परीक्षा तिथि",
     "eligibility": "पात्रता",
     "fee": "शुल्क",
     "time": "समय",

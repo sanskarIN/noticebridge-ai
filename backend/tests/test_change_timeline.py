@@ -222,6 +222,73 @@ def test_multiple_value_changes_from_same_finding_keep_separate_identity():
     assert len({e["event_id"] for e in timeline["events"]}) == 2
 
 
+def test_policy_value_kinds_remain_review_only_timeline_events():
+    percentage = item(
+        "percentage",
+        "60",
+        "65",
+        original_raw="60%",
+        revised_raw="65%",
+    )
+    age = item("age", "18", "21", original_raw="18 years", revised_raw="21 years")
+    modality = item(
+        "modality",
+        "required",
+        "permitted",
+        original_raw="must",
+        revised_raw="may",
+    )
+    source = report(
+        finding("f1", category="eligibility", delta=percentage),
+        finding("f2", category="eligibility", delta=age),
+        finding("f3", category="instruction", delta=modality),
+    )
+    events = timeline_from_report(source)["events"]
+    assert [event["event_type"] for event in events] == [
+        "eligibility_percentage_review",
+        "eligibility_age_review",
+        "instruction_modality_review",
+    ]
+    assert all(event["review_priority"] == "high_review" for event in events)
+    assert all(event["human_review_required"] for event in events)
+    assert any("stricter" in reason for reason in events[0]["review_reasons"])
+    assert any("legal force" in reason for reason in events[2]["review_reasons"])
+
+
+def test_exam_date_is_supported_without_becoming_official_calendar():
+    source = report(
+        finding(
+            category="exam_date",
+            delta=item(
+                "date",
+                "2027-05-01",
+                "2027-05-03",
+                original_raw="1 May 2027",
+                revised_raw="3 May 2027",
+            ),
+        )
+    )
+    timeline = timeline_from_report(source)
+    assert timeline["events"][0]["calendar_day_delta"] == 2
+    assert timeline["events"][0]["category"] == "exam_date"
+    assert timeline["is_official_calendar"] is False
+
+
+def test_policy_canonical_values_are_strictly_validated():
+    assert _valid_canonical("percentage", "0")
+    assert _valid_canonical("percentage", "72.50")
+    assert _valid_canonical("percentage", "100")
+    assert not _valid_canonical("percentage", "100.01")
+    assert not _valid_canonical("percentage", "-1")
+    assert _valid_canonical("age", "0")
+    assert _valid_canonical("age", "150")
+    assert not _valid_canonical("age", "151")
+    assert not _valid_canonical("age", "018")
+    for value in ("required", "permitted", "optional", "prohibited"):
+        assert _valid_canonical("modality", value)
+    assert not _valid_canonical("modality", "mandatory")
+
+
 def test_canonical_date_is_validated_as_calendar_date_not_just_regex():
     assert _valid_canonical("date", "2026-02-28")
     assert not _valid_canonical("date", "2026-02-29")
