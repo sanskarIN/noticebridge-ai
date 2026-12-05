@@ -10,6 +10,7 @@ from .amendments import (
     original_statement,
     revised_amendment,
 )
+from .boilerplate import consume_repeated_margin_boilerplate
 from .classification import SPACE, category_for, normalize
 from .extract import ExtractedDocument
 from .facts import (
@@ -180,6 +181,7 @@ def compare_documents(old: ExtractedDocument, new: ExtractedDocument) -> Compari
     # exact 1-to-2 / 2-to-1 native-text reflows before value masking or fuzzy
     # matching; uncertain reflow remains visible for human review.
     consume_exact_reflow_matches(old, new, unmatched_old, unmatched_new)
+    consume_repeated_margin_boilerplate(old, new, unmatched_old, unmatched_new)
 
     # Pass two: use matching labels with masked values, but explicitly mark
     # duplicates as ambiguous. Repeated "Deadline" rows can mean different
