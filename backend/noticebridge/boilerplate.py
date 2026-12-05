@@ -17,10 +17,10 @@ from collections import defaultdict
 from .classification import category_for, normalize
 from .extract import ExtractedDocument
 from .facts import (
+    AGE_TOKEN,
     AMOUNT_TOKEN,
     CLOCK_TOKEN,
     DATE_TOKEN,
-    AGE_TOKEN,
     MODALITY_TOKEN,
     PERCENT_TOKEN,
 )

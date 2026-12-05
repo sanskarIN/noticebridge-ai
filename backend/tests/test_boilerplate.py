@@ -9,7 +9,7 @@ from noticebridge.models import Evidence, ExtractedLine
 
 def _multi_page(header: str, pages: int, *, body: str = "Body text") -> bytes:
     doc = fitz.open()
-    for page_number in range(1, pages + 1):
+    for _page_number in range(1, pages + 1):
         page = doc.new_page(width=595, height=842)
         page.insert_text((45, 42), header, fontsize=10)
         page.insert_text((45, 190), body, fontsize=12)
