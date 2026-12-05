@@ -334,8 +334,8 @@ function failureAnswer(index: ChatIndex, query: QueryIntent): ChatAnswer {
 const COUNT_PROMPT_TERMS = new Set(['many', 'number', 'count', 'total', 'case', 'cases', 'item', 'items']);
 const COUNT_BROAD_TERMS = new Set([
   'deadline', 'exam', 'examination', 'fee', 'eligibility', 'time', 'instruction', 'general', 'date',
-  'amount', 'percentage', 'percent', 'age', 'modality', 'mandatory', 'optional',
-  'permitted', 'prohibited', 'review', 'possible', 'confirmed', 'missing', 'unmatched', 'statement',
+  'amount', 'percentage', 'percent', 'age', 'modality', 'mandatory', 'compulsory',
+  'required', 'optional', 'permitted', 'allowed', 'prohibited', 'review', 'possible', 'confirmed', 'missing', 'unmatched', 'statement',
   'contradiction', 'conflicting', 'information', 'change', 'old', 'revised',
 ]);
 

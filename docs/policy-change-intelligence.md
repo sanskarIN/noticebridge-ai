@@ -46,3 +46,14 @@ never receive a confirmed eligibility or instruction impact.
 
 Every impact keeps the finding ID, old and revised raw values, filenames, and exact page
 numbers so the reviewer can return to the source before acting.
+
+
+## Negated instruction wording
+
+Negation is matched before its positive keyword so substring matching cannot invert a
+rule. `not mandatory` and `not compulsory` are treated as optional wording, while
+`not optional` is treated as required wording. `not prohibited` is deliberately
+left syntactically ambiguous rather than being upgraded to affirmative permission.
+
+An ambiguous modality can still be paired for source review, but its structured field
+outcome remains uncertain and it receives no confirmed impact summary.

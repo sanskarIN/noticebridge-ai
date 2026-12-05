@@ -91,6 +91,7 @@ CATEGORIES = (
             "submit",
             "required",
             "mandatory",
+            "compulsory",
             "optional",
             "prohibited",
             "permitted",

@@ -8,6 +8,7 @@ from dataclasses import dataclass
 
 import pymupdf as fitz
 
+from .continuations import join_label_value_continuations
 from .image_coverage import has_unchecked_image
 from .models import DocumentSummary, Evidence, ExtractedLine
 from .table_rows import join_ruled_value_rows
@@ -300,6 +301,10 @@ def extract_pdf(
                     lines[page_start:],
                     max_quote_length=MAX_LINE_CHARACTERS,
                     warnings=warnings,
+                )
+                lines[page_start:] = join_label_value_continuations(
+                    lines[page_start:],
+                    max_quote_length=MAX_LINE_CHARACTERS,
                 )
             if skipped_boxes:
                 warnings.append(

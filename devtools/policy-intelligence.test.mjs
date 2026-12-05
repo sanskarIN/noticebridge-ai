@@ -28,6 +28,12 @@ test('instruction modality questions remain instruction-scoped', () => {
   assert.equal(intent.valueRequested, 'modality');
 });
 
+test('compulsory wording is recognized as an instruction modality question', () => {
+  const intent = parseIntent('Did the certificate become compulsory?');
+  assert.equal(intent.category, 'instruction');
+  assert.equal(intent.valueRequested, 'modality');
+});
+
 test('eligibility answers label percentage values instead of generic amounts', () => {
   const source = report([
     finding({
