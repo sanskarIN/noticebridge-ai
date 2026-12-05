@@ -26,7 +26,10 @@ def _extract(payload: bytes, role: str):
 def test_extra_unchanged_repeated_header_and_footer_do_not_create_findings():
     old = _extract(_multi_page("Example Recruitment Board", 4), "original")
     new = _extract(_multi_page("Example Recruitment Board", 3), "revised")
-    assert compare_documents(old, new).findings == []
+    findings = compare_documents(old, new).findings
+    # The surplus body passage remains reviewable; only repeated page chrome
+    # is suppressed.
+    assert [finding.original.text for finding in findings if finding.original] == ["Body text"]
 
 
 def test_changed_repeated_header_remains_visible():

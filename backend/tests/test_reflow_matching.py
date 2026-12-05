@@ -178,8 +178,8 @@ def test_line_reflow_never_crosses_pdf_pages():
 
     new_doc = fitz.open()
     first = new_doc.new_page()
-    second = new_doc.new_page()
     first.insert_text((60, 80), "Candidates must submit photo", fontsize=12)
+    second = new_doc.new_page()
     second.insert_text((60, 80), "and identity card", fontsize=12)
     new_payload = new_doc.tobytes()
     new_doc.close()
