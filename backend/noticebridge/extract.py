@@ -110,12 +110,15 @@ def _page_navigation_line(
         return False
 
     source_height = width if rotation in (90, 270) else height
-    decorated = (
-        normalized.casefold().startswith("page")
-        or match["total"] is not None
-        or normalized.startswith(("-", "–", "—"))
-        or normalized.endswith(("-", "–", "—"))
+    has_page_word = normalized.casefold().startswith("page")
+    dash_wrapped = normalized.startswith(("-", "–", "—")) or normalized.endswith(
+        ("-", "–", "—")
     )
+    # "Page 1" alone can be substantive wording in a small/cropped layout.
+    # Require a printed total for the Page-word form before discarding it.
+    if has_page_word and match["total"] is None and not dash_wrapped:
+        return False
+    decorated = match["total"] is not None or dash_wrapped
     edge_fraction = 0.10 if decorated else 0.06
     edge = source_height * edge_fraction
     return bbox[1] <= edge or bbox[3] >= source_height - edge

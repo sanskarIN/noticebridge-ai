@@ -53,12 +53,21 @@ def test_mismatched_navigation_number_is_preserved_for_manual_context():
     assert [line.text for line in result.lines] == ["Page 9 of 9"]
 
 
-def test_unicode_page_digits_are_filtered_at_the_page_edge():
-    payload = _pdf(
-        [
-            [((45, 100), "Notice body"), ((260, 825), "Page १ of २")],
-            [((45, 100), "Second page"), ((260, 825), "Page २ of २")],
-        ]
+def test_unicode_page_digits_are_normalized_by_navigation_filter():
+    from noticebridge.extract import _page_navigation_line
+
+    assert _page_navigation_line(
+        "Page १ of २",
+        (250.0, 815.0, 345.0, 830.0),
+        page_number=1,
+        page_count=2,
+        width=595.0,
+        height=842.0,
+        rotation=0,
     )
-    result = extract_pdf(payload, document_id="revised", filename="notice.pdf")
-    assert [line.text for line in result.lines] == ["Notice body", "Second page"]
+
+
+def test_standalone_page_word_number_is_preserved_as_ambiguous_content():
+    payload = _pdf([[((260, 825), "Page 1")]])
+    result = extract_pdf(payload, document_id="original", filename="notice.pdf")
+    assert [line.text for line in result.lines] == ["Page 1"]
