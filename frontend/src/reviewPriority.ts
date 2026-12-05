@@ -25,44 +25,45 @@ function describeFinding(finding: Finding): ReviewPriority | undefined {
   }
 
   const delta = finding.field_changes.find(change => change.outcome === 'changed');
-  if (status === 'confirmed_change' && category === 'deadline' && delta?.kind === 'date' &&
-      delta.original.canonical && delta.revised.canonical) {
+  if (status === 'confirmed_change' && (category === 'deadline' || category === 'exam_date') &&
+      delta?.kind === 'date' && delta.original.canonical && delta.revised.canonical) {
     const days = (Date.parse(delta.revised.canonical) - Date.parse(delta.original.canonical)) / 86_400_000;
     if (Number.isSafeInteger(days) && days !== 0) {
       const count = Math.abs(days);
       return {
         id, rank: days < 0 ? 1 : 4,
-        title: 'Deadline moved ' + count + ' day' + (count === 1 ? '' : 's') +
-          (days < 0 ? ' earlier' : ' later'),
+        title: (category === 'exam_date' ? 'Examination date moved ' : 'Deadline moved ') +
+          count + ' day' + (count === 1 ? '' : 's') + (days < 0 ? ' earlier' : ' later'),
         detail: delta.original.raw + ' → ' + delta.revised.raw,
       };
     }
   }
 
-  if (category === 'deadline') {
+  if (category === 'deadline' || category === 'exam_date') {
+    const dateLabel = category === 'exam_date' ? 'Examination date' : 'Deadline';
     if (finding.match_method === 'explicit_amendment') {
       return {
-        id, rank: 2, title: 'Deadline amendment needs verification',
+        id, rank: 2, title: dateLabel + ' amendment needs verification',
         detail: 'The updated PDF states an amendment; confirm it with the issuer.',
       };
     }
     if (finding.field_changes.some(change => change.outcome === 'uncertain')) {
       return {
-        id, rank: 2, title: 'Deadline needs verification',
+        id, rank: 2, title: dateLabel + ' needs verification',
         detail: 'Inspect the quoted dates and confirm the intended date with the issuer.' +
           sourceCaution(finding),
       };
     }
     if (status === 'missing_information') {
       return {
-        id, rank: 3, title: 'Unmatched deadline statement',
+        id, rank: 3, title: 'Unmatched ' + dateLabel.toLowerCase() + ' statement',
         detail: 'A deadline appears in only one PDF. Do not assume it was added or withdrawn.' +
           sourceCaution(finding),
       };
     }
     if (status === 'possible_change') {
       return {
-        id, rank: 3, title: 'Possible deadline wording change',
+        id, rank: 3, title: 'Possible ' + dateLabel.toLowerCase() + ' wording change',
         detail: 'The source wording may differ without a reliably parsed date. ' +
           UNCERTAIN_SOURCE + sourceCaution(finding),
       };
@@ -144,18 +145,21 @@ function describeClockFinding(finding: Finding): ReviewPriority | undefined {
   }
 
   const isDeadline = category === 'deadline';
+  const isExamDate = category === 'exam_date';
   if (clock.outcome === 'changed' && calendar?.outcome !== 'uncertain') {
     return {
-      id, rank: isDeadline ? 1 : 5,
-      title: isDeadline ? 'Deadline time changed' : 'Scheduled time changed',
+      id, rank: isDeadline || isExamDate ? 1 : 5,
+      title: isDeadline ? 'Deadline time changed' :
+        isExamDate ? 'Examination time changed' : 'Scheduled time changed',
       detail: `${clock.original.raw} → ${clock.revised.raw}`,
     };
   }
 
   const usesOcr = [finding.original, finding.revised].some(source => source?.extraction_method === 'ocr');
   return {
-    id, rank: isDeadline ? 2 : 5,
-    title: isDeadline ? 'Deadline needs verification' : 'Scheduled time needs verification',
+    id, rank: isDeadline || isExamDate ? 2 : 5,
+    title: isDeadline ? 'Deadline needs verification' :
+      isExamDate ? 'Examination schedule needs verification' : 'Scheduled time needs verification',
     detail: usesOcr
       ? 'Check the machine transcription against the source PDF and verify the intended time.'
       : 'Inspect the quoted passages and confirm the intended date and time with the issuer.',

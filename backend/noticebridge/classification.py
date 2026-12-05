@@ -9,6 +9,21 @@ SPACE = re.compile(r"\s+")
 
 CATEGORIES = (
     (
+        "exam_date",
+        (
+            "exam date",
+            "exam dates",
+            "examination date",
+            "examination dates",
+            "date of examination",
+            "test date",
+            "test dates",
+            "date of test",
+            "assessment date",
+            "assessment dates",
+        ),
+    ),
+    (
         "deadline",
         (
             "deadline",

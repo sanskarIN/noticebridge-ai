@@ -403,3 +403,10 @@
   .upload-pair-actions { align-items: stretch; }
   .swap-sources-button { justify-content: center; width: 100%; }
 }
+
+
+/* Deterministic impact summaries: distinct from authority or confidence claims. */
+.impact-summary{margin:12px 0 16px;padding:13px 15px;border:1px solid #376b63;background:#102d34;border-radius:11px}
+.impact-summary>b{display:block;color:#9af1d8;font-size:12px;letter-spacing:.04em;text-transform:uppercase;margin-bottom:7px}
+.impact-summary p{margin:6px 0;color:#e9fff8;line-height:1.5}
+.impact-summary small{display:block;color:#9fb9bd;margin-top:2px;overflow-wrap:anywhere}

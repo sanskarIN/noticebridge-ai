@@ -8,6 +8,8 @@ FindingStatus = Literal[
     "confirmed_change", "possible_change", "contradiction", "missing_information"
 ]
 ValueKind = Literal["date", "amount", "time"]
+ImpactDirection = Literal["earlier", "later", "increased", "decreased", "changed"]
+ImpactUnit = Literal["days", "minutes", "INR"]
 
 
 class Evidence(BaseModel):
@@ -58,10 +60,28 @@ class ValueChange(BaseModel):
     outcome: Literal["changed", "same_value", "uncertain"]
 
 
+class ImpactSummary(BaseModel):
+    """Deterministic consequence summary linked back to one evidence finding."""
+
+    finding_id: str
+    category: Literal["deadline", "exam_date", "fee", "time"]
+    kind: ValueKind
+    direction: ImpactDirection
+    magnitude: str | None = None
+    unit: ImpactUnit | None = None
+    summary_en: str
+    original_value: str
+    revised_value: str
+    original_filename: str
+    original_page: int = Field(ge=1)
+    revised_filename: str
+    revised_page: int = Field(ge=1)
+
+
 class Finding(BaseModel):
     id: str
     status: FindingStatus
-    category: Literal["deadline", "eligibility", "fee", "time", "instruction", "general"]
+    category: Literal["deadline", "exam_date", "eligibility", "fee", "time", "instruction", "general"]
     summary_en: str
     summary_hi: str
     original: Evidence | None = None
@@ -85,6 +105,7 @@ class ChecklistItem(BaseModel):
 class ComparisonReport(BaseModel):
     documents: list[DocumentSummary]
     findings: list[Finding]
+    impact_summaries: list[ImpactSummary] = Field(default_factory=list)
     checklist: list[ChecklistItem]
     warnings: list[str]
     text_coverage: Literal["all_pages_have_text", "partial", "inconclusive"] = "inconclusive"

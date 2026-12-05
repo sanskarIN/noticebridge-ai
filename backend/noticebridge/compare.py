@@ -21,6 +21,7 @@ from .facts import (
     field_changes,
     single_clock_token,
 )
+from .impact import build_impact_summaries
 from .matching import StatementKey, fuzzy_proposals
 from .messages import SUMMARY_MESSAGES, review_messages
 from .models import ChecklistItem, ComparisonReport, Evidence, Finding, ValueChange
@@ -56,7 +57,7 @@ def has_competing_values(text: str, category: str) -> bool:
     An identical masked context is insufficient to choose which printed date,
     amount or clock actually applies. The raw passage remains reviewable.
     """
-    if category == "deadline" and len(date_tokens(text)) > 1:
+    if category in ("deadline", "exam_date") and len(date_tokens(text)) > 1:
         return True
     if category == "fee" and len(amount_tokens(text)) > 1:
         return True
@@ -68,12 +69,12 @@ def has_competing_values(text: str, category: str) -> bool:
 
 def anchor(text: str, category: str, *, mask_clock: bool = True) -> str:
     """Mask expected values while keeping dates of scheduled events and other scope."""
-    if mask_clock and category in ("deadline", "time"):
+    if mask_clock and category in ("deadline", "exam_date", "time"):
         clock = single_clock_token(text)
         if clock is not None:
             text = text[: clock.start()] + " [time] " + text[clock.end() :]
     value = normalize(text)
-    if category == "deadline":
+    if category in ("deadline", "exam_date"):
         value = DATE_TOKEN.sub(" [date] ", value)
     elif category == "fee":
         value = AMOUNT_TOKEN.sub(" [amount] ", value)
@@ -290,17 +291,17 @@ def compare_documents(old: ExtractedDocument, new: ExtractedDocument) -> Compari
     # duplicate labels with conflicting unambiguous calendar dates are marked
     # contradictions. Cross-page differences remain explicit review warnings.
     for document, keys in ((old, old_keys), (new, new_keys)):
-        grouped: dict[str, list[tuple[str, Evidence]]] = defaultdict(list)
+        grouped: dict[tuple[str, str], list[tuple[str, Evidence]]] = defaultdict(list)
         cross_page_warnings = 0
         for line, (category, _) in zip(document.lines, keys, strict=True):
-            if category != "deadline" or line.evidence.extraction_method != "native":
+            if category not in {"deadline", "exam_date"} or line.evidence.extraction_method != "native":
                 continue
             dates = date_tokens(line.text)
             if len(dates) == 1 and dates[0].canonical is not None:
                 # Keep clock labels distinct for the existing calendar-date conflict rule.
-                context = anchor(line.text, "deadline", mask_clock=False)
-                grouped[context].append((dates[0].canonical, line.evidence))
-        for records in grouped.values():
+                context = anchor(line.text, category, mask_clock=False)
+                grouped[(category, context)].append((dates[0].canonical, line.evidence))
+        for (group_category, _), records in grouped.items():
             if len({value for value, _ in records}) < 2:
                 continue
             by_page: dict[int, list[tuple[str, Evidence]]] = defaultdict(list)
@@ -319,7 +320,7 @@ def compare_documents(old: ExtractedDocument, new: ExtractedDocument) -> Compari
                     Finding(
                         id=f"f{len(findings) + 1}",
                         status="contradiction",
-                        category="deadline",
+                        category=group_category,
                         summary_en=SUMMARY_MESSAGES["contradiction"][0],
                         summary_hi=SUMMARY_MESSAGES["contradiction"][1],
                         supporting_evidence=[first_evidence, different],
@@ -342,7 +343,7 @@ def compare_documents(old: ExtractedDocument, new: ExtractedDocument) -> Compari
             )
 
     for finding in findings:
-        if finding.category in {"deadline", "eligibility", "fee", "time", "instruction"}:
+        if finding.category in {"deadline", "exam_date", "eligibility", "fee", "time", "instruction"}:
             checklist.append(
                 ChecklistItem(
                     description_en=review_messages(finding.category)[0],
@@ -353,6 +354,7 @@ def compare_documents(old: ExtractedDocument, new: ExtractedDocument) -> Compari
     return ComparisonReport(
         documents=[old.summary, new.summary],
         findings=findings,
+        impact_summaries=build_impact_summaries(findings),
         checklist=checklist,
         warnings=warnings,
         text_coverage=coverage,

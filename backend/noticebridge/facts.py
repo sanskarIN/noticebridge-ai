@@ -270,11 +270,11 @@ def field_changes(
 ) -> list[ValueChange]:
     """Return auditable field deltas, not semantic or authority conclusions."""
     token_sets: list[tuple[ValueKind, list[ParsedValue], list[ParsedValue]]] = []
-    if category == "deadline":
+    if category in ("deadline", "exam_date"):
         token_sets.append(("date", date_tokens(original), date_tokens(revised)))
     if category == "fee":
         token_sets.append(("amount", amount_tokens(original), amount_tokens(revised)))
-    if category in ("deadline", "time"):
+    if category in ("deadline", "exam_date", "time"):
         old_clock, new_clock = single_clock_token(original), single_clock_token(revised)
         if old_clock is not None and new_clock is not None:
             token_sets.append(("time", [parse_clock(old_clock)], [parse_clock(new_clock)]))
