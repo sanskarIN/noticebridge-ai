@@ -33,6 +33,8 @@ CATEGORIES = (
             "closing date",
             "due date",
             "apply by",
+            "submit by",
+            "register by",
             "last day to apply",
             "last day for submission",
             "final date for submission",
@@ -45,7 +47,21 @@ CATEGORIES = (
     ),
     (
         "eligibility",
-        ("eligib", "ineligib", "qualification", "required degree", "पात्रता", "योग्यता"),
+        (
+            "eligib",
+            "ineligib",
+            "qualification",
+            "required degree",
+            "minimum age",
+            "maximum age",
+            "max age",
+            "age limit",
+            "minimum percentage",
+            "minimum marks",
+            "qualifying marks",
+            "पात्रता",
+            "योग्यता",
+        ),
     ),
     ("fee", ("application fee", "fees", "fee", "payment", "शुल्क", "फीस")),
     (
@@ -67,7 +83,24 @@ CATEGORIES = (
             "समय",
         ),
     ),
-    ("instruction", ("must", "submit", "required", "instruction", "अनिवार्य", "जमा करें")),
+    (
+        "instruction",
+        (
+            "must",
+            "shall",
+            "submit",
+            "required",
+            "mandatory",
+            "optional",
+            "prohibited",
+            "permitted",
+            "not permitted",
+            "not allowed",
+            "instruction",
+            "अनिवार्य",
+            "जमा करें",
+        ),
+    ),
 )
 
 

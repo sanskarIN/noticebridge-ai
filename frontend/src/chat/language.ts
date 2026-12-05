@@ -89,9 +89,15 @@ export const CATEGORY_TERMS: Record<FindingCategory, readonly string[]> = {
   exam_date: ['exam date', 'exam dates', 'examination date', 'examination dates',
     'test date', 'test dates', 'assessment date', 'assessment dates'],
   fee: ['fee', 'fees', 'payment', 'charge', 'cost', 'amount'],
-  eligibility: ['eligibility', 'eligible', 'qualification', 'requirements', 'criteria'],
+  eligibility: [
+    'eligibility', 'eligible', 'qualification', 'requirements', 'criteria',
+    'minimum age', 'maximum age', 'age limit', 'minimum percentage', 'minimum marks',
+  ],
   time: ['time', 'timing', 'hours', 'clock', 'am', 'pm'],
-  instruction: ['instruction', 'instructions', 'procedure', 'how to', 'submit', 'apply'],
+  instruction: [
+    'instruction', 'instructions', 'procedure', 'how to', 'submit', 'apply',
+    'mandatory', 'optional', 'prohibited', 'permitted', 'must', 'shall',
+  ],
   general: [],
 };
 

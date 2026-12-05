@@ -16,10 +16,14 @@ from .facts import (
     AMOUNT_TOKEN,
     CLOCK_TOKEN,
     DATE_TOKEN,
+    age_tokens,
     amount_tokens,
     date_tokens,
     field_changes,
+    modality_tokens,
+    percentage_tokens,
     single_clock_token,
+    single_modality_token,
 )
 from .impact import build_impact_summaries
 from .matching import StatementKey, fuzzy_proposals
@@ -61,8 +65,14 @@ def has_competing_values(text: str, category: str) -> bool:
         return True
     if category == "fee" and len(amount_tokens(text)) > 1:
         return True
+    if category == "eligibility" and (
+        len(percentage_tokens(text)) > 1 or len(age_tokens(text)) > 1
+    ):
+        return True
+    if category == "instruction" and len(modality_tokens(text)) > 1:
+        return True
     return (
-        category in ("deadline", "time")
+        category in ("deadline", "exam_date", "time")
         and sum(token["clock"] is not None for token in CLOCK_TOKEN.finditer(text)) > 1
     )
 
@@ -73,6 +83,10 @@ def anchor(text: str, category: str, *, mask_clock: bool = True) -> str:
         clock = single_clock_token(text)
         if clock is not None:
             text = text[: clock.start()] + " [time] " + text[clock.end() :]
+    if category == "instruction":
+        modality = single_modality_token(text)
+        if modality is not None:
+            text = text[: modality.start()] + " [modality] " + text[modality.end() :]
     value = normalize(text)
     if category in ("deadline", "exam_date"):
         value = DATE_TOKEN.sub(" [date] ", value)

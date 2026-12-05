@@ -1,0 +1,68 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import { answerQuestion } from '../frontend/src/chat/answers.ts';
+import { buildChatIndex } from '../frontend/src/chat/index.ts';
+import { parseIntent } from '../frontend/src/chat/intent.ts';
+import { finding, report, valueChange } from './chat-fixtures.mjs';
+
+test('examination-date questions map to the first-class category', () => {
+  const intent = parseIntent('Which examination dates changed?');
+  assert.equal(intent.category, 'exam_date');
+  assert.equal(intent.valueRequested, 'date');
+});
+
+test('eligibility percentage and age questions request structured values', () => {
+  const percentage = parseIntent('Did the minimum percentage change?');
+  assert.equal(percentage.category, 'eligibility');
+  assert.equal(percentage.valueRequested, 'percentage');
+
+  const age = parseIntent('What changed in the age limit?');
+  assert.equal(age.category, 'eligibility');
+  assert.equal(age.valueRequested, 'age');
+});
+
+test('instruction modality questions remain instruction-scoped', () => {
+  const intent = parseIntent('Did the instruction become optional?');
+  assert.equal(intent.category, 'instruction');
+  assert.equal(intent.valueRequested, 'modality');
+});
+
+test('eligibility answers label percentage values instead of generic amounts', () => {
+  const source = report([
+    finding({
+      id: 'f1',
+      category: 'eligibility',
+      original: 'Eligibility: minimum percentage 60%.',
+      revised: 'Eligibility: minimum percentage 65%.',
+      fieldChanges: [valueChange('percentage', '60%', '65%')],
+    }),
+  ]);
+  const answer = answerQuestion(
+    buildChatIndex(source),
+    'What changed about the minimum percentage?',
+  );
+  assert.deepEqual(answer.findingIds, ['f1']);
+  assert.match(answer.bullets[0], /percentage: original/);
+  assert.doesNotMatch(answer.bullets[0], /amount: original/);
+  assert.equal(answer.citations.length, 2);
+});
+
+test('instruction answers expose modality syntax without authority claims', () => {
+  const source = report([
+    finding({
+      id: 'f1',
+      category: 'instruction',
+      original: 'Candidates must upload the certificate.',
+      revised: 'Candidates may upload the certificate.',
+      fieldChanges: [valueChange('modality', 'must', 'may')],
+    }),
+  ]);
+  const answer = answerQuestion(
+    buildChatIndex(source),
+    'Did the instruction become permitted?',
+  );
+  assert.deepEqual(answer.findingIds, ['f1']);
+  assert.match(answer.bullets[0], /instruction modality: original/);
+  assert.match(answer.limitation, /not a verified official notice/);
+});

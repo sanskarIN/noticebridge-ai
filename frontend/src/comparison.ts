@@ -13,7 +13,7 @@ export type Evidence = {
 };
 
 type ParsedValue = {
-  kind: 'date' | 'amount' | 'time';
+  kind: 'date' | 'amount' | 'time' | 'percentage' | 'age' | 'modality';
   raw: string;
   canonical: string | null;
   confidence: 'parsed' | 'ambiguous' | 'invalid';
@@ -29,11 +29,14 @@ export type ValueChange = {
 export type FindingCategory = 'deadline' | 'exam_date' | 'eligibility' | 'fee' | 'time' | 'instruction' | 'general';
 export type ImpactSummary = {
   finding_id: string;
-  category: Extract<FindingCategory, 'deadline' | 'exam_date' | 'fee' | 'time'>;
+  category: Extract<
+    FindingCategory,
+    'deadline' | 'exam_date' | 'eligibility' | 'fee' | 'time' | 'instruction'
+  >;
   kind: ValueChange['kind'] | 'datetime';
   direction: 'earlier' | 'later' | 'increased' | 'decreased' | 'changed';
   magnitude: string | null;
-  unit: 'days' | 'minutes' | 'INR' | null;
+  unit: 'days' | 'minutes' | 'INR' | 'percentage_points' | 'years' | null;
   summary_en: string;
   original_value: string;
   revised_value: string;

@@ -50,7 +50,7 @@ export type QueryIntent = {
   requestedRole: DocumentRole | null;
   /** Only stable report finding IDs from explicit ID questions are supported. */
   findingId: string | null;
-  valueRequested: 'date' | 'amount' | 'time' | null;
+  valueRequested: 'date' | 'amount' | 'time' | 'percentage' | 'age' | 'modality' | null;
   isSpecific: boolean;
   isFollowUp: boolean;
 };

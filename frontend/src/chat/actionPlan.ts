@@ -49,8 +49,14 @@ function priorityFor(finding: Finding): ReviewPriority {
     (['deadline', 'exam_date'].includes(finding.category) &&
       finding.status !== 'confirmed_change') ||
     finding.field_changes.some(value => value.outcome === 'uncertain')) return 'first';
-  if (['deadline', 'exam_date', 'eligibility', 'fee'].includes(finding.category) ||
-    finding.match_method === 'semantic_proposal' || finding.status === 'missing_information') {
+  if (
+    ['deadline', 'exam_date', 'eligibility', 'fee'].includes(finding.category) ||
+    (finding.category === 'instruction' &&
+      finding.field_changes.some(value =>
+        value.kind === 'modality' && value.outcome === 'changed')) ||
+    finding.match_method === 'semantic_proposal' ||
+    finding.status === 'missing_information'
+  ) {
     return 'important';
   }
   return 'routine';

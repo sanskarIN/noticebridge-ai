@@ -105,6 +105,28 @@ AMOUNT_TOKEN = re.compile(
     rf")(?!{WORD_CHAR}|[.,/]\d)",
     re.IGNORECASE,
 )
+PERCENT_TOKEN = re.compile(
+    rf"(?<!{WORD_CHAR}|[+\-−])"
+    rf"(?P<percent>\d{{1,3}}(?:\.\d{{1,2}})?)\s*(?:%|percent(?:age)?)"
+    rf"(?!{WORD_CHAR})",
+    re.IGNORECASE,
+)
+AGE_TOKEN = re.compile(
+    rf"(?<!{WORD_CHAR})(?:minimum\s+age|maximum\s+age|max\s+age|age\s+limit|age)"
+    rf"\s*(?:is|of|:|-)?\s*"
+    rf"(?P<age_value>(?P<age>\d{{1,3}})(?:\s*(?:years?|yrs?))?)"
+    rf"(?!{WORD_CHAR})(?!\s*(?:[-–—]|to)\s*\d)",
+    re.IGNORECASE,
+)
+MODALITY_TOKEN = re.compile(
+    rf"(?<!{WORD_CHAR})(?P<modality>"
+    r"must\s+not|shall\s+not|may\s+not|can\s+not|cannot|"
+    r"not\s+permitted|not\s+allowed|prohibited|"
+    r"not\s+required|optional|required|mandatory|must|shall|"
+    r"permitted|allowed|may|can"
+    rf")(?!{WORD_CHAR})",
+    re.IGNORECASE,
+)
 CLOCK_SEPARATOR = r"[:：]"
 MERIDIEM = r"[ap]\.?m\.?"
 CLOCK_TOKEN = re.compile(
@@ -229,6 +251,96 @@ def parse_clock(token: re.Match[str]) -> ParsedValue:
     )
 
 
+def percentage_tokens(text: str) -> list[ParsedValue]:
+    values: list[ParsedValue] = []
+    for match in PERCENT_TOKEN.finditer(text):
+        raw = match.group(0)
+        try:
+            value = Decimal(ascii_digits(match["percent"]))
+        except InvalidOperation:
+            value = None
+        canonical = None if value is None or not 0 <= value <= 100 else format(value, "f")
+        values.append(
+            ParsedValue(
+                kind="percentage",
+                raw=raw,
+                canonical=canonical,
+                confidence="parsed" if canonical is not None else "invalid",
+            )
+        )
+    return values
+
+
+def age_tokens(text: str) -> list[ParsedValue]:
+    values: list[ParsedValue] = []
+    for match in AGE_TOKEN.finditer(text):
+        age = int(ascii_digits(match["age"]))
+        canonical = str(age) if 0 <= age <= 150 else None
+        values.append(
+            ParsedValue(
+                kind="age",
+                raw=match["age_value"],
+                canonical=canonical,
+                confidence="parsed" if canonical is not None else "invalid",
+            )
+        )
+    return values
+
+
+def _modality_matches(text: str) -> list[re.Match[str]]:
+    matches: list[re.Match[str]] = []
+    for match in MODALITY_TOKEN.finditer(text):
+        # "May" followed by a number is a calendar month, not permission.
+        if match["modality"].casefold() == "may" and re.match(
+            r"\s+\d{1,4}\b", text[match.end() :]
+        ):
+            continue
+        matches.append(match)
+    return matches
+
+
+def modality_tokens(text: str) -> list[ParsedValue]:
+    mapping = {
+        "must not": "prohibited",
+        "shall not": "prohibited",
+        "may not": "prohibited",
+        "can not": "prohibited",
+        "cannot": "prohibited",
+        "not permitted": "prohibited",
+        "not allowed": "prohibited",
+        "prohibited": "prohibited",
+        "not required": "optional",
+        "optional": "optional",
+        "required": "required",
+        "mandatory": "required",
+        "must": "required",
+        "shall": "required",
+        "permitted": "permitted",
+        "allowed": "permitted",
+        "may": "permitted",
+        "can": "permitted",
+    }
+    values: list[ParsedValue] = []
+    for match in _modality_matches(text):
+        raw = match["modality"]
+        normalized = re.sub(r"\s+", " ", raw.casefold()).strip()
+        canonical = mapping.get(normalized)
+        values.append(
+            ParsedValue(
+                kind="modality",
+                raw=raw,
+                canonical=canonical,
+                confidence="parsed" if canonical is not None else "invalid",
+            )
+        )
+    return values
+
+
+def single_modality_token(text: str) -> re.Match[str] | None:
+    matches = _modality_matches(text)
+    return matches[0] if len(matches) == 1 else None
+
+
 def amount_tokens(text: str) -> list[ParsedValue]:
     values: list[ParsedValue] = []
     for match in AMOUNT_TOKEN.finditer(text):
@@ -274,6 +386,13 @@ def field_changes(
         token_sets.append(("date", date_tokens(original), date_tokens(revised)))
     if category == "fee":
         token_sets.append(("amount", amount_tokens(original), amount_tokens(revised)))
+    if category == "eligibility":
+        token_sets.append(
+            ("percentage", percentage_tokens(original), percentage_tokens(revised))
+        )
+        token_sets.append(("age", age_tokens(original), age_tokens(revised)))
+    if category == "instruction":
+        token_sets.append(("modality", modality_tokens(original), modality_tokens(revised)))
     if category in ("deadline", "exam_date", "time"):
         old_clock, new_clock = single_clock_token(original), single_clock_token(revised)
         if old_clock is not None and new_clock is not None:

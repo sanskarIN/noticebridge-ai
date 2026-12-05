@@ -1,10 +1,13 @@
 import { canonicalToken, containsTerm } from './language.ts';
 import type { ChatIndex, QueryIntent, ScoredFinding } from './types.ts';
 
-const CATEGORY_TOKENS = new Set(['deadline', 'fee', 'eligibility', 'time', 'instruction', 'general']);
+const CATEGORY_TOKENS = new Set([
+  'deadline', 'exam_date', 'fee', 'eligibility', 'time', 'instruction', 'general',
+]);
 const BROAD_TOKENS = new Set([
   'date', 'amount', 'review', 'change', 'possible', 'confirmed', 'missing', 'old', 'revised',
-  'deadline', 'fee', 'eligibility', 'instruction', 'time',
+  'deadline', 'exam', 'examination', 'fee', 'eligibility', 'instruction', 'time',
+  'percentage', 'percent', 'age', 'modality', 'mandatory', 'optional', 'permitted', 'prohibited',
   // Conversational wording and generic policy nouns are not identifying
   // source facts; strict topic matching applies only to substantive names.
   'happen', 'happened', 'say', 'said', 'says', 'vs', 'versus', 'total',

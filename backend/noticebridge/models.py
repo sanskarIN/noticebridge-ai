@@ -7,10 +7,10 @@ from pydantic import BaseModel, Field, StrictBool
 FindingStatus = Literal[
     "confirmed_change", "possible_change", "contradiction", "missing_information"
 ]
-ValueKind = Literal["date", "amount", "time"]
-ImpactKind = Literal["date", "amount", "time", "datetime"]
+ValueKind = Literal["date", "amount", "time", "percentage", "age", "modality"]
+ImpactKind = Literal["date", "amount", "time", "datetime", "percentage", "age", "modality"]
 ImpactDirection = Literal["earlier", "later", "increased", "decreased", "changed"]
-ImpactUnit = Literal["days", "minutes", "INR"]
+ImpactUnit = Literal["days", "minutes", "INR", "percentage_points", "years"]
 
 
 class Evidence(BaseModel):
@@ -65,7 +65,7 @@ class ImpactSummary(BaseModel):
     """Deterministic consequence summary linked back to one evidence finding."""
 
     finding_id: str
-    category: Literal["deadline", "exam_date", "fee", "time"]
+    category: Literal["deadline", "exam_date", "eligibility", "fee", "time", "instruction"]
     kind: ImpactKind
     direction: ImpactDirection
     magnitude: str | None = None

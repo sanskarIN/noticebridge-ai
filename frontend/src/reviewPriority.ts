@@ -92,12 +92,30 @@ function describeFinding(finding: Finding): ReviewPriority | undefined {
       detail: UNCERTAIN_SOURCE + sourceCaution(finding),
     };
   }
+  const eligibilityValue = finding.field_changes.find(change =>
+    change.outcome === 'changed' && (change.kind === 'percentage' || change.kind === 'age'));
+  if (category === 'eligibility' && status === 'confirmed_change' && eligibilityValue) {
+    return {
+      id, rank: 3, title: 'Eligibility threshold changed',
+      detail: eligibilityValue.original.raw + ' → ' + eligibilityValue.revised.raw +
+        '. Verify how the criterion applies; this does not infer stricter or easier eligibility.',
+    };
+  }
   if (category === 'eligibility') {
     return {
       id, rank: 7,
       title: status === 'missing_information' ? 'Unmatched eligibility statement' : 'Eligibility needs review',
       detail: 'Do not infer eligibility or an exemption from the wording match. ' +
         UNCERTAIN_SOURCE + sourceCaution(finding),
+    };
+  }
+  const modality = finding.field_changes.find(change =>
+    change.kind === 'modality' && change.outcome === 'changed');
+  if (category === 'instruction' && status === 'confirmed_change' && modality) {
+    return {
+      id, rank: 2, title: 'Instruction requirement changed',
+      detail: modality.original.raw + ' → ' + modality.revised.raw +
+        '. Verify the source wording and applicability before acting.',
     };
   }
   if ((category === 'time' || category === 'instruction') &&

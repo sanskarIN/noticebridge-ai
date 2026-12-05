@@ -125,6 +125,60 @@ def _amount_impact(finding: Finding, change: ValueChange) -> ImpactSummary | Non
     )
 
 
+def _decimal_change(
+    finding: Finding,
+    change: ValueChange,
+    *,
+    label: str,
+    unit: str,
+) -> ImpactSummary | None:
+    try:
+        old = Decimal(change.original.canonical or "")
+        new = Decimal(change.revised.canonical or "")
+    except InvalidOperation:
+        return None
+    difference = new - old
+    if difference == 0:
+        return None
+    direction = "increased" if difference > 0 else "decreased"
+    magnitude = format(abs(difference).normalize(), "f")
+    unit_label = "percentage point" if unit == "percentage_points" else "year"
+    plural = "" if magnitude == "1" else "s"
+    return _summary(
+        finding,
+        kind=change.kind,
+        direction=direction,
+        magnitude=magnitude,
+        unit=unit,
+        summary=(
+            f"{label} {direction} by {magnitude} {unit_label}{plural}; "
+            "verify how the criterion applies."
+        ),
+        original_value=change.original.raw,
+        revised_value=change.revised.raw,
+    )
+
+
+def _modality_impact(finding: Finding, change: ValueChange) -> ImpactSummary | None:
+    old = change.original.canonical
+    new = change.revised.canonical
+    if old is None or new is None or old == new:
+        return None
+    return _summary(
+        finding,
+        kind="modality",
+        direction="changed",
+        magnitude=None,
+        unit=None,
+        summary=(
+            f"Instruction modality changed from {old} to {new}; "
+            "verify the instruction before acting."
+        ),
+        original_value=change.original.raw,
+        revised_value=change.revised.raw,
+    )
+
+
 def _clock_minutes(value: str) -> int | None:
     try:
         hour_text, minute_text = value.split(":", 1)
@@ -206,6 +260,22 @@ def build_impact_summaries(findings: list[Finding]) -> list[ImpactSummary]:
                 impact = _date_impact(finding, change)
             elif change.kind == "amount" and finding.category == "fee":
                 impact = _amount_impact(finding, change)
+            elif change.kind == "percentage" and finding.category == "eligibility":
+                impact = _decimal_change(
+                    finding,
+                    change,
+                    label="Eligibility percentage",
+                    unit="percentage_points",
+                )
+            elif change.kind == "age" and finding.category == "eligibility":
+                impact = _decimal_change(
+                    finding,
+                    change,
+                    label="Eligibility age value",
+                    unit="years",
+                )
+            elif change.kind == "modality" and finding.category == "instruction":
+                impact = _modality_impact(finding, change)
             elif change.kind == "time" and finding.category in {"deadline", "exam_date", "time"}:
                 impact = _time_impact(finding, change)
             if impact is not None:

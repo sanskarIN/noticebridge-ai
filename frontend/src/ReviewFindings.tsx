@@ -47,6 +47,9 @@ const valueKinds: Record<ValueChange['kind'], string> = {
   date: 'Date',
   amount: 'Amount',
   time: 'Time',
+  percentage: 'Percentage',
+  age: 'Age',
+  modality: 'Instruction modality',
 };
 
 const valueOutcomes: Record<ValueChange['outcome'], string> = {

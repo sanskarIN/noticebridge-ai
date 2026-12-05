@@ -213,7 +213,14 @@ function summarizeFieldChanges(finding: Finding, intent: QueryIntent): string[] 
   const fieldChanges = finding.field_changes.filter(change =>
     !intent.valueRequested || change.kind === intent.valueRequested);
   return fieldChanges.slice(0, 3).map(change => {
-    const source = change.kind === 'date' ? 'date' : change.kind === 'time' ? 'time' : 'amount';
+    const source = {
+      date: 'date',
+      time: 'time',
+      amount: 'amount',
+      percentage: 'percentage',
+      age: 'age',
+      modality: 'instruction modality',
+    }[change.kind];
     const outcome = change.outcome === 'changed' ? 'different recorded values' :
       change.outcome === 'same_value' ? 'same parsed value' : 'uncertain interpretation';
     return `${source}: original “${quotedExcerpt(change.original.raw, 75)}”; revised “${quotedExcerpt(change.revised.raw, 75)}” (${outcome}).`;
@@ -327,7 +334,8 @@ function failureAnswer(index: ChatIndex, query: QueryIntent): ChatAnswer {
 const COUNT_PROMPT_TERMS = new Set(['many', 'number', 'count', 'total', 'case', 'cases', 'item', 'items']);
 const COUNT_BROAD_TERMS = new Set([
   'deadline', 'exam', 'examination', 'fee', 'eligibility', 'time', 'instruction', 'general', 'date',
-  'amount', 'review', 'possible', 'confirmed', 'missing', 'unmatched', 'statement',
+  'amount', 'percentage', 'percent', 'age', 'modality', 'mandatory', 'optional',
+  'permitted', 'prohibited', 'review', 'possible', 'confirmed', 'missing', 'unmatched', 'statement',
   'contradiction', 'conflicting', 'information', 'change', 'old', 'revised',
 ]);
 
