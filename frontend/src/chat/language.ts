@@ -29,7 +29,7 @@ const STOP = new Set([
   'revised', 'latest', 'previous', 'earlier', 'old', 'version', 'changes', 'change',
   'changed', 'difference', 'differences', 'compare', 'comparison', 'find', 'found',
   'give', 'please', 'can', 'should', 'let', 'know', 'exactly', 'now', 'then', 'else',
-  'finding', 'findings', 'need', 'needs', 'human', 'checking',
+  'finding', 'findings', 'need', 'needs', 'human', 'checking', 'become', 'became',
 ]);
 
 /** Important query tokens exclude high-frequency prompt and document words. */
