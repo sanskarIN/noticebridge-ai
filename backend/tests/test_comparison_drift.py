@@ -171,11 +171,13 @@ def test_policy_value_kinds_are_supported_by_drift_replay(
             "kind": kind,
             "outcome": "changed",
             "original": {
+                "kind": kind,
                 "raw": original,
                 "canonical": original,
                 "confidence": "parsed",
             },
             "revised": {
+                "kind": kind,
                 "raw": revised,
                 "canonical": revised,
                 "confidence": "parsed",
@@ -204,8 +206,18 @@ def test_changed_value_outcome_blocks_review_carry():
         {
             "kind": "date",
             "outcome": "uncertain",
-            "original": {"raw": "13 Jan 2027", "canonical": "2027-01-13", "confidence": "parsed"},
-            "revised": {"raw": "19 Jan 2027", "canonical": "2027-01-19", "confidence": "parsed"},
+            "original": {
+                "kind": "date",
+                "raw": "13 Jan 2027",
+                "canonical": "2027-01-13",
+                "confidence": "parsed",
+            },
+            "revised": {
+                "kind": "date",
+                "raw": "19 Jan 2027",
+                "canonical": "2027-01-19",
+                "confidence": "parsed",
+            },
         }
     ]
     outcome = analyze_drift(first, second, reviewed_baseline=["f1"])
