@@ -47,6 +47,7 @@ export function uniqueTokens(tokens: readonly string[]): string[] {
  */
 const ALIAS_FAMILIES: readonly (readonly string[])[] = [
   ['deadline', 'deadlines', 'duedate', 'due', 'closing', 'lastdate'],
+  ['correction', 'corrections', 'rectification', 'edit', 'editing'],
   ['application', 'applications', 'apply', 'registration', 'register'],
   ['submission', 'submit', 'submitted', 'filing', 'file'],
   ['fee', 'fees', 'payment', 'payments', 'charge', 'charges'],
@@ -78,6 +79,7 @@ export function canonicalTokens(tokens: readonly string[]): string[] {
 export const CATEGORY_NAMES: Record<FindingCategory, string> = {
   deadline: 'deadline',
   exam_date: 'examination date',
+  correction_window: 'correction window',
   fee: 'fee',
   eligibility: 'eligibility',
   vacancy: 'vacancy',
@@ -88,6 +90,11 @@ export const CATEGORY_NAMES: Record<FindingCategory, string> = {
 
 export const CATEGORY_TERMS: Record<FindingCategory, readonly string[]> = {
   deadline: ['deadline', 'deadlines', 'due', 'last date', 'closing date', 'extension', 'extended'],
+  correction_window: [
+    'correction window', 'correction period', 'correction deadline',
+    'last date for correction', 'duration for correction', 'edit window',
+    'editing window', 'rectification window',
+  ],
   exam_date: ['exam date', 'exam dates', 'examination date', 'examination dates',
     'test date', 'test dates', 'assessment date', 'assessment dates'],
   fee: ['fee', 'fees', 'payment', 'charge', 'cost', 'amount'],

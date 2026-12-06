@@ -83,8 +83,12 @@ ORDINAL_DAY = rf"{DAY}(?:[ \t]*(?:{ORDINAL_SUFFIX}))?"
 DATE_RANGE_SEPARATOR = r"(?:[ \t]*[-‐‑–—/&][ \t]*|\s+(?:to|through|and(?:/or)?|or)\s+)"
 NAMED_MONTH = rf"(?:{MONTH_WORDS})\.?"
 ENGLISH_MONTH = rf"(?:{ENGLISH_MONTH_WORDS})\.?"
+FULL_NAMED_DATE = rf"{ORDINAL_DAY}{MONTH_SEPARATOR}{NAMED_MONTH}{YEAR_SEPARATOR}{YEAR}"
+FULL_ENGLISH_DATE = rf"{ENGLISH_MONTH}\s+{ORDINAL_DAY},?\s+{YEAR}"
 COMPACT_DATE_RANGE = re.compile(
-    rf"(?:{ORDINAL_DAY}(?:{MONTH_SEPARATOR}{NAMED_MONTH})?{DATE_RANGE_SEPARATOR}"
+    rf"(?:{FULL_NAMED_DATE}{DATE_RANGE_SEPARATOR}{FULL_NAMED_DATE}|"
+    rf"{FULL_ENGLISH_DATE}{DATE_RANGE_SEPARATOR}{FULL_ENGLISH_DATE}|"
+    rf"{ORDINAL_DAY}(?:{MONTH_SEPARATOR}{NAMED_MONTH})?{DATE_RANGE_SEPARATOR}"
     rf"{ORDINAL_DAY}{MONTH_SEPARATOR}{NAMED_MONTH}{YEAR_SEPARATOR}{YEAR}|"
     rf"{ENGLISH_MONTH}\s+{ORDINAL_DAY}{DATE_RANGE_SEPARATOR}"
     rf"(?:{ENGLISH_MONTH}\s+)?{ORDINAL_DAY},?\s+{YEAR})",
@@ -451,7 +455,7 @@ def field_changes(
 ) -> list[ValueChange]:
     """Return auditable field deltas, not semantic or authority conclusions."""
     token_sets: list[tuple[ValueKind, list[ParsedValue], list[ParsedValue]]] = []
-    if category in ("deadline", "exam_date"):
+    if category in ("deadline", "exam_date", "correction_window"):
         token_sets.append(("date", date_tokens(original), date_tokens(revised)))
     if category == "fee":
         token_sets.append(("amount", amount_tokens(original), amount_tokens(revised)))
@@ -464,7 +468,7 @@ def field_changes(
         token_sets.append(("count", vacancy_tokens(original), vacancy_tokens(revised)))
     if category == "instruction":
         token_sets.append(("modality", modality_tokens(original), modality_tokens(revised)))
-    if category in ("deadline", "exam_date", "time"):
+    if category in ("deadline", "exam_date", "correction_window", "time"):
         old_clock, new_clock = single_clock_token(original), single_clock_token(revised)
         if old_clock is not None and new_clock is not None:
             token_sets.append(("time", [parse_clock(old_clock)], [parse_clock(new_clock)]))

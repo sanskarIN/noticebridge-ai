@@ -45,6 +45,7 @@ function includesAny(text: string, terms: readonly string[]): boolean {
 function classifyCategory(text: string): FindingCategory | null {
   // Specific category terms win over generic 'date', 'amount' and 'time'.
   if (includesAny(text, CATEGORY_TERMS.exam_date)) return 'exam_date';
+  if (includesAny(text, CATEGORY_TERMS.correction_window)) return 'correction_window';
   if (includesAny(text, CATEGORY_TERMS.deadline)) return 'deadline';
   if (includesAny(text, CATEGORY_TERMS.fee)) return 'fee';
   if (includesAny(text, CATEGORY_TERMS.vacancy)) return 'vacancy';
@@ -106,7 +107,10 @@ export function parseIntent(question: string, previous?: ChatExchange | null): Q
       important.push(...previousIntent.important.slice(0, 8));
     }
   }
-  const valueRequested = includesAny(normalized, ['date', 'dates', 'deadline', 'closing'])
+  const valueRequested = includesAny(normalized, [
+    'date', 'dates', 'deadline', 'closing', 'correction window', 'correction period',
+    'correction deadline', 'last date for correction', 'rectification window',
+  ])
     ? 'date' : includesAny(normalized, ['amount', 'fee', 'cost', 'payment'])
       ? 'amount' : includesAny(normalized, ['time', 'hour', 'timing'])
         ? 'time' : includesAny(normalized, ['percentage', 'percent', 'marks'])
@@ -126,7 +130,7 @@ export function parseIntent(question: string, previous?: ChatExchange | null): Q
     raw, normalized, tokens, important, focus, category, status,
     requestedRole, findingId, comparisonRequested, valueRequested,
     isSpecific: important.some(token => ![
-      'deadline', 'exam', 'examination', 'fee', 'eligibility', 'vacancy', 'time', 'instruction',
+      'deadline', 'exam', 'examination', 'correction', 'rectification', 'fee', 'eligibility', 'vacancy', 'time', 'instruction',
       'amount', 'date', 'percentage', 'percent', 'age', 'count', 'post', 'position', 'modality',
       'review', 'verify', 'possible', 'confirmed', 'missing',
     ].includes(token)),

@@ -39,8 +39,9 @@ const statuses: Record<Finding['status'], string> = {
 };
 
 const categories: Record<FindingCategory, string> = {
-  deadline: 'Deadline', exam_date: 'Examination date', eligibility: 'Eligibility', fee: 'Fee',
-  vacancy: 'Vacancy', time: 'Time', instruction: 'Instruction', general: 'General',
+  deadline: 'Deadline', exam_date: 'Examination date', correction_window: 'Correction window',
+  eligibility: 'Eligibility', fee: 'Fee', vacancy: 'Vacancy', time: 'Time',
+  instruction: 'Instruction', general: 'General',
 };
 
 const valueKinds: Record<ValueChange['kind'], string> = {

@@ -66,7 +66,7 @@ def has_competing_values(text: str, category: str) -> bool:
     An identical masked context is insufficient to choose which printed date,
     amount or clock actually applies. The raw passage remains reviewable.
     """
-    if category in ("deadline", "exam_date") and len(date_tokens(text)) > 1:
+    if category in ("deadline", "exam_date", "correction_window") and len(date_tokens(text)) > 1:
         return True
     if category == "fee" and len(amount_tokens(text)) > 1:
         return True
@@ -86,14 +86,14 @@ def has_competing_values(text: str, category: str) -> bool:
     if category == "instruction" and len(modality_tokens(text)) > 1:
         return True
     return (
-        category in ("deadline", "exam_date", "time")
+        category in ("deadline", "exam_date", "correction_window", "time")
         and sum(token["clock"] is not None for token in CLOCK_TOKEN.finditer(text)) > 1
     )
 
 
 def anchor(text: str, category: str, *, mask_clock: bool = True) -> str:
     """Mask expected values while keeping dates of scheduled events and other scope."""
-    if mask_clock and category in ("deadline", "exam_date", "time"):
+    if mask_clock and category in ("deadline", "exam_date", "correction_window", "time"):
         clock = single_clock_token(text)
         if clock is not None:
             text = text[: clock.start()] + " [time] " + text[clock.end() :]
@@ -107,7 +107,7 @@ def anchor(text: str, category: str, *, mask_clock: bool = True) -> str:
             start, end = vacancy_count_span(vacancy)
             text = text[:start] + " [count] " + text[end:]
     value = normalize(text)
-    if category in ("deadline", "exam_date"):
+    if category in ("deadline", "exam_date", "correction_window"):
         value = DATE_TOKEN.sub(" [date] ", value)
     elif category == "fee":
         value = AMOUNT_TOKEN.sub(" [amount] ", value)
@@ -338,7 +338,7 @@ def compare_documents(old: ExtractedDocument, new: ExtractedDocument) -> Compari
         cross_page_warnings = 0
         for line, (category, _) in zip(document.lines, keys, strict=True):
             if (
-                category not in {"deadline", "exam_date"}
+                category not in {"deadline", "exam_date", "correction_window"}
                 or line.evidence.extraction_method != "native"
             ):
                 continue
@@ -378,7 +378,11 @@ def compare_documents(old: ExtractedDocument, new: ExtractedDocument) -> Compari
                 if cross_page_warnings <= MAX_CROSS_PAGE_DETAILS:
                     page_list = ", ".join(str(page) for page in sorted(by_page))
                     label_name = (
-                        "deadline" if group_category == "deadline" else "examination date"
+                        "deadline"
+                        if group_category == "deadline"
+                        else "examination date"
+                        if group_category == "exam_date"
+                        else "correction-window date"
                     )
                     warnings.append(
                         f"{document.summary.id}: differing dates under a repeated {label_name} "
@@ -395,6 +399,7 @@ def compare_documents(old: ExtractedDocument, new: ExtractedDocument) -> Compari
         if finding.category in {
             "deadline",
             "exam_date",
+            "correction_window",
             "eligibility",
             "fee",
             "vacancy",

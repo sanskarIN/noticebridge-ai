@@ -46,6 +46,7 @@ STATUS_NAMES = {
 }
 CATEGORY_NAMES = {
     "deadline": "deadline",
+    "correction_window": "correction window",
     "fee": "fee",
     "eligibility": "eligibility",
     "vacancy": "vacancy",
@@ -56,6 +57,7 @@ CATEGORY_NAMES = {
 ALIASES: dict[str, str] = {}
 for family in (
     ("deadline", "deadlines", "closing", "due", "duedate", "lastdate"),
+    ("correction", "corrections", "rectification", "edit", "editing"),
     ("registration", "register", "registered", "registrations", "application", "applications"),
     ("exam", "examination", "exams", "examinations"),
     ("fee", "fees", "cost", "payment", "payments", "charges"),
@@ -83,6 +85,8 @@ STOP_WORDS = frozenset(
 BROAD_WORDS = frozenset(
     {
         "deadline",
+        "correction",
+        "rectification",
         "fee",
         "eligibility",
         "vacancy",
@@ -262,6 +266,16 @@ def parse_query(question: str, *, preceding: str | None = None) -> Query:
     )
     category = None
     for name, triggers in (
+        (
+            "correction_window",
+            (
+                "correction window",
+                "correction period",
+                "correction deadline",
+                "rectification window",
+                "edit window",
+            ),
+        ),
         ("deadline", ("deadline", "closing", "last date", "due")),
         ("fee", ("fee", "payment", "cost", "amount", "charge")),
         ("eligibility", ("eligibility", "eligible", "qualifications", "criteria")),
@@ -657,13 +671,21 @@ def _review(report: ComparisonReport, *, actions: bool) -> Answer:
             continue
         seen.add(task.finding_id)
         important = finding.status == "contradiction" or (
-            finding.category == "deadline" and finding.status != "confirmed_change"
+            finding.category in ("deadline", "correction_window")
+            and finding.status != "confirmed_change"
         )
         priority = (
             0
             if important
             else 1
-            if finding.category in ("deadline", "fee", "eligibility", "vacancy")
+            if finding.category
+            in (
+                "deadline",
+                "correction_window",
+                "fee",
+                "eligibility",
+                "vacancy",
+            )
             else 2
         )
         pending.append((priority, order, task.description_en, finding, evidence))

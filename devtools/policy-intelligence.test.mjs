@@ -99,3 +99,30 @@ test('vacancy answers expose source-linked counts without authority claims', () 
   assert.equal(answer.citations.length, 2);
   assert.match(answer.limitation, /not a verified official notice/);
 });
+
+
+test('correction-window questions map to first-class temporal intelligence', () => {
+  const intent = parseIntent('Did the correction window change?');
+  assert.equal(intent.category, 'correction_window');
+  assert.equal(intent.valueRequested, 'date');
+});
+
+test('correction-window answers stay source-linked and evidence-grounded', () => {
+  const source = report([
+    finding({
+      id: 'f1',
+      category: 'correction_window',
+      original: 'Correction window closes: 28 May 2026.',
+      revised: 'Correction window closes: 30 May 2026.',
+      fieldChanges: [valueChange('date', '28 May 2026', '30 May 2026')],
+    }),
+  ]);
+  const answer = answerQuestion(
+    buildChatIndex(source),
+    'Did the correction window change?',
+  );
+  assert.deepEqual(answer.findingIds, ['f1']);
+  assert.match(answer.bullets[0], /date: original/);
+  assert.equal(answer.citations.length, 2);
+  assert.match(answer.limitation, /not a verified official notice/);
+});

@@ -52,7 +52,13 @@ def _date_impact(finding: Finding, change: ValueChange) -> ImpactSummary | None:
         return None
     if days == 0:
         return None
-    label = "Examination date" if finding.category == "exam_date" else "Deadline"
+    label = (
+        "Examination date"
+        if finding.category == "exam_date"
+        else "Correction-window date"
+        if finding.category == "correction_window"
+        else "Deadline"
+    )
     direction = "later" if days > 0 else "earlier"
     count = abs(days)
     return _summary(
@@ -87,7 +93,13 @@ def _datetime_impact(
     minutes = seconds // 60
     direction = "later" if minutes > 0 else "earlier"
     magnitude = abs(minutes)
-    label = "Examination timestamp" if finding.category == "exam_date" else "Deadline timestamp"
+    label = (
+        "Examination timestamp"
+        if finding.category == "exam_date"
+        else "Correction-window timestamp"
+        if finding.category == "correction_window"
+        else "Deadline timestamp"
+    )
     return _summary(
         finding,
         kind="datetime",
@@ -228,6 +240,8 @@ def _time_impact(finding: Finding, change: ValueChange) -> ImpactSummary | None:
         if finding.category == "deadline"
         else "Examination time"
         if finding.category == "exam_date"
+        else "Correction-window time"
+        if finding.category == "correction_window"
         else "Scheduled time"
     )
     # A clock-only move across midnight needs a calendar date to establish
@@ -270,7 +284,7 @@ def build_impact_summaries(findings: list[Finding]) -> list[ImpactSummary]:
         changed = [change for change in finding.field_changes if change.outcome == "changed"]
         consumed: set[int] = set()
 
-        if finding.category in {"deadline", "exam_date"}:
+        if finding.category in {"deadline", "exam_date", "correction_window"}:
             calendar = next((change for change in changed if change.kind == "date"), None)
             clock = next((change for change in changed if change.kind == "time"), None)
             if calendar is not None and clock is not None:
@@ -283,7 +297,11 @@ def build_impact_summaries(findings: list[Finding]) -> list[ImpactSummary]:
             if id(change) in consumed:
                 continue
             impact = None
-            if change.kind == "date" and finding.category in {"deadline", "exam_date"}:
+            if change.kind == "date" and finding.category in {
+                "deadline",
+                "exam_date",
+                "correction_window",
+            }:
                 impact = _date_impact(finding, change)
             elif change.kind == "amount" and finding.category == "fee":
                 impact = _amount_impact(finding, change)
@@ -305,7 +323,12 @@ def build_impact_summaries(findings: list[Finding]) -> list[ImpactSummary]:
                 impact = _count_impact(finding, change)
             elif change.kind == "modality" and finding.category == "instruction":
                 impact = _modality_impact(finding, change)
-            elif change.kind == "time" and finding.category in {"deadline", "exam_date", "time"}:
+            elif change.kind == "time" and finding.category in {
+                "deadline",
+                "exam_date",
+                "correction_window",
+                "time",
+            }:
                 impact = _time_impact(finding, change)
             if impact is not None:
                 summaries.append(impact)

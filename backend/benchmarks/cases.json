@@ -339,5 +339,122 @@
     "expected_status_counts": {
       "possible_change": 1
     }
+  },
+  {
+    "id": "confirmed_vacancy_count_change",
+    "original": [
+      "Total vacancies: 120"
+    ],
+    "revised": [
+      "Total vacancies: 150"
+    ],
+    "expected_status_counts": {
+      "confirmed_change": 1
+    },
+    "expected_field_outcomes": [
+      "changed"
+    ],
+    "expected_categories": [
+      "vacancy"
+    ],
+    "expected_impacts": [
+      {
+        "kind": "count",
+        "direction": "increased",
+        "magnitude": "30",
+        "unit": "positions"
+      }
+    ]
+  },
+  {
+    "id": "vacancy_grouping_same_value",
+    "original": [
+      "Vacancies: 1,250"
+    ],
+    "revised": [
+      "Vacancies: 1250"
+    ],
+    "expected_status_counts": {
+      "confirmed_change": 1
+    },
+    "expected_field_outcomes": [
+      "same_value"
+    ],
+    "expected_categories": [
+      "vacancy"
+    ],
+    "expected_impacts": []
+  },
+  {
+    "id": "confirmed_correction_window_date_change",
+    "original": [
+      "Correction window closes: 28 May 2026"
+    ],
+    "revised": [
+      "Correction window closes: 30 May 2026"
+    ],
+    "expected_status_counts": {
+      "confirmed_change": 1
+    },
+    "expected_field_outcomes": [
+      "changed"
+    ],
+    "expected_categories": [
+      "correction_window"
+    ],
+    "expected_impacts": [
+      {
+        "kind": "date",
+        "direction": "later",
+        "magnitude": "2",
+        "unit": "days"
+      }
+    ]
+  },
+  {
+    "id": "correction_window_range_stays_uncertain",
+    "original": [
+      "Correction window: 26 May 2026 to 28 May 2026"
+    ],
+    "revised": [
+      "Correction window: 26 May 2026 to 29 May 2026"
+    ],
+    "expected_status_counts": {
+      "confirmed_change": 1
+    },
+    "expected_field_outcomes": [
+      "uncertain"
+    ],
+    "expected_categories": [
+      "correction_window"
+    ],
+    "expected_impacts": []
+  },
+  {
+    "id": "correction_window_timestamp_change",
+    "original": [
+      "Correction deadline: 28 May 2026 at 23:50"
+    ],
+    "revised": [
+      "Correction deadline: 29 May 2026 at 00:20"
+    ],
+    "expected_status_counts": {
+      "confirmed_change": 1
+    },
+    "expected_field_outcomes": [
+      "changed",
+      "changed"
+    ],
+    "expected_categories": [
+      "correction_window"
+    ],
+    "expected_impacts": [
+      {
+        "kind": "datetime",
+        "direction": "later",
+        "magnitude": "30",
+        "unit": "minutes"
+      }
+    ]
   }
 ]

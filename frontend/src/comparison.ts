@@ -26,12 +26,12 @@ export type ValueChange = {
   outcome: 'changed' | 'same_value' | 'uncertain';
 };
 
-export type FindingCategory = 'deadline' | 'exam_date' | 'eligibility' | 'fee' | 'vacancy' | 'time' | 'instruction' | 'general';
+export type FindingCategory = 'deadline' | 'exam_date' | 'correction_window' | 'eligibility' | 'fee' | 'vacancy' | 'time' | 'instruction' | 'general';
 export type ImpactSummary = {
   finding_id: string;
   category: Extract<
     FindingCategory,
-    'deadline' | 'exam_date' | 'eligibility' | 'fee' | 'vacancy' | 'time' | 'instruction'
+    'deadline' | 'exam_date' | 'correction_window' | 'eligibility' | 'fee' | 'vacancy' | 'time' | 'instruction'
   >;
   kind: ValueChange['kind'] | 'datetime';
   direction: 'earlier' | 'later' | 'increased' | 'decreased' | 'changed';

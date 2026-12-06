@@ -25,22 +25,25 @@ function describeFinding(finding: Finding): ReviewPriority | undefined {
   }
 
   const delta = finding.field_changes.find(change => change.outcome === 'changed');
-  if (status === 'confirmed_change' && (category === 'deadline' || category === 'exam_date') &&
+  if (status === 'confirmed_change' &&
+      (category === 'deadline' || category === 'exam_date' || category === 'correction_window') &&
       delta?.kind === 'date' && delta.original.canonical && delta.revised.canonical) {
     const days = (Date.parse(delta.revised.canonical) - Date.parse(delta.original.canonical)) / 86_400_000;
     if (Number.isSafeInteger(days) && days !== 0) {
       const count = Math.abs(days);
       return {
         id, rank: days < 0 ? 1 : 4,
-        title: (category === 'exam_date' ? 'Examination date moved ' : 'Deadline moved ') +
+        title: (category === 'exam_date' ? 'Examination date moved ' :
+          category === 'correction_window' ? 'Correction-window date moved ' : 'Deadline moved ') +
           count + ' day' + (count === 1 ? '' : 's') + (days < 0 ? ' earlier' : ' later'),
         detail: delta.original.raw + ' → ' + delta.revised.raw,
       };
     }
   }
 
-  if (category === 'deadline' || category === 'exam_date') {
-    const dateLabel = category === 'exam_date' ? 'Examination date' : 'Deadline';
+  if (category === 'deadline' || category === 'exam_date' || category === 'correction_window') {
+    const dateLabel = category === 'exam_date' ? 'Examination date' :
+      category === 'correction_window' ? 'Correction window' : 'Deadline';
     if (finding.match_method === 'explicit_amendment') {
       return {
         id, rank: 2, title: dateLabel + ' amendment needs verification',
@@ -169,32 +172,37 @@ function describeClockFinding(finding: Finding): ReviewPriority | undefined {
     };
   }
 
+  const isDeadline = category === 'deadline';
+  const isExamDate = category === 'exam_date';
+  const isCorrectionWindow = category === 'correction_window';
   const calendar = values.find(change => change.kind === 'date');
   if (calendar?.outcome === 'changed' && clock.outcome === 'changed') {
     // Crossing a calendar date can move a cutoff by only a few minutes.
     return {
-      id, rank: 1, title: 'Deadline date and time changed',
+      id, rank: 1,
+      title: isExamDate ? 'Examination date and time changed' :
+        isCorrectionWindow ? 'Correction-window date and time changed' : 'Deadline date and time changed',
       detail: `${calendar.original.raw} at ${clock.original.raw} → ` +
         `${calendar.revised.raw} at ${clock.revised.raw}`,
     };
   }
 
-  const isDeadline = category === 'deadline';
-  const isExamDate = category === 'exam_date';
   if (clock.outcome === 'changed' && calendar?.outcome !== 'uncertain') {
     return {
-      id, rank: isDeadline || isExamDate ? 1 : 5,
+      id, rank: isDeadline || isExamDate || isCorrectionWindow ? 1 : 5,
       title: isDeadline ? 'Deadline time changed' :
-        isExamDate ? 'Examination time changed' : 'Scheduled time changed',
+        isExamDate ? 'Examination time changed' :
+          isCorrectionWindow ? 'Correction-window time changed' : 'Scheduled time changed',
       detail: `${clock.original.raw} → ${clock.revised.raw}`,
     };
   }
 
   const usesOcr = [finding.original, finding.revised].some(source => source?.extraction_method === 'ocr');
   return {
-    id, rank: isDeadline || isExamDate ? 2 : 5,
+    id, rank: isDeadline || isExamDate || isCorrectionWindow ? 2 : 5,
     title: isDeadline ? 'Deadline needs verification' :
-      isExamDate ? 'Examination schedule needs verification' : 'Scheduled time needs verification',
+      isExamDate ? 'Examination schedule needs verification' :
+        isCorrectionWindow ? 'Correction window needs verification' : 'Scheduled time needs verification',
     detail: usesOcr
       ? 'Check the machine transcription against the source PDF and verify the intended time.'
       : 'Inspect the quoted passages and confirm the intended date and time with the issuer.',

@@ -109,6 +109,8 @@ def test_named_month_extraction_preserves_written_format_and_token_boundaries():
         "13th/15th Dec 2026",
         "13th and 15th Dec 2026",
         "Dec 13th or 15th, 2026",
+        "26 May 2026 to 28 May 2026",
+        "May 26, 2026 to May 28, 2026",
     ],
 )
 def test_compact_date_ranges_keep_both_endpoints_without_a_single_date(text):

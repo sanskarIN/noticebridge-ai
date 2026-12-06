@@ -20,7 +20,7 @@ export type VerificationTask = {
 };
 
 const CATEGORY_ORDER: Record<Finding['category'], number> = {
-  deadline: 0, exam_date: 1, eligibility: 2, vacancy: 3, fee: 4, time: 5, instruction: 6, general: 7,
+  deadline: 0, exam_date: 1, correction_window: 2, eligibility: 3, vacancy: 4, fee: 5, time: 6, instruction: 7, general: 8,
 };
 
 const MAX_TASKS = 2000;
@@ -46,11 +46,11 @@ function taskReasons(finding: Finding): string[] {
 
 function priorityFor(finding: Finding): ReviewPriority {
   if (finding.status === 'contradiction' ||
-    (['deadline', 'exam_date'].includes(finding.category) &&
+    (['deadline', 'exam_date', 'correction_window'].includes(finding.category) &&
       finding.status !== 'confirmed_change') ||
     finding.field_changes.some(value => value.outcome === 'uncertain')) return 'first';
   if (
-    ['deadline', 'exam_date', 'eligibility', 'vacancy', 'fee'].includes(finding.category) ||
+    ['deadline', 'exam_date', 'correction_window', 'eligibility', 'vacancy', 'fee'].includes(finding.category) ||
     (finding.category === 'instruction' &&
       finding.field_changes.some(value =>
         value.kind === 'modality' && value.outcome === 'changed')) ||

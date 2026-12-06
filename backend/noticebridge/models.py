@@ -68,7 +68,14 @@ class ImpactSummary(BaseModel):
 
     finding_id: str
     category: Literal[
-        "deadline", "exam_date", "eligibility", "fee", "vacancy", "time", "instruction"
+        "deadline",
+        "exam_date",
+        "correction_window",
+        "eligibility",
+        "fee",
+        "vacancy",
+        "time",
+        "instruction",
     ]
     kind: ImpactKind
     direction: ImpactDirection
@@ -89,6 +96,7 @@ class Finding(BaseModel):
     category: Literal[
         "deadline",
         "exam_date",
+        "correction_window",
         "eligibility",
         "fee",
         "vacancy",

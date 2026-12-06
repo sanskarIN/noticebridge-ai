@@ -449,6 +449,7 @@ def verify_report_provenance(
         if finding.category in {
             "deadline",
             "exam_date",
+            "correction_window",
             "fee",
             "eligibility",
             "vacancy",

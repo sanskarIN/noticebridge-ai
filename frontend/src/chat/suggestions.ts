@@ -3,6 +3,7 @@ import type { FindingCategory, Report } from '../comparison';
 const QUESTION_BY_CATEGORY: Record<FindingCategory, string> = {
   deadline: 'Which deadlines changed?',
   exam_date: 'Which examination dates changed?',
+  correction_window: 'Did the correction window change?',
   eligibility: 'What eligibility requirements changed?',
   fee: 'What changed about fees?',
   vacancy: 'Did the vacancy count change?',

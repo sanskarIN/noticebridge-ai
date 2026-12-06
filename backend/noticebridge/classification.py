@@ -9,6 +9,19 @@ SPACE = re.compile(r"\s+")
 
 CATEGORIES = (
     (
+        "correction_window",
+        (
+            "correction window",
+            "correction period",
+            "correction deadline",
+            "last date for correction",
+            "duration for correction",
+            "edit window",
+            "editing window",
+            "rectification window",
+        ),
+    ),
+    (
         "exam_date",
         (
             "exam date",
