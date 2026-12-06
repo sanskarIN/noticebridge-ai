@@ -66,6 +66,36 @@ test('qualification and experience answers expose source-linked values', () => {
   assert.equal(experience.citations.length, 2);
 });
 
+test('structured-value counts do not include sibling eligibility fields', () => {
+  const source = report([
+    finding({
+      id: 'f1',
+      category: 'eligibility',
+      original: 'Required qualification: B.Tech',
+      revised: 'Required qualification: M.Tech',
+      fieldChanges: [valueChange('qualification', 'B.Tech', 'M.Tech')],
+    }),
+    finding({
+      id: 'f2',
+      category: 'eligibility',
+      original: 'Minimum experience: 2 years',
+      revised: 'Minimum experience: 3 years',
+      fieldChanges: [valueChange('experience', '2 years', '3 years')],
+    }),
+  ]);
+  const qualification = answerQuestion(
+    buildChatIndex(source),
+    'How many qualification changes are recorded?',
+  );
+  assert.match(qualification.paragraphs[0], /^1 finding\b/);
+
+  const experience = answerQuestion(
+    buildChatIndex(source),
+    'How many experience changes are recorded?',
+  );
+  assert.match(experience.paragraphs[0], /^1 finding\b/);
+});
+
 test('instruction modality questions remain instruction-scoped', () => {
   const intent = parseIntent('Did the instruction become optional?');
   assert.equal(intent.category, 'instruction');

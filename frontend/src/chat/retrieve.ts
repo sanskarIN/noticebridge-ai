@@ -30,6 +30,8 @@ export function rankFindings(index: ChatIndex, query: QueryIntent): ScoredFindin
     const finding = entry.finding;
     if (query.category && finding.category !== query.category) continue;
     if (query.status && finding.status !== query.status) continue;
+    if (query.valueRequested &&
+        !finding.field_changes.some(change => change.kind === query.valueRequested)) continue;
     if (query.requestedRole && !query.comparisonRequested) {
       const evidence = query.requestedRole === 'original' ? finding.original : finding.revised;
       if (!evidence) continue;

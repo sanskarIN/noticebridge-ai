@@ -357,7 +357,9 @@ function countAnswer(index: ChatIndex, query: QueryIntent, maxCitations = MAX_CI
   if (!scoped) {
     const matching = index.report.findings.filter(finding =>
       (!query.category || finding.category === query.category) &&
-      (!query.status || finding.status === query.status));
+      (!query.status || finding.status === query.status) &&
+      (!query.valueRequested ||
+        finding.field_changes.some(change => change.kind === query.valueRequested)));
     const label = query.category ?? 'all categories';
     const answer = base('overview', 'Recorded finding count');
     answer.paragraphs.push(`${plural(matching.length, 'finding')} in the report for ${label}${query.status ? ` with status “${STATUS_LABEL[query.status]}”` : ''}.`);
@@ -368,6 +370,8 @@ function countAnswer(index: ChatIndex, query: QueryIntent, maxCitations = MAX_CI
   const matching = index.entries.filter(entry =>
     (!query.category || entry.finding.category === query.category) &&
     (!query.status || entry.finding.status === query.status) &&
+    (!query.valueRequested ||
+      entry.finding.field_changes.some(change => change.kind === query.valueRequested)) &&
     (specific.length === 0 || entry.sourcePassageTokens.some(source =>
       (!role || source.role === role) && specific.every(token => source.terms.has(token)))) &&
     (!role || sourceEvidence(entry.finding, index.report)
