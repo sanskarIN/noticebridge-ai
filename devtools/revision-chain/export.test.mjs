@@ -43,6 +43,25 @@ test('printed date delta exported as duration, not assumed obligation', () => {
   assert.equal(item.review_required, true);
   assert.equal(item.authority_verified, false);
 });
+test('structured printed deltas export without claiming policy meaning', () => {
+  const source = audit();
+  const scope = source.scopes[0];
+  const cases = [
+    [{kind:'percentage',printed_percentage_point_delta:'5'}, {percentage_points:'5'}],
+    [{kind:'age',printed_age_year_delta:2}, {age_years:2}],
+    [{kind:'count',printed_position_delta:30}, {positions:30}],
+    [{kind:'experience',printed_experience_month_delta:12}, {experience_months:12}],
+    [{kind:'qualification'}, {qualification_equivalence_inferred:false}],
+    [{kind:'modality'}, {policy_effect_inferred:false}],
+  ];
+  for (const [delta, expected] of cases) {
+    scope.net_printed_delta = delta;
+    const exported = exportSummary(source, EMPTY_QUERY, null).selected_scopes[0];
+    assert.deepEqual(exported.printed_delta, expected);
+    assert.equal(exported.authority_verified, false);
+  }
+});
+
 test('missing net source is not invented into a printed delta', () => {
   const data = audit();
   data.scopes[0].net_printed_delta = null;

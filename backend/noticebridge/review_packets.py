@@ -47,8 +47,10 @@ RELATION_LABELS = (
 CHANGE_LABELS = (
     "deadline",
     "exam_date",
+    "correction_window",
     "fee",
     "eligibility",
+    "vacancy",
     "time",
     "instruction",
     "other",

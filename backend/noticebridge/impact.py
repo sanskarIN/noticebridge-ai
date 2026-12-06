@@ -171,6 +171,53 @@ def _decimal_change(
     )
 
 
+def _qualification_impact(finding: Finding, change: ValueChange) -> ImpactSummary | None:
+    old = change.original.canonical
+    new = change.revised.canonical
+    if old is None or new is None or old == new:
+        return None
+    return _summary(
+        finding,
+        kind="qualification",
+        direction="changed",
+        magnitude=None,
+        unit=None,
+        summary=(
+            "Educational qualification changed; verify the exact qualification, "
+            "specialization and equivalency requirements in both source notices."
+        ),
+        original_value=change.original.raw,
+        revised_value=change.revised.raw,
+    )
+
+
+def _experience_impact(finding: Finding, change: ValueChange) -> ImpactSummary | None:
+    try:
+        old = int(change.original.canonical or "")
+        new = int(change.revised.canonical or "")
+    except ValueError:
+        return None
+    difference = new - old
+    if difference == 0:
+        return None
+    direction = "increased" if difference > 0 else "decreased"
+    magnitude = str(abs(difference))
+    noun = "month" if magnitude == "1" else "months"
+    return _summary(
+        finding,
+        kind="experience",
+        direction=direction,
+        magnitude=magnitude,
+        unit="months",
+        summary=(
+            f"Required experience {direction} by {magnitude} {noun}; "
+            "verify the role, field and equivalency conditions in the source notice."
+        ),
+        original_value=change.original.raw,
+        revised_value=change.revised.raw,
+    )
+
+
 def _count_impact(finding: Finding, change: ValueChange) -> ImpactSummary | None:
     try:
         old = int(change.original.canonical or "")
@@ -319,6 +366,10 @@ def build_impact_summaries(findings: list[Finding]) -> list[ImpactSummary]:
                     label="Eligibility age value",
                     unit="years",
                 )
+            elif change.kind == "qualification" and finding.category == "eligibility":
+                impact = _qualification_impact(finding, change)
+            elif change.kind == "experience" and finding.category == "eligibility":
+                impact = _experience_impact(finding, change)
             elif change.kind == "count" and finding.category == "vacancy":
                 impact = _count_impact(finding, change)
             elif change.kind == "modality" and finding.category == "instruction":

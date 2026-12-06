@@ -22,9 +22,12 @@ def _pdf(entries):
     [
         ("Application deadline:", "13 December 2026", "Application deadline: 13 December 2026"),
         ("Examination date:", "15 December 2026", "Examination date: 15 December 2026"),
+        ("Correction window:", "18 December 2026", "Correction window: 18 December 2026"),
         ("Application fee:", "Rs. 350", "Application fee: Rs. 350"),
         ("Minimum percentage:", "65%", "Minimum percentage: 65%"),
         ("Minimum age:", "21 years", "Minimum age: 21 years"),
+        ("Required qualification:", "B.Tech", "Required qualification: B.Tech"),
+        ("Minimum experience:", "2 years", "Minimum experience: 2 years"),
         ("Reporting time:", "17:30 IST", "Reporting time: 17:30 IST"),
     ],
 )

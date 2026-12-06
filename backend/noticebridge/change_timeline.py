@@ -39,9 +39,14 @@ METHOD_OPTIONS = frozenset(
     }
 )
 CHANGE_OUTCOMES = frozenset({"changed", "same_value", "uncertain"})
-VALUE_KINDS = frozenset({"date", "time", "amount", "percentage", "age", "modality"})
+VALUE_KINDS = frozenset(
+    {"date", "time", "amount", "percentage", "age", "count", "qualification", "experience", "modality"}
+)
 REVIEW_CATEGORIES = frozenset(
-    {"deadline", "exam_date", "fee", "time", "eligibility", "instruction", "general"}
+    {
+        "deadline", "exam_date", "correction_window", "fee", "vacancy",
+        "time", "eligibility", "instruction", "general",
+    }
 )
 ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$", re.ASCII)
 CLOCK = re.compile(r"^(?:[01]\d|2[0-3]):[0-5]\d$", re.ASCII)
@@ -155,6 +160,16 @@ def _valid_canonical(kind: str, value: Any) -> bool:
             and str(int(value)) == value
             and int(value) <= 150
         )
+    if kind == "count":
+        return value.isascii() and value.isdigit() and str(int(value)) == value and int(value) <= 100_000_000
+    if kind == "experience":
+        return value.isascii() and value.isdigit() and str(int(value)) == value and int(value) <= 1200
+    if kind == "qualification":
+        return value in {
+            "secondary", "senior_secondary", "diploma", "bachelor", "master", "doctorate",
+            "btech", "be", "bsc", "ba", "bcom", "bca", "llb", "mbbs",
+            "mtech", "me", "msc", "ma", "mcom", "mba", "mca", "llm",
+        }
     if kind == "modality":
         return value in {"required", "permitted", "optional", "prohibited"}
     return False
@@ -259,10 +274,14 @@ def _reasons(
         result.append(
             "A calendar date does not establish applicability, scope or an exact cutoff time."
         )
-    if value.value_kind in {"percentage", "age"}:
+    if value.value_kind in {"percentage", "age", "qualification", "experience"}:
         result.append(
             "A changed eligibility value does not establish whether the criterion "
-            "is applicable, stricter or easier."
+            "is applicable, stricter, easier or equivalent."
+        )
+    if value.value_kind == "count":
+        result.append(
+            "A vacancy count change does not establish the applicable post, category or reservation scope."
         )
     if value.value_kind == "modality":
         result.append(
@@ -283,7 +302,7 @@ def _priority(
         return "high_review"
     if finding.status != "confirmed_change":
         return "high_review"
-    if value.value_kind in {"date", "percentage", "age", "modality"}:
+    if value.value_kind in {"date", "percentage", "age", "count", "qualification", "experience", "modality"}:
         return "high_review"
     return "standard_review"
 
@@ -345,6 +364,9 @@ def _event(
         "time": "time_delta_review",
         "percentage": "eligibility_percentage_review",
         "age": "eligibility_age_review",
+        "count": "vacancy_count_review",
+        "qualification": "eligibility_qualification_review",
+        "experience": "eligibility_experience_review",
         "modality": "instruction_modality_review",
     }[value.value_kind]
     if value.outcome == "same_value":

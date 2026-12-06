@@ -39,7 +39,10 @@ MACHINE_STATUSES = frozenset(
     }
 )
 CATEGORIES = frozenset(
-    {"deadline", "exam_date", "fee", "time", "eligibility", "instruction", "general"}
+    {
+        "deadline", "exam_date", "correction_window", "fee", "vacancy",
+        "time", "eligibility", "instruction", "general",
+    }
 )
 METHODS = frozenset({"deterministic", "semantic_proposal", "explicit_amendment"})
 MAX_REVIEW_CASES = 4000

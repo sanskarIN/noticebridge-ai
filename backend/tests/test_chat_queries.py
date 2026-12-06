@@ -280,6 +280,20 @@ def test_summary_count_uses_all_report_entries_without_claiming_effective_policy
     assert result.citations == []
 
 
+@pytest.mark.parametrize(
+    ("question", "category"),
+    [
+        ("Did the exam date change?", "exam_date"),
+        ("What changed in the examination date?", "exam_date"),
+        ("Did the required qualification change?", "eligibility"),
+        ("What changed in the work experience requirement?", "eligibility"),
+        ("Did the degree requirement change?", "eligibility"),
+    ],
+)
+def test_policy_intelligence_queries_route_to_first_class_categories(question, category):
+    assert parse_query(question).category == category
+
+
 def test_count_query_markers_do_not_become_required_document_tokens():
     parsed = parse_query("How many nursing deadlines changed?")
     assert parsed.is_count

@@ -113,12 +113,17 @@ function describeFinding(finding: Finding): ReviewPriority | undefined {
     };
   }
   const eligibilityValue = finding.field_changes.find(change =>
-    change.outcome === 'changed' && (change.kind === 'percentage' || change.kind === 'age'));
+    change.outcome === 'changed' &&
+    (change.kind === 'percentage' || change.kind === 'age' ||
+      change.kind === 'qualification' || change.kind === 'experience'));
   if (category === 'eligibility' && status === 'confirmed_change' && eligibilityValue) {
+    const title = eligibilityValue.kind === 'qualification' ? 'Educational qualification changed'
+      : eligibilityValue.kind === 'experience' ? 'Experience requirement changed'
+        : 'Eligibility threshold changed';
     return {
-      id, rank: 3, title: 'Eligibility threshold changed',
+      id, rank: eligibilityValue.kind === 'qualification' ? 2 : 3, title,
       detail: eligibilityValue.original.raw + ' → ' + eligibilityValue.revised.raw +
-        '. Verify how the criterion applies; this does not infer stricter or easier eligibility.',
+        '. Verify the exact criterion and applicability; this does not determine eligibility.',
     };
   }
   if (category === 'eligibility') {

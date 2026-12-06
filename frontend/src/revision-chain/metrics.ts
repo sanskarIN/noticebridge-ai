@@ -64,7 +64,10 @@ export function stageSummary(data: RevisionIndex): { label: string; original: st
   }));
 }
 export function aggregate(data: RevisionAudit) {
-  const kinds = { date: 0, time: 0, amount: 0 };
+  const kinds: Record<ValueKind, number> = {
+    date: 0, time: 0, amount: 0, percentage: 0, age: 0, count: 0,
+    qualification: 0, experience: 0, modality: 0,
+  };
   const patterns = {} as Record<Pattern, number>;
   for (const scope of data.scopes) kinds[scope.value_kind]++;
   for (const key of PATTERNS) patterns[key] = data.pattern_counts[key];
@@ -79,6 +82,12 @@ export function formatDelta(scope: Scope): string {
   const net = scope.net_printed_delta;
   if (net.kind === 'date') return `${net.calendar_day_delta} calendar day(s) between printed dates`;
   if (net.kind === 'amount') return `INR ${net.printed_inr_delta} between printed amounts`;
+  if (net.kind === 'percentage') return `${net.printed_percentage_point_delta} percentage point(s) between printed values`;
+  if (net.kind === 'age') return `${net.printed_age_year_delta} year(s) between printed age values`;
+  if (net.kind === 'count') return `${net.printed_position_delta} position(s) between printed vacancy counts`;
+  if (net.kind === 'experience') return `${net.printed_experience_month_delta} month(s) between printed experience requirements`;
+  if (net.kind === 'qualification') return `Printed qualification changed from ${net.first_printed} to ${net.last_printed}; equivalence unverified`;
+  if (net.kind === 'modality') return `Printed instruction modality changed from ${net.first_printed} to ${net.last_printed}; policy effect unverified`;
   return `Printed clock changed from ${net.first_printed} to ${net.last_printed}; time zone unverified`;
 }
 export function safeNarrative(data: RevisionAudit, scope: Scope): string[] {

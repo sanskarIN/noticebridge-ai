@@ -3,7 +3,7 @@
 import re
 import unicodedata
 
-from .facts import WORD_CHAR
+from .facts import WORD_CHAR, experience_tokens
 
 SPACE = re.compile(r"\s+")
 
@@ -79,7 +79,14 @@ CATEGORIES = (
             "eligib",
             "ineligib",
             "qualification",
+            "qualifications",
             "required degree",
+            "minimum experience",
+            "required experience",
+            "work experience",
+            "professional experience",
+            "relevant experience",
+            "experience:",
             "minimum age",
             "maximum age",
             "max age",
@@ -155,6 +162,11 @@ CATEGORY_MATCHERS = tuple(
 
 def category_for(text: str) -> str:
     value = normalize(text)
+    # Duration parsing requires explicit experience wording, so it is a safer
+    # eligibility signal than a broad substring match on the word "experience".
+    # Evaluate it before instruction terms such as "required".
+    if experience_tokens(value):
+        return "eligibility"
     for category, expressions in CATEGORY_MATCHERS:
         if any(expression.search(value) for expression in expressions):
             return category

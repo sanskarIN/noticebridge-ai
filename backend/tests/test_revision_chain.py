@@ -75,6 +75,9 @@ def stage(
             "time": "time",
             "percentage": "eligibility",
             "age": "eligibility",
+            "count": "vacancy",
+            "qualification": "eligibility",
+            "experience": "eligibility",
             "modality": "instruction",
         }[kind],
         status="confirmed_change" if method == "deterministic" else "possible_change",
@@ -216,6 +219,35 @@ def test_age_revisions_report_numeric_difference_without_policy_inference():
     record = analyze_revision_chain(reports, mapping(reports, kind="age"))["scopes"][0]
     assert record["net_printed_delta"]["printed_age_year_delta"] == 2
     assert record["human_source_review_required"] is True
+
+
+def test_vacancy_and_experience_revisions_keep_exact_numeric_deltas():
+    vacancies = [
+        stage(0, "100", "125", kind="count"),
+        stage(1, "125", "120", kind="count"),
+    ]
+    vacancy = analyze_revision_chain(vacancies, mapping(vacancies, kind="count"))["scopes"][0]
+    assert vacancy["net_printed_delta"]["printed_position_delta"] == 20
+
+    experience = [
+        stage(0, "24", "36", kind="experience"),
+        stage(1, "36", "48", kind="experience"),
+    ]
+    requirement = analyze_revision_chain(
+        experience, mapping(experience, kind="experience")
+    )["scopes"][0]
+    assert requirement["net_printed_delta"]["printed_experience_month_delta"] == 24
+
+
+def test_qualification_revisions_never_infer_equivalence():
+    reports = [
+        stage(0, "btech", "mtech", kind="qualification"),
+        stage(1, "mtech", "master", kind="qualification"),
+    ]
+    record = analyze_revision_chain(
+        reports, mapping(reports, kind="qualification")
+    )["scopes"][0]
+    assert record["net_printed_delta"]["qualification_equivalence_inferred"] is False
 
 
 def test_modality_revisions_never_infer_policy_effect():

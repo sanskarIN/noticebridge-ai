@@ -12,7 +12,10 @@ const MAX_IMPORT_BYTES = 8 * 1024 * 1024;
 const HEX64 = /^[a-f0-9]{64}$/u;
 const SCOPE_ID = /^[a-z][a-z0-9_.:-]{2,95}$/u;
 const FINDING_ID = /^[A-Za-z][A-Za-z0-9_.:-]{0,79}$/u;
-const KINDS: readonly string[] = ['date', 'time', 'amount'];
+const KINDS: readonly string[] = [
+  'date', 'time', 'amount', 'percentage', 'age', 'count',
+  'qualification', 'experience', 'modality',
+];
 const OUTCOMES = ['changed', 'same_value', 'uncertain'];
 const TOP = ['kind', 'schema_version', 'chain_sha256', 'stage_count', 'scope_count',
   'mapped_source_fields', 'unmapped_source_fields', 'pattern_counts', 'scopes',
@@ -200,6 +203,12 @@ function net(raw: unknown, scopeKind: ValueKind): NetDelta | null {
   if (scopeKind === 'date') keys = [...keys, 'calendar_day_delta'];
   if (scopeKind === 'amount') keys = [...keys, 'printed_inr_delta'];
   if (scopeKind === 'time') keys = [...keys, 'calendar_day_delta', 'clock_time_zone_known'];
+  if (scopeKind === 'percentage') keys = [...keys, 'printed_percentage_point_delta'];
+  if (scopeKind === 'age') keys = [...keys, 'printed_age_year_delta'];
+  if (scopeKind === 'count') keys = [...keys, 'printed_position_delta'];
+  if (scopeKind === 'experience') keys = [...keys, 'printed_experience_month_delta'];
+  if (scopeKind === 'qualification') keys = [...keys, 'qualification_equivalence_inferred'];
+  if (scopeKind === 'modality') keys = [...keys, 'policy_effect_inferred'];
   exact(data, keys, 'net transition');
   fixed(data.kind, scopeKind, 'source value kind');
   fixed(data.manually_mapped_and_verified, false, 'mapped source status');
@@ -222,6 +231,30 @@ function net(raw: unknown, scopeKind: ValueKind): NetDelta | null {
     fixed(data.clock_time_zone_known, false, 'time-zone status');
     parsed.calendar_day_delta = null;
     parsed.clock_time_zone_known = false;
+  }
+  if (scopeKind === 'percentage') {
+    const value = string(data.printed_percentage_point_delta, 'printed percentage delta', 128);
+    assert(/^-?\d{1,3}(?:\.\d+)?$/u.test(value), 'Invalid percentage-point delta');
+    parsed.printed_percentage_point_delta = value;
+  }
+  if (scopeKind === 'age') {
+    parsed.printed_age_year_delta = integer(data.printed_age_year_delta, 'printed age delta', -150, 150);
+  }
+  if (scopeKind === 'count') {
+    parsed.printed_position_delta = integer(
+      data.printed_position_delta, 'printed vacancy delta', -100_000_000, 100_000_000);
+  }
+  if (scopeKind === 'experience') {
+    parsed.printed_experience_month_delta = integer(
+      data.printed_experience_month_delta, 'printed experience delta', -1200, 1200);
+  }
+  if (scopeKind === 'qualification') {
+    fixed(data.qualification_equivalence_inferred, false, 'qualification equivalence');
+    parsed.qualification_equivalence_inferred = false;
+  }
+  if (scopeKind === 'modality') {
+    fixed(data.policy_effect_inferred, false, 'policy-effect inference');
+    parsed.policy_effect_inferred = false;
   }
   return parsed;
 }

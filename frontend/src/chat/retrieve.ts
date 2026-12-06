@@ -7,7 +7,8 @@ const CATEGORY_TOKENS = new Set([
 const BROAD_TOKENS = new Set([
   'date', 'amount', 'review', 'change', 'possible', 'confirmed', 'missing', 'old', 'revised',
   'deadline', 'exam', 'examination', 'correction', 'rectification', 'fee', 'eligibility', 'vacancy', 'instruction', 'time',
-  'percentage', 'percent', 'age', 'count', 'post', 'posts', 'position', 'positions', 'modality',
+  'percentage', 'percent', 'age', 'qualification', 'degree', 'diploma', 'experience',
+  'count', 'post', 'posts', 'position', 'positions', 'modality',
   'mandatory', 'compulsory', 'required',
   'optional', 'permitted', 'allowed', 'prohibited',
   // Conversational wording and generic policy nouns are not identifying

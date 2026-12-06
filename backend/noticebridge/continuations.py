@@ -8,17 +8,24 @@ from .facts import (
     CLOCK_ZONE,
     DATE_TOKEN,
     PERCENT_TOKEN,
+    QUALIFICATION_TOKEN,
     amount_tokens,
     parse_clock,
     parse_date,
     percentage_tokens,
+    qualification_tokens,
     single_clock_token,
 )
 from .models import Evidence, ExtractedLine
 
 MAX_CONTINUATION_LINES = 512
-JOINABLE_CATEGORIES = frozenset({"deadline", "exam_date", "eligibility", "fee", "time"})
+JOINABLE_CATEGORIES = frozenset(
+    {"deadline", "exam_date", "correction_window", "eligibility", "fee", "time"}
+)
 BARE_AGE = re.compile(r"(?P<age>\d{1,3})\s*(?:years?|yrs?)", re.IGNORECASE)
+BARE_EXPERIENCE = re.compile(
+    r"(?P<amount>\d{1,3})\s*(?P<unit>years?|yrs?|months?|mos?)", re.IGNORECASE
+)
 
 
 def _bare_age(text: str) -> bool:
@@ -26,9 +33,18 @@ def _bare_age(text: str) -> bool:
     return match is not None and int(match["age"]) <= 150
 
 
+def _bare_experience(text: str) -> bool:
+    match = BARE_EXPERIENCE.fullmatch(text.strip())
+    if match is None:
+        return False
+    amount = int(match["amount"])
+    months = amount * 12 if match["unit"].casefold().startswith(("year", "yr")) else amount
+    return months <= 1200
+
+
 def _bare_value(text: str, category: str, *, label_text: str) -> bool:
     value = text.strip()
-    if category in {"deadline", "exam_date"}:
+    if category in {"deadline", "exam_date", "correction_window"}:
         return DATE_TOKEN.fullmatch(value) is not None and parse_date(value).canonical is not None
     if category == "fee":
         parsed = amount_tokens(value)
@@ -47,7 +63,18 @@ def _bare_value(text: str, category: str, *, label_text: str) -> bool:
         age = re.search(r"\bage\b", label_text, re.IGNORECASE) is not None and _bare_age(
             value
         )
-        return percentage or age
+        qualifications = qualification_tokens(value)
+        qualification = (
+            re.search(r"\b(?:qualification|degree)\b", label_text, re.IGNORECASE) is not None
+            and QUALIFICATION_TOKEN.fullmatch(value) is not None
+            and len(qualifications) == 1
+            and qualifications[0].canonical is not None
+        )
+        experience = (
+            re.search(r"\bexperience\b", label_text, re.IGNORECASE) is not None
+            and _bare_experience(value)
+        )
+        return percentage or age or qualification or experience
     if category == "time":
         clock = single_clock_token(value)
         return bool(

@@ -17,7 +17,19 @@ export function exportSummary(data: RevisionAudit, query: Query, index: Revision
         ? { calendar_days: item.net_printed_delta.calendar_day_delta }
         : item.net_printed_delta?.kind === 'amount'
           ? { printed_inr: item.net_printed_delta.printed_inr_delta }
-          : null,
+          : item.net_printed_delta?.kind === 'percentage'
+            ? { percentage_points: item.net_printed_delta.printed_percentage_point_delta }
+            : item.net_printed_delta?.kind === 'age'
+              ? { age_years: item.net_printed_delta.printed_age_year_delta }
+              : item.net_printed_delta?.kind === 'count'
+                ? { positions: item.net_printed_delta.printed_position_delta }
+                : item.net_printed_delta?.kind === 'experience'
+                  ? { experience_months: item.net_printed_delta.printed_experience_month_delta }
+                  : item.net_printed_delta?.kind === 'qualification'
+                    ? { qualification_equivalence_inferred: false }
+                    : item.net_printed_delta?.kind === 'modality'
+                      ? { policy_effect_inferred: false }
+                      : null,
       review_required: true, authority_verified: false,
       extracted_summary: formatDelta(item),
     })),

@@ -73,6 +73,35 @@ test('metrics count different field kinds without proposing a new requirement ma
   assert.equal(value.kinds.amount, 1);
   assert.equal(value.kinds.time, 1);
 });
+test('aggregate tracks every structured field kind independently', () => {
+  const source = audit();
+  for (const kind of ['percentage','age','count','qualification','experience','modality']) {
+    source.scopes.push({ ...structuredClone(source.scopes[0]),
+      scope_id: `scope.${kind}`, value_kind: kind });
+  }
+  const value = aggregate(source);
+  assert.equal(value.kinds.date, 1);
+  for (const kind of ['percentage','age','count','qualification','experience','modality']) {
+    assert.equal(value.kinds[kind], 1);
+  }
+});
+test('structured eligibility, vacancy and modality deltas stay review-only text', () => {
+  const source = audit();
+  const scope = source.scopes[0];
+  const examples = [
+    [{kind:'percentage',printed_percentage_point_delta:'5'}, /5 percentage point/],
+    [{kind:'age',printed_age_year_delta:2}, /2 year/],
+    [{kind:'count',printed_position_delta:30}, /30 position/],
+    [{kind:'experience',printed_experience_month_delta:12}, /12 month/],
+    [{kind:'qualification',first_printed:'btech',last_printed:'mtech'}, /equivalence unverified/],
+    [{kind:'modality',first_printed:'required',last_printed:'permitted'}, /policy effect unverified/],
+  ];
+  for (const [delta, pattern] of examples) {
+    scope.net_printed_delta = delta;
+    assert.match(formatDelta(scope), pattern);
+  }
+});
+
 test('date delta never implies that a calendar event was scheduled', () => {
   const source = audit();
   const result = formatDelta(source.scopes[0]);

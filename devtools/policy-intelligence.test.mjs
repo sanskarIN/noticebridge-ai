@@ -22,6 +22,50 @@ test('eligibility percentage and age questions request structured values', () =>
   assert.equal(age.valueRequested, 'age');
 });
 
+test('qualification and experience questions request structured eligibility values', () => {
+  const qualification = parseIntent('Did the required qualification change?');
+  assert.equal(qualification.category, 'eligibility');
+  assert.equal(qualification.valueRequested, 'qualification');
+
+  const experience = parseIntent('Did the work experience requirement change?');
+  assert.equal(experience.category, 'eligibility');
+  assert.equal(experience.valueRequested, 'experience');
+});
+
+test('qualification and experience answers expose source-linked values', () => {
+  const source = report([
+    finding({
+      id: 'f1',
+      category: 'eligibility',
+      original: 'Required qualification: B.Tech',
+      revised: 'Required qualification: M.Tech',
+      fieldChanges: [valueChange('qualification', 'B.Tech', 'M.Tech')],
+    }),
+    finding({
+      id: 'f2',
+      category: 'eligibility',
+      original: 'Minimum experience: 2 years',
+      revised: 'Minimum experience: 3 years',
+      fieldChanges: [valueChange('experience', '2 years', '3 years')],
+    }),
+  ]);
+  const qualification = answerQuestion(
+    buildChatIndex(source),
+    'What changed in the qualification?',
+  );
+  assert.deepEqual(qualification.findingIds, ['f1']);
+  assert.match(qualification.bullets[0], /educational qualification: original/);
+  assert.equal(qualification.citations.length, 2);
+
+  const experience = answerQuestion(
+    buildChatIndex(source),
+    'What changed in the work experience?',
+  );
+  assert.deepEqual(experience.findingIds, ['f2']);
+  assert.match(experience.bullets[0], /experience requirement: original/);
+  assert.equal(experience.citations.length, 2);
+});
+
 test('instruction modality questions remain instruction-scoped', () => {
   const intent = parseIntent('Did the instruction become optional?');
   assert.equal(intent.category, 'instruction');

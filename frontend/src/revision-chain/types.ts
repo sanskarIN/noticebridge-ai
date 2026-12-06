@@ -1,5 +1,7 @@
 /** Publicly documented wire contract of the local, non-authoritative revision audit. */
-export type ValueKind = 'date' | 'time' | 'amount';
+export type ValueKind =
+  | 'date' | 'time' | 'amount' | 'percentage' | 'age' | 'count'
+  | 'qualification' | 'experience' | 'modality';
 export type Pattern =
   | 'printed_value_reversion_candidate'
   | 'oscillating_printed_value_candidate'
@@ -39,6 +41,12 @@ export type NetDelta = {
   manually_mapped_and_verified: false;
   calendar_day_delta?: number | null;
   printed_inr_delta?: string;
+  printed_percentage_point_delta?: string;
+  printed_age_year_delta?: number;
+  printed_position_delta?: number;
+  printed_experience_month_delta?: number;
+  qualification_equivalence_inferred?: false;
+  policy_effect_inferred?: false;
   clock_time_zone_known?: false;
 };
 export type Scope = {

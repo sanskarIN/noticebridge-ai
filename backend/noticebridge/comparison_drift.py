@@ -28,8 +28,10 @@ STATUSES = ("confirmed_change", "possible_change", "contradiction", "missing_inf
 CATEGORIES = (
     "deadline",
     "exam_date",
+    "correction_window",
     "eligibility",
     "fee",
+    "vacancy",
     "time",
     "instruction",
     "general",
@@ -170,7 +172,10 @@ def _field_changes(value: object) -> list[dict]:
         kind = delta.get("kind")
         outcome = delta.get("outcome")
         _require(
-            kind in ("date", "amount", "time", "percentage", "age", "modality")
+            kind in (
+                "date", "amount", "time", "percentage", "age", "count",
+                "qualification", "experience", "modality",
+            )
             and outcome in ("changed", "same_value", "uncertain"),
             "Finding contains an unknown parsed value comparison",
         )

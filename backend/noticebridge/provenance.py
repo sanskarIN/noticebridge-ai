@@ -265,7 +265,7 @@ def verify_report_provenance(
             _require(
                 finding.original is None
                 and finding.revised is None
-                and finding.category in {"deadline", "exam_date"}
+                and finding.category in {"deadline", "exam_date", "correction_window"}
                 and finding.match_method == "deterministic"
                 and not finding.field_changes
                 and len(evidence) == 2

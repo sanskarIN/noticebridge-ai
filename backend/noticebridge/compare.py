@@ -20,11 +20,16 @@ from .facts import (
     age_tokens,
     amount_tokens,
     date_tokens,
+    experience_tokens,
+    experience_value_span,
     field_changes,
     modality_tokens,
     percentage_tokens,
+    qualification_tokens,
     single_clock_token,
+    single_experience_token,
     single_modality_token,
+    single_qualification_token,
     single_vacancy_token,
     vacancy_count_span,
     vacancy_tokens,
@@ -71,7 +76,10 @@ def has_competing_values(text: str, category: str) -> bool:
     if category == "fee" and len(amount_tokens(text)) > 1:
         return True
     if category == "eligibility" and (
-        len(percentage_tokens(text)) > 1 or len(age_tokens(text)) > 1
+        len(percentage_tokens(text)) > 1
+        or len(age_tokens(text)) > 1
+        or len(qualification_tokens(text)) > 1
+        or len(experience_tokens(text)) > 1
     ):
         return True
     if category == "vacancy":
@@ -106,6 +114,17 @@ def anchor(text: str, category: str, *, mask_clock: bool = True) -> str:
         if vacancy is not None:
             start, end = vacancy_count_span(vacancy)
             text = text[:start] + " [count] " + text[end:]
+    if category == "eligibility":
+        replacements: list[tuple[int, int, str]] = []
+        qualification = single_qualification_token(text)
+        if qualification is not None:
+            replacements.append((*qualification.span("qualification"), " [qualification] "))
+        experience = single_experience_token(text)
+        if experience is not None:
+            start, end = experience_value_span(experience)
+            replacements.append((start, end, " [experience] "))
+        for start, end, replacement in sorted(replacements, reverse=True):
+            text = text[:start] + replacement + text[end:]
     value = normalize(text)
     if category in ("deadline", "exam_date", "correction_window"):
         value = DATE_TOKEN.sub(" [date] ", value)

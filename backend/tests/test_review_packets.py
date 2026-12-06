@@ -337,7 +337,7 @@ def test_valid_review_rejects_forged_source_pair_even_when_ids_match():
 
 @pytest.mark.parametrize(
     "change_kind",
-    ["deadline", "exam_date", "fee", "eligibility", "time", "other"],
+    ["deadline", "exam_date", "correction_window", "fee", "eligibility", "vacancy", "time", "other"],
 )
 def test_material_change_requires_explicit_category(change_kind):
     result, _, _ = packet()

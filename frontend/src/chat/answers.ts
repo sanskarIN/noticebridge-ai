@@ -223,6 +223,8 @@ function summarizeFieldChanges(finding: Finding, intent: QueryIntent): string[] 
       percentage: 'percentage',
       age: 'age',
       count: 'vacancy count',
+      qualification: 'educational qualification',
+      experience: 'experience requirement',
       modality: 'instruction modality',
     }[change.kind];
     const outcome = change.outcome === 'changed' ? 'different recorded values' :
@@ -338,8 +340,8 @@ function failureAnswer(index: ChatIndex, query: QueryIntent): ChatAnswer {
 const COUNT_PROMPT_TERMS = new Set(['many', 'number', 'count', 'total', 'case', 'cases', 'item', 'items']);
 const COUNT_BROAD_TERMS = new Set([
   'deadline', 'exam', 'examination', 'correction', 'rectification', 'fee', 'eligibility', 'vacancy', 'time', 'instruction', 'general', 'date',
-  'amount', 'percentage', 'percent', 'age', 'count', 'post', 'posts', 'position', 'positions',
-  'modality', 'mandatory', 'compulsory',
+  'amount', 'percentage', 'percent', 'age', 'qualification', 'degree', 'diploma', 'experience',
+  'count', 'post', 'posts', 'position', 'positions', 'modality', 'mandatory', 'compulsory',
   'required', 'optional', 'permitted', 'allowed', 'prohibited', 'review', 'possible', 'confirmed', 'missing', 'unmatched', 'statement',
   'contradiction', 'conflicting', 'information', 'change', 'old', 'revised',
 ]);

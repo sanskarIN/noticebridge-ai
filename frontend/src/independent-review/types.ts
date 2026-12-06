@@ -5,7 +5,7 @@ export type Relation =
   | 'unanswered' | 'material_change' | 'same_requirement'
   | 'unrelated_passages' | 'insufficient_context' | 'unreadable_source';
 export type ChangeKind =
-  | 'deadline' | 'exam_date' | 'fee' | 'eligibility' | 'time'
+  | 'deadline' | 'exam_date' | 'correction_window' | 'fee' | 'eligibility' | 'vacancy' | 'time'
   | 'instruction' | 'other' | 'none' | 'unknown';
 export type Inspection = 'both_pages_checked' | 'partially_checked' | 'not_checked';
 
@@ -106,7 +106,7 @@ export const RELATIONS: readonly Relation[] = [
   'unrelated_passages', 'insufficient_context', 'unreadable_source',
 ];
 export const CHANGE_KINDS: readonly ChangeKind[] = [
-  'deadline', 'exam_date', 'fee', 'eligibility', 'time',
+  'deadline', 'exam_date', 'correction_window', 'fee', 'eligibility', 'vacancy', 'time',
   'instruction', 'other', 'none', 'unknown',
 ];
 export const INSPECTION: readonly Inspection[] = [
@@ -125,8 +125,10 @@ export const RELATION_HELP: Record<Relation, string> = {
 export const CHANGE_KIND_LABELS: Record<ChangeKind, string> = {
   deadline: 'Deadline',
   exam_date: 'Examination date',
+  correction_window: 'Correction window',
   fee: 'Fee or monetary value',
   eligibility: 'Eligibility or requirement',
+  vacancy: 'Vacancy or post count',
   time: 'Time or schedule',
   instruction: 'Instruction or process',
   other: 'Other substantive difference',

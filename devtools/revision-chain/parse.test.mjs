@@ -38,6 +38,70 @@ test('full Python-generated audit reconciles to index', () => {
   assert.doesNotThrow(() => reconcileIndex(parsed, expected));
 });
 
+function auditAsValueKind(kind) {
+  const source = audit();
+  const scope = source.scopes[0];
+  const values = {
+    time: ['09:00', '10:00'],
+    amount: ['INR 100.00', 'INR 125.00'],
+    percentage: ['60', '65'],
+    age: ['18', '21'],
+    count: ['120', '150'],
+    qualification: ['btech', 'mtech'],
+    experience: ['24', '36'],
+    modality: ['required', 'permitted'],
+  }[kind];
+  scope.value_kind = kind;
+  for (const occurrence of scope.source_occurrences) occurrence.value_kind = kind;
+  scope.printed_transitions[0].original_canonical = values[0];
+  scope.printed_transitions[0].revised_canonical = values[1];
+  scope.printed_transitions[1].original_canonical = values[1];
+  scope.printed_transitions[1].revised_canonical = values[0];
+  const common = {
+    kind,
+    first_printed: values[0],
+    last_printed: values[0],
+    same_syntactic_value: true,
+    manually_mapped_and_verified: false,
+  };
+  if (kind === 'time') scope.net_printed_delta = {
+    ...common, calendar_day_delta: null, clock_time_zone_known: false,
+  };
+  else if (kind === 'amount') scope.net_printed_delta = {
+    ...common, printed_inr_delta: '0.00',
+  };
+  else if (kind === 'percentage') scope.net_printed_delta = {
+    ...common, printed_percentage_point_delta: '0',
+  };
+  else if (kind === 'age') scope.net_printed_delta = {
+    ...common, printed_age_year_delta: 0,
+  };
+  else if (kind === 'count') scope.net_printed_delta = {
+    ...common, printed_position_delta: 0,
+  };
+  else if (kind === 'experience') scope.net_printed_delta = {
+    ...common, printed_experience_month_delta: 0,
+  };
+  else if (kind === 'qualification') scope.net_printed_delta = {
+    ...common, qualification_equivalence_inferred: false,
+  };
+  else if (kind === 'modality') scope.net_printed_delta = {
+    ...common, policy_effect_inferred: false,
+  };
+  return source;
+}
+
+for (const kind of [
+  'time', 'amount', 'percentage', 'age', 'count', 'qualification', 'experience', 'modality',
+]) {
+  test(`structured revision kind ${kind} imports without authority claims`, () => {
+    const parsed = importRevisionAudit(body(auditAsValueKind(kind)));
+    assert.equal(parsed.scopes[0].value_kind, kind);
+    assert.equal(parsed.scopes[0].net_printed_delta?.kind, kind);
+    assert.equal(parsed.authority_verified, false);
+  });
+}
+
 for (const [name, raw] of [
   ['empty input', ''], ['unterminated map', '{'], ['trailing garbage', '{}undefined'],
   ['extra object', '{}{}'], ['missing value', '{"a":}'],

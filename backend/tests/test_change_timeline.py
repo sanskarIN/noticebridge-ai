@@ -231,6 +231,13 @@ def test_policy_value_kinds_remain_review_only_timeline_events():
         revised_raw="65%",
     )
     age = item("age", "18", "21", original_raw="18 years", revised_raw="21 years")
+    qualification = item(
+        "qualification", "btech", "mtech", original_raw="B.Tech", revised_raw="M.Tech"
+    )
+    experience = item(
+        "experience", "24", "36", original_raw="2 years", revised_raw="3 years"
+    )
+    count = item("count", "120", "150", original_raw="120", revised_raw="150")
     modality = item(
         "modality",
         "required",
@@ -241,18 +248,26 @@ def test_policy_value_kinds_remain_review_only_timeline_events():
     source = report(
         finding("f1", category="eligibility", delta=percentage),
         finding("f2", category="eligibility", delta=age),
-        finding("f3", category="instruction", delta=modality),
+        finding("f3", category="eligibility", delta=qualification),
+        finding("f4", category="eligibility", delta=experience),
+        finding("f5", category="vacancy", delta=count),
+        finding("f6", category="instruction", delta=modality),
     )
     events = timeline_from_report(source)["events"]
     assert [event["event_type"] for event in events] == [
         "eligibility_percentage_review",
         "eligibility_age_review",
+        "eligibility_qualification_review",
+        "eligibility_experience_review",
+        "vacancy_count_review",
         "instruction_modality_review",
     ]
     assert all(event["review_priority"] == "high_review" for event in events)
     assert all(event["human_review_required"] for event in events)
     assert any("stricter" in reason for reason in events[0]["review_reasons"])
-    assert any("legal force" in reason for reason in events[2]["review_reasons"])
+    assert any("equivalent" in reason for reason in events[2]["review_reasons"])
+    assert any("reservation scope" in reason for reason in events[4]["review_reasons"])
+    assert any("legal force" in reason for reason in events[5]["review_reasons"])
 
 
 def test_exam_date_is_supported_without_becoming_official_calendar():
@@ -284,6 +299,13 @@ def test_policy_canonical_values_are_strictly_validated():
     assert _valid_canonical("age", "150")
     assert not _valid_canonical("age", "151")
     assert not _valid_canonical("age", "018")
+    assert _valid_canonical("count", "125000")
+    assert not _valid_canonical("count", "01")
+    assert _valid_canonical("experience", "36")
+    assert not _valid_canonical("experience", "1201")
+    assert _valid_canonical("qualification", "btech")
+    assert _valid_canonical("qualification", "senior_secondary")
+    assert not _valid_canonical("qualification", "any degree")
     for value in ("required", "permitted", "optional", "prohibited"):
         assert _valid_canonical("modality", value)
     assert not _valid_canonical("modality", "mandatory")

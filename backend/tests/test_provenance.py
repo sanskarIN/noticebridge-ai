@@ -538,6 +538,23 @@ def test_exam_date_contradictions_satisfy_provenance(pdf_bytes):
     verify((source, source, report))
 
 
+def test_correction_window_contradictions_satisfy_provenance(pdf_bytes):
+    source = pdf_bytes(
+        [[
+            "Correction deadline: 28 May 2026",
+            "Correction deadline: 29 May 2026",
+        ]]
+    )
+    report = compare_documents(
+        extract_pdf(source, document_id="original", filename="old.pdf"),
+        extract_pdf(source, document_id="revised", filename="new.pdf"),
+    )
+    contradictions = [finding for finding in report.findings if finding.status == "contradiction"]
+    assert len(contradictions) == 2
+    assert all(finding.category == "correction_window" for finding in contradictions)
+    verify((source, source, report))
+
+
 def test_exam_date_findings_require_human_review_checklist(pdf_bytes):
     original = pdf_bytes([["Examination date: 13 December 2026"]])
     revised = pdf_bytes([["Examination date: 14 December 2026"]])

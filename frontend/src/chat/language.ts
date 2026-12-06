@@ -51,7 +51,8 @@ const ALIAS_FAMILIES: readonly (readonly string[])[] = [
   ['application', 'applications', 'apply', 'registration', 'register'],
   ['submission', 'submit', 'submitted', 'filing', 'file'],
   ['fee', 'fees', 'payment', 'payments', 'charge', 'charges'],
-  ['eligibility', 'eligible', 'qualification', 'qualifications'],
+  ['eligibility', 'eligible', 'qualification', 'qualifications', 'degree', 'degrees', 'diploma'],
+  ['experience', 'experienced'],
   ['vacancy', 'vacancies', 'post', 'posts', 'position', 'positions'],
   ['exam', 'examination', 'test'],
   ['admit', 'admission'],
@@ -99,7 +100,8 @@ export const CATEGORY_TERMS: Record<FindingCategory, readonly string[]> = {
     'test date', 'test dates', 'assessment date', 'assessment dates'],
   fee: ['fee', 'fees', 'payment', 'charge', 'cost', 'amount'],
   eligibility: [
-    'eligibility', 'eligible', 'qualification', 'requirements', 'criteria',
+    'eligibility', 'eligible', 'qualification', 'qualifications', 'degree', 'diploma',
+    'experience', 'work experience', 'requirements', 'criteria',
     'minimum age', 'maximum age', 'age limit', 'minimum percentage', 'minimum marks',
   ],
   vacancy: [

@@ -51,6 +51,8 @@ const valueKinds: Record<ValueChange['kind'], string> = {
   percentage: 'Percentage',
   age: 'Age',
   count: 'Vacancy count',
+  qualification: 'Educational qualification',
+  experience: 'Experience requirement',
   modality: 'Instruction modality',
 };
 

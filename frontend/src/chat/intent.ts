@@ -117,9 +117,17 @@ export function parseIntent(question: string, previous?: ChatExchange | null): Q
           ? 'percentage' : includesAny(normalized, ['age', 'years old', 'age limit'])
             ? 'age' : includesAny(
                 normalized,
-                ['vacancy', 'vacancies', 'number of posts', 'total posts', 'positions available'],
+                ['qualification', 'qualifications', 'degree', 'diploma', 'educational qualification'],
               )
-              ? 'count' : includesAny(
+              ? 'qualification' : includesAny(
+                  normalized,
+                  ['experience', 'years of experience', 'months of experience', 'work experience'],
+                )
+                ? 'experience' : includesAny(
+                    normalized,
+                    ['vacancy', 'vacancies', 'number of posts', 'total posts', 'positions available'],
+                  )
+                  ? 'count' : includesAny(
                 normalized,
                 [
                   'mandatory', 'compulsory', 'required', 'optional', 'prohibited',
@@ -131,7 +139,7 @@ export function parseIntent(question: string, previous?: ChatExchange | null): Q
     requestedRole, findingId, comparisonRequested, valueRequested,
     isSpecific: important.some(token => ![
       'deadline', 'exam', 'examination', 'correction', 'rectification', 'fee', 'eligibility', 'vacancy', 'time', 'instruction',
-      'amount', 'date', 'percentage', 'percent', 'age', 'count', 'post', 'position', 'modality',
+      'amount', 'date', 'percentage', 'percent', 'age', 'qualification', 'degree', 'experience', 'count', 'post', 'position', 'modality',
       'review', 'verify', 'possible', 'confirmed', 'missing',
     ].includes(token)),
     isFollowUp,

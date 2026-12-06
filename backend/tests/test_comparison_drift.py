@@ -159,6 +159,10 @@ def test_exam_date_category_is_supported_by_drift_replay():
     [
         ("percentage", "eligibility", "60", "65"),
         ("age", "eligibility", "18", "21"),
+        ("qualification", "eligibility", "btech", "mtech"),
+        ("experience", "eligibility", "24", "36"),
+        ("count", "vacancy", "120", "150"),
+        ("date", "correction_window", "2027-05-01", "2027-05-03"),
         ("modality", "instruction", "required", "permitted"),
     ],
 )

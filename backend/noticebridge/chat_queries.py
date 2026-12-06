@@ -46,6 +46,7 @@ STATUS_NAMES = {
 }
 CATEGORY_NAMES = {
     "deadline": "deadline",
+    "exam_date": "examination date",
     "correction_window": "correction window",
     "fee": "fee",
     "eligibility": "eligibility",
@@ -61,7 +62,8 @@ for family in (
     ("registration", "register", "registered", "registrations", "application", "applications"),
     ("exam", "examination", "exams", "examinations"),
     ("fee", "fees", "cost", "payment", "payments", "charges"),
-    ("eligibility", "eligible", "qualification", "qualifications", "criteria"),
+    ("eligibility", "eligible", "qualification", "qualifications", "degree", "degrees", "diploma", "criteria"),
+    ("experience", "experienced"),
     ("vacancy", "vacancies", "post", "posts", "position", "positions"),
     ("time", "timing", "hour", "hours"),
     ("submission", "submit", "submitted"),
@@ -85,10 +87,16 @@ STOP_WORDS = frozenset(
 BROAD_WORDS = frozenset(
     {
         "deadline",
+        "exam",
+        "examination",
         "correction",
         "rectification",
         "fee",
         "eligibility",
+        "qualification",
+        "degree",
+        "diploma",
+        "experience",
         "vacancy",
         "instruction",
         "time",
@@ -276,9 +284,22 @@ def parse_query(question: str, *, preceding: str | None = None) -> Query:
                 "edit window",
             ),
         ),
+        (
+            "exam_date",
+            (
+                "exam date", "examination date", "date of examination",
+                "test date", "assessment date",
+            ),
+        ),
         ("deadline", ("deadline", "closing", "last date", "due")),
         ("fee", ("fee", "payment", "cost", "amount", "charge")),
-        ("eligibility", ("eligibility", "eligible", "qualifications", "criteria")),
+        (
+            "eligibility",
+            (
+                "eligibility", "eligible", "qualification", "qualifications",
+                "degree", "diploma", "experience", "criteria",
+            ),
+        ),
         ("vacancy", ("vacancy", "vacancies", "number of posts", "total posts", "positions")),
         ("instruction", ("instruction", "how to", "procedure", "submit")),
         ("time", ("time", "hour", "timing", "clock")),
@@ -671,7 +692,7 @@ def _review(report: ComparisonReport, *, actions: bool) -> Answer:
             continue
         seen.add(task.finding_id)
         important = finding.status == "contradiction" or (
-            finding.category in ("deadline", "correction_window")
+            finding.category in ("deadline", "exam_date", "correction_window")
             and finding.status != "confirmed_change"
         )
         priority = (
@@ -681,6 +702,7 @@ def _review(report: ComparisonReport, *, actions: bool) -> Answer:
             if finding.category
             in (
                 "deadline",
+                "exam_date",
                 "correction_window",
                 "fee",
                 "eligibility",

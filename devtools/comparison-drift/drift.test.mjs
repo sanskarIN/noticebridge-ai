@@ -47,6 +47,40 @@ test('Can load local files with strict JSON scanner',async()=>{
  assert.equal(result.old.findings.length,2);
  assert.equal(result.next.findings.length,3);
 });
+test('First-class categories and structured value kinds replay in the browser',async()=>{
+ const base=await report();
+ const cases=[
+  ['exam_date','date','2027-05-01','2027-05-03'],
+  ['correction_window','date','2027-05-01','2027-05-03'],
+  ['eligibility','percentage','60','65'],
+  ['eligibility','age','18','21'],
+  ['eligibility','qualification','btech','mtech'],
+  ['eligibility','experience','24','36'],
+  ['vacancy','count','120','150'],
+  ['instruction','modality','required','permitted'],
+ ];
+ for(const [category,kind,oldValue,newValue] of cases){
+  const candidate=clone(base);
+  candidate.findings[0].category=category;
+  candidate.findings[0].field_changes=[{
+   kind,outcome:'changed',
+   original:{kind,raw:oldValue,canonical:oldValue,confidence:'parsed'},
+   revised:{kind,raw:newValue,canonical:newValue,confidence:'parsed'},
+  }];
+  const normalized=await normalizeReport(candidate);
+  assert.equal(normalized.findings[0].category,category);
+  assert.equal(normalized.findings[0].field_count,1);
+ }
+});
+test('Browser drift replay rejects mismatched parsed token kinds',async()=>{
+ const candidate=await report();
+ candidate.findings[0].field_changes=[{
+  kind:'percentage',outcome:'changed',
+  original:{kind:'age',raw:'60%',canonical:'60',confidence:'parsed'},
+  revised:{kind:'percentage',raw:'65%',canonical:'65',confidence:'parsed'},
+ }];
+ await assert.rejects(normalizeReport(candidate),/kind differs/);
+});
 test('Identical output and digest after repeated replay',async()=>{
  const {before,after}=await fixture();
  const a=await audit(before,after,['f1','f2']);

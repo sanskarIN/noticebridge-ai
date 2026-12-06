@@ -10,7 +10,8 @@
 import {loadJsonFile,sha256,ReviewJsonError} from '../independent-review/json.ts';
 
 export const KIND='noticebridge-private-comparison-drift';
-const CATEGORIES=['deadline','eligibility','fee','time','instruction','general'] as const;
+const CATEGORIES=['deadline','exam_date','correction_window','eligibility','fee','vacancy','time','instruction','general'] as const;
+const VALUE_KINDS=['date','amount','time','percentage','age','count','qualification','experience','modality'] as const;
 const STATUSES=['confirmed_change','possible_change','contradiction','missing_information'] as const;
 const METHODS=['deterministic','semantic_proposal','explicit_amendment'] as const;
 const COVERAGES=['all_pages_have_text','partial','inconclusive'] as const;
@@ -174,7 +175,7 @@ function evidence(raw:unknown,report:RecordValue,docs:SourceDocument[]):RecordVa
 function fieldChanges(value:unknown):RecordValue[]{
  return arr(value,'Parsed value deltas',8).map(change=>{
   const r=obj(change,'Parsed value delta');
-  const kind=known(r.kind,['date','amount','time'] as const,'value kind');
+  const kind=known(r.kind,VALUE_KINDS,'value kind');
   const outcome=known(r.outcome,['changed','same_value','uncertain'] as const,'value outcome');
   return {kind,outcome,original:r.original,revised:r.revised};
  });
@@ -186,6 +187,8 @@ async function normalizedFieldChanges(value:unknown):Promise<unknown[]>{
   const parts=[];
   for(const role of ['original','revised'] as const){
    const part=obj(item[role],'Parsed field value');
+   const partKind=known(part.kind,VALUE_KINDS,'parsed token kind');
+   if(partKind!==item.kind)fail('Parsed token kind differs from field comparison');
    const original=text(part.raw,'Raw parsed token',1000);
    const canonical=part.canonical;
    if(canonical!==null&&canonical!==undefined&&

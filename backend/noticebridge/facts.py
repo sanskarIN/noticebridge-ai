@@ -123,6 +123,35 @@ AGE_TOKEN = re.compile(
     rf"(?!{WORD_CHAR})(?!\s*(?:[-–—]|to)\s*\d)",
     re.IGNORECASE,
 )
+QUALIFICATION_TOKEN = re.compile(
+    rf"(?<!{WORD_CHAR})(?P<qualification>"
+    r"ph\.?\s*d\.?|doctorate|doctoral\s+degree|"
+    r"m\.?\s*tech\.?|m\.?\s*e\.?|m\.?\s*sc\.?|m\.?\s*a\.?|m\.?\s*com\.?|"
+    r"m\.?\s*b\.?\s*a\.?|m\.?\s*c\.?\s*a\.?|ll\.?\s*m\.?|"
+    r"b\.?\s*tech\.?|b\.?\s*e\.?|b\.?\s*sc\.?|b\.?\s*a\.?|b\.?\s*com\.?|"
+    r"b\.?\s*c\.?\s*a\.?|ll\.?\s*b\.?|mbbs|"
+    r"master(?:'s)?\s+degree|post[- ]?graduate\s+degree|"
+    r"bachelor(?:'s)?\s+degree|undergraduate\s+degree|"
+    r"bachelor\s+of\s+(?:technology|engineering|science|arts|commerce)|"
+    r"master\s+of\s+(?:technology|engineering|science|arts|commerce)|"
+    r"diploma|senior\s+secondary|class\s+(?:12|xii)|12th|intermediate|"
+    r"secondary\s+school|class\s+(?:10|x)|10th|matriculation|matric"
+    rf")(?!{WORD_CHAR})",
+    re.IGNORECASE,
+)
+EXPERIENCE_UNIT = r"(?:years?|yrs?|months?|mos?)"
+EXPERIENCE_TOKEN = re.compile(
+    rf"(?:(?<!{WORD_CHAR})"
+    rf"(?P<before_value>(?P<before_num>\d{{1,3}})\s*(?P<before_unit>{EXPERIENCE_UNIT}))"
+    rf"\s+(?:of\s+)?(?:relevant\s+|professional\s+|work\s+)?experience(?!{WORD_CHAR})|"
+    rf"(?<!{WORD_CHAR})(?:minimum\s+|at\s+least\s+|required\s+)?"
+    rf"(?:relevant\s+|professional\s+|work\s+)?experience(?!{WORD_CHAR})"
+    rf"\s*(?:of|is|:|[-–—])?\s*"
+    rf"(?P<after_value>(?P<after_num>\d{{1,3}})\s*(?P<after_unit>{EXPERIENCE_UNIT}))"
+    rf"(?!{WORD_CHAR}))",
+    re.IGNORECASE,
+)
+
 VACANCY_LABEL = (
     r"(?:total\s+vacanc(?:y|ies)|vacanc(?:y|ies)|number\s+of\s+posts|"
     r"total\s+posts|posts?\s+available|positions?\s+available)"
@@ -306,6 +335,71 @@ def age_tokens(text: str) -> list[ParsedValue]:
     return values
 
 
+QUALIFICATION_CANONICAL = {
+    "phd": "doctorate", "doctorate": "doctorate", "doctoraldegree": "doctorate",
+    "mtech": "mtech", "me": "me", "msc": "msc", "ma": "ma", "mcom": "mcom",
+    "mba": "mba", "mca": "mca", "llm": "llm", "btech": "btech", "be": "be",
+    "bsc": "bsc", "ba": "ba", "bcom": "bcom", "bca": "bca", "llb": "llb",
+    "mbbs": "mbbs", "mastersdegree": "master", "postgraduatedegree": "master",
+    "bachelorsdegree": "bachelor", "undergraduatedegree": "bachelor",
+    "bacheloroftechnology": "btech", "bachelorofengineering": "be",
+    "bachelorofscience": "bsc", "bachelorofarts": "ba", "bachelorofcommerce": "bcom",
+    "masteroftechnology": "mtech", "masterofengineering": "me",
+    "masterofscience": "msc", "masterofarts": "ma", "masterofcommerce": "mcom",
+    "diploma": "diploma", "seniorsecondary": "senior_secondary",
+    "class12": "senior_secondary", "classxii": "senior_secondary",
+    "12th": "senior_secondary", "intermediate": "senior_secondary",
+    "secondaryschool": "secondary", "class10": "secondary", "classx": "secondary",
+    "10th": "secondary", "matriculation": "secondary", "matric": "secondary",
+}
+
+
+def qualification_tokens(text: str) -> list[ParsedValue]:
+    """Extract only explicit, bounded educational qualification expressions."""
+    values: list[ParsedValue] = []
+    for match in QUALIFICATION_TOKEN.finditer(text):
+        raw = match["qualification"]
+        key = re.sub(r"[^a-z0-9]+", "", raw.casefold())
+        canonical = QUALIFICATION_CANONICAL.get(key)
+        values.append(ParsedValue(
+            kind="qualification", raw=raw, canonical=canonical,
+            confidence="parsed" if canonical is not None else "invalid",
+        ))
+    return values
+
+
+def single_qualification_token(text: str) -> re.Match[str] | None:
+    matches = list(QUALIFICATION_TOKEN.finditer(text))
+    return matches[0] if len(matches) == 1 else None
+
+
+def _parse_experience(match: re.Match[str]) -> ParsedValue:
+    raw = match["before_value"] or match["after_value"]
+    number = int(ascii_digits(match["before_num"] or match["after_num"]))
+    unit = (match["before_unit"] or match["after_unit"]).casefold()
+    months = number * 12 if unit.startswith(("year", "yr")) else number
+    canonical = str(months) if 0 <= months <= 1200 else None
+    return ParsedValue(
+        kind="experience", raw=raw, canonical=canonical,
+        confidence="parsed" if canonical is not None else "invalid",
+    )
+
+
+def experience_tokens(text: str) -> list[ParsedValue]:
+    """Extract experience duration only when the source explicitly says experience."""
+    return [_parse_experience(match) for match in EXPERIENCE_TOKEN.finditer(text)]
+
+
+def single_experience_token(text: str) -> re.Match[str] | None:
+    matches = list(EXPERIENCE_TOKEN.finditer(text))
+    return matches[0] if len(matches) == 1 else None
+
+
+def experience_value_span(match: re.Match[str]) -> tuple[int, int]:
+    group = "before_value" if match["before_value"] is not None else "after_value"
+    return match.span(group)
+
+
 def _parse_vacancy_count(match: re.Match[str]) -> ParsedValue:
     raw = match["after"] or match["before"]
     digits = ascii_digits(raw)
@@ -465,6 +559,10 @@ def field_changes(
             ("percentage", percentage_tokens(original), percentage_tokens(revised))
         )
         token_sets.append(("age", age_tokens(original), age_tokens(revised)))
+        token_sets.append(
+            ("qualification", qualification_tokens(original), qualification_tokens(revised))
+        )
+        token_sets.append(("experience", experience_tokens(original), experience_tokens(revised)))
     if category == "vacancy":
         token_sets.append(("count", vacancy_tokens(original), vacancy_tokens(revised)))
     if category == "instruction":

@@ -84,6 +84,12 @@ function Metrics({ audit, index }: { audit: RevisionAudit; index: RevisionIndex 
         <li>Date fields <strong>{data.kinds.date}</strong></li>
         <li>Time fields <strong>{data.kinds.time}</strong></li>
         <li>Fee fields <strong>{data.kinds.amount}</strong></li>
+        <li>Eligibility percentages <strong>{data.kinds.percentage}</strong></li>
+        <li>Eligibility ages <strong>{data.kinds.age}</strong></li>
+        <li>Qualifications <strong>{data.kinds.qualification}</strong></li>
+        <li>Experience requirements <strong>{data.kinds.experience}</strong></li>
+        <li>Vacancy counts <strong>{data.kinds.count}</strong></li>
+        <li>Instruction modalities <strong>{data.kinds.modality}</strong></li>
       </ul>
     </div>
     <div className="rc-pattern-list" aria-label="Printed source patterns">
@@ -205,6 +211,12 @@ function Scopes({ audit, query, setQuery }: {
           <option value="all">All types</option>
           <option value="date">Date</option><option value="time">Clock time</option>
           <option value="amount">Amount / fee</option>
+          <option value="percentage">Eligibility percentage</option>
+          <option value="age">Eligibility age</option>
+          <option value="qualification">Educational qualification</option>
+          <option value="experience">Experience requirement</option>
+          <option value="count">Vacancy count</option>
+          <option value="modality">Instruction modality</option>
         </select></label>
       <label className="rc-check"><input type="checkbox" checked={query.onlyUncertain}
         onChange={event => update({ onlyUncertain: event.target.checked })} />
@@ -292,7 +304,7 @@ export default function RevisionChainApp() {
     </header>
     <main>
       <section className="rc-intro"><h1>Explore a multi-revision notice chain</h1>
-        <p>Trace printed dates, times and fees across explicitly mapped comparison stages.
+        <p>Trace printed dates, times, fees, eligibility fields, vacancy counts and instruction modalities across explicitly mapped comparison stages.
           Identify possible reversals and uncertain transitions before independent manual review.</p>
       </section>
       <TrustStatement />

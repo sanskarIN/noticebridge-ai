@@ -26,13 +26,18 @@ MAX_OCCURRENCES = 8000
 MAX_PAGE_COUNTS = 80
 SCOPE_NAME = re.compile(r"^[a-z][a-z0-9_.:-]{2,95}$", re.ASCII)
 FINDING_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_.:-]{0,79}$", re.ASCII)
-SOURCE_KINDS = frozenset({"date", "time", "amount", "percentage", "age", "modality"})
+SOURCE_KINDS = frozenset(
+    {"date", "time", "amount", "percentage", "age", "count", "qualification", "experience", "modality"}
+)
 FIELD_CATEGORIES = {
-    "date": frozenset({"deadline", "exam_date"}),
-    "time": frozenset({"deadline", "exam_date", "time"}),
+    "date": frozenset({"deadline", "exam_date", "correction_window"}),
+    "time": frozenset({"deadline", "exam_date", "correction_window", "time"}),
     "amount": frozenset({"fee"}),
     "percentage": frozenset({"eligibility"}),
     "age": frozenset({"eligibility"}),
+    "count": frozenset({"vacancy"}),
+    "qualification": frozenset({"eligibility"}),
+    "experience": frozenset({"eligibility"}),
     "modality": frozenset({"instruction"}),
 }
 
@@ -389,6 +394,18 @@ def _net_change(rows: list[dict[str, Any]], stages: list[int]) -> dict[str, Any]
             result["printed_age_year_delta"] = int(new) - int(old)
         except ValueError as exc:
             raise RevisionChainError("A scoped age is not a valid canonical number") from exc
+    elif kind == "count":
+        try:
+            result["printed_position_delta"] = int(new) - int(old)
+        except ValueError as exc:
+            raise RevisionChainError("A scoped vacancy count is not a valid canonical number") from exc
+    elif kind == "experience":
+        try:
+            result["printed_experience_month_delta"] = int(new) - int(old)
+        except ValueError as exc:
+            raise RevisionChainError("A scoped experience duration is not a valid canonical number") from exc
+    elif kind == "qualification":
+        result["qualification_equivalence_inferred"] = False
     elif kind == "modality":
         result["policy_effect_inferred"] = False
     return result
