@@ -5,6 +5,7 @@ const QUESTION_BY_CATEGORY: Record<FindingCategory, string> = {
   exam_date: 'Which examination dates changed?',
   eligibility: 'What eligibility requirements changed?',
   fee: 'What changed about fees?',
+  vacancy: 'Did the vacancy count change?',
   time: 'What time changes were recorded?',
   instruction: 'What instructions changed?',
   general: 'What other differences were recorded?',
