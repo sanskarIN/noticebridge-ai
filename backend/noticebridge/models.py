@@ -7,10 +7,12 @@ from pydantic import BaseModel, Field, StrictBool
 FindingStatus = Literal[
     "confirmed_change", "possible_change", "contradiction", "missing_information"
 ]
-ValueKind = Literal["date", "amount", "time", "percentage", "age", "modality"]
-ImpactKind = Literal["date", "amount", "time", "datetime", "percentage", "age", "modality"]
+ValueKind = Literal["date", "amount", "time", "percentage", "age", "count", "modality"]
+ImpactKind = Literal[
+    "date", "amount", "time", "datetime", "percentage", "age", "count", "modality"
+]
 ImpactDirection = Literal["earlier", "later", "increased", "decreased", "changed"]
-ImpactUnit = Literal["days", "minutes", "INR", "percentage_points", "years"]
+ImpactUnit = Literal["days", "minutes", "INR", "percentage_points", "years", "positions"]
 
 
 class Evidence(BaseModel):
@@ -65,7 +67,9 @@ class ImpactSummary(BaseModel):
     """Deterministic consequence summary linked back to one evidence finding."""
 
     finding_id: str
-    category: Literal["deadline", "exam_date", "eligibility", "fee", "time", "instruction"]
+    category: Literal[
+        "deadline", "exam_date", "eligibility", "fee", "vacancy", "time", "instruction"
+    ]
     kind: ImpactKind
     direction: ImpactDirection
     magnitude: str | None = None
@@ -83,7 +87,14 @@ class Finding(BaseModel):
     id: str
     status: FindingStatus
     category: Literal[
-        "deadline", "exam_date", "eligibility", "fee", "time", "instruction", "general"
+        "deadline",
+        "exam_date",
+        "eligibility",
+        "fee",
+        "vacancy",
+        "time",
+        "instruction",
+        "general",
     ]
     summary_en: str
     summary_hi: str

@@ -72,3 +72,30 @@ test('instruction answers expose modality syntax without authority claims', () =
   assert.match(answer.bullets[0], /instruction modality: original/);
   assert.match(answer.limitation, /not a verified official notice/);
 });
+
+
+test('vacancy questions map to structured count intelligence', () => {
+  const intent = parseIntent('Did the total vacancies change?');
+  assert.equal(intent.category, 'vacancy');
+  assert.equal(intent.valueRequested, 'count');
+});
+
+test('vacancy answers expose source-linked counts without authority claims', () => {
+  const source = report([
+    finding({
+      id: 'f1',
+      category: 'vacancy',
+      original: 'Total vacancies: 120.',
+      revised: 'Total vacancies: 150.',
+      fieldChanges: [valueChange('count', '120', '150')],
+    }),
+  ]);
+  const answer = answerQuestion(
+    buildChatIndex(source),
+    'Did the vacancy count change?',
+  );
+  assert.deepEqual(answer.findingIds, ['f1']);
+  assert.match(answer.bullets[0], /vacancy count: original/);
+  assert.equal(answer.citations.length, 2);
+  assert.match(answer.limitation, /not a verified official notice/);
+});

@@ -92,6 +92,23 @@ function describeFinding(finding: Finding): ReviewPriority | undefined {
       detail: UNCERTAIN_SOURCE + sourceCaution(finding),
     };
   }
+  const vacancyValue = finding.field_changes.find(change =>
+    change.outcome === 'changed' && change.kind === 'count');
+  if (category === 'vacancy' && status === 'confirmed_change' && vacancyValue) {
+    return {
+      id, rank: 4, title: 'Vacancy count changed',
+      detail: vacancyValue.original.raw + ' → ' + vacancyValue.revised.raw +
+        '. Verify the applicable post and category in the source notice.',
+    };
+  }
+  if (category === 'vacancy') {
+    return {
+      id, rank: 6,
+      title: status === 'missing_information' ? 'Unmatched vacancy statement' : 'Vacancy count needs review',
+      detail: 'Do not infer the applicable post/category from an uncertain count. ' +
+        UNCERTAIN_SOURCE + sourceCaution(finding),
+    };
+  }
   const eligibilityValue = finding.field_changes.find(change =>
     change.outcome === 'changed' && (change.kind === 'percentage' || change.kind === 'age'));
   if (category === 'eligibility' && status === 'confirmed_change' && eligibilityValue) {

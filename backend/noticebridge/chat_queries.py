@@ -48,6 +48,7 @@ CATEGORY_NAMES = {
     "deadline": "deadline",
     "fee": "fee",
     "eligibility": "eligibility",
+    "vacancy": "vacancy",
     "time": "time",
     "instruction": "instruction",
     "general": "general",
@@ -59,6 +60,7 @@ for family in (
     ("exam", "examination", "exams", "examinations"),
     ("fee", "fees", "cost", "payment", "payments", "charges"),
     ("eligibility", "eligible", "qualification", "qualifications", "criteria"),
+    ("vacancy", "vacancies", "post", "posts", "position", "positions"),
     ("time", "timing", "hour", "hours"),
     ("submission", "submit", "submitted"),
     ("revised", "updated", "amended", "amendment", "revision"),
@@ -83,6 +85,7 @@ BROAD_WORDS = frozenset(
         "deadline",
         "fee",
         "eligibility",
+        "vacancy",
         "instruction",
         "time",
         "date",
@@ -262,6 +265,7 @@ def parse_query(question: str, *, preceding: str | None = None) -> Query:
         ("deadline", ("deadline", "closing", "last date", "due")),
         ("fee", ("fee", "payment", "cost", "amount", "charge")),
         ("eligibility", ("eligibility", "eligible", "qualifications", "criteria")),
+        ("vacancy", ("vacancy", "vacancies", "number of posts", "total posts", "positions")),
         ("instruction", ("instruction", "how to", "procedure", "submit")),
         ("time", ("time", "hour", "timing", "clock")),
     ):
@@ -656,7 +660,11 @@ def _review(report: ComparisonReport, *, actions: bool) -> Answer:
             finding.category == "deadline" and finding.status != "confirmed_change"
         )
         priority = (
-            0 if important else 1 if finding.category in ("deadline", "fee", "eligibility") else 2
+            0
+            if important
+            else 1
+            if finding.category in ("deadline", "fee", "eligibility", "vacancy")
+            else 2
         )
         pending.append((priority, order, task.description_en, finding, evidence))
     pending.sort(key=lambda item: (item[0], item[1]))

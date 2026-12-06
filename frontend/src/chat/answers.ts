@@ -23,7 +23,7 @@ const ABSENCE_NOTICE = 'The report contains differences and unmatched statements
 
 const CATEGORY_LABEL: Record<FindingCategory, string> = {
   deadline: 'deadline', exam_date: 'examination date', eligibility: 'eligibility', fee: 'fee',
-  time: 'time', instruction: 'instruction', general: 'general',
+  vacancy: 'vacancy', time: 'time', instruction: 'instruction', general: 'general',
 };
 
 const STATUS_LABEL: Record<Finding['status'], string> = {
@@ -134,10 +134,11 @@ export function nextStepsAnswer(report: Report, reviewed: ReadonlySet<string> = 
 
 export function helpAnswer(): ChatAnswer {
   const answer = base('help', 'Questions this workbench can answer');
-  answer.paragraphs.push('Ask about recorded deadline, examination-date, fee, eligibility, time, or instruction changes; unmatched text; possible changes needing review; or PDF text coverage.');
+  answer.paragraphs.push('Ask about recorded deadline, examination-date, fee, eligibility, vacancy, time, or instruction changes; unmatched text; possible changes needing review; or PDF text coverage.');
   answer.bullets = [
     'Which application deadlines changed?',
     'What is different about the fee?',
+    'Did the vacancy count change?',
     'Show possible changes requiring human review.',
     'Which pages need OCR or visual checking?',
     'Can I treat these findings as official?',
@@ -176,7 +177,7 @@ export function overviewAnswer(report: Report, limited = false, omitted = 0): Ch
     confirmed_change: 0, possible_change: 0, contradiction: 0, missing_information: 0,
   };
   const categories: Record<FindingCategory, number> = {
-    deadline: 0, exam_date: 0, eligibility: 0, fee: 0, time: 0, instruction: 0, general: 0,
+    deadline: 0, exam_date: 0, eligibility: 0, fee: 0, vacancy: 0, time: 0, instruction: 0, general: 0,
   };
   for (const finding of report.findings) {
     statuses[finding.status] += 1;
@@ -219,6 +220,7 @@ function summarizeFieldChanges(finding: Finding, intent: QueryIntent): string[] 
       amount: 'amount',
       percentage: 'percentage',
       age: 'age',
+      count: 'vacancy count',
       modality: 'instruction modality',
     }[change.kind];
     const outcome = change.outcome === 'changed' ? 'different recorded values' :
@@ -333,8 +335,9 @@ function failureAnswer(index: ChatIndex, query: QueryIntent): ChatAnswer {
 
 const COUNT_PROMPT_TERMS = new Set(['many', 'number', 'count', 'total', 'case', 'cases', 'item', 'items']);
 const COUNT_BROAD_TERMS = new Set([
-  'deadline', 'exam', 'examination', 'fee', 'eligibility', 'time', 'instruction', 'general', 'date',
-  'amount', 'percentage', 'percent', 'age', 'modality', 'mandatory', 'compulsory',
+  'deadline', 'exam', 'examination', 'fee', 'eligibility', 'vacancy', 'time', 'instruction', 'general', 'date',
+  'amount', 'percentage', 'percent', 'age', 'count', 'post', 'posts', 'position', 'positions',
+  'modality', 'mandatory', 'compulsory',
   'required', 'optional', 'permitted', 'allowed', 'prohibited', 'review', 'possible', 'confirmed', 'missing', 'unmatched', 'statement',
   'contradiction', 'conflicting', 'information', 'change', 'old', 'revised',
 ]);

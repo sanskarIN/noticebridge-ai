@@ -40,7 +40,7 @@ const statuses: Record<Finding['status'], string> = {
 
 const categories: Record<FindingCategory, string> = {
   deadline: 'Deadline', exam_date: 'Examination date', eligibility: 'Eligibility', fee: 'Fee',
-  time: 'Time', instruction: 'Instruction', general: 'General',
+  vacancy: 'Vacancy', time: 'Time', instruction: 'Instruction', general: 'General',
 };
 
 const valueKinds: Record<ValueChange['kind'], string> = {
@@ -49,6 +49,7 @@ const valueKinds: Record<ValueChange['kind'], string> = {
   time: 'Time',
   percentage: 'Percentage',
   age: 'Age',
+  count: 'Vacancy count',
   modality: 'Instruction modality',
 };
 

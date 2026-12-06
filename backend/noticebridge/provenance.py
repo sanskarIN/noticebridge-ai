@@ -451,6 +451,7 @@ def verify_report_provenance(
             "exam_date",
             "fee",
             "eligibility",
+            "vacancy",
             "time",
             "instruction",
         }

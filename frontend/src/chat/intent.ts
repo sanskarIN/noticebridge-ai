@@ -47,6 +47,7 @@ function classifyCategory(text: string): FindingCategory | null {
   if (includesAny(text, CATEGORY_TERMS.exam_date)) return 'exam_date';
   if (includesAny(text, CATEGORY_TERMS.deadline)) return 'deadline';
   if (includesAny(text, CATEGORY_TERMS.fee)) return 'fee';
+  if (includesAny(text, CATEGORY_TERMS.vacancy)) return 'vacancy';
   if (includesAny(text, CATEGORY_TERMS.eligibility)) return 'eligibility';
   if (includesAny(text, CATEGORY_TERMS.instruction)) return 'instruction';
   if (includesAny(text, CATEGORY_TERMS.time)) return 'time';
@@ -112,6 +113,10 @@ export function parseIntent(question: string, previous?: ChatExchange | null): Q
           ? 'percentage' : includesAny(normalized, ['age', 'years old', 'age limit'])
             ? 'age' : includesAny(
                 normalized,
+                ['vacancy', 'vacancies', 'number of posts', 'total posts', 'positions available'],
+              )
+              ? 'count' : includesAny(
+                normalized,
                 [
                   'mandatory', 'compulsory', 'required', 'optional', 'prohibited',
                   'permitted', 'allowed', 'must', 'shall', 'modality',
@@ -121,8 +126,8 @@ export function parseIntent(question: string, previous?: ChatExchange | null): Q
     raw, normalized, tokens, important, focus, category, status,
     requestedRole, findingId, comparisonRequested, valueRequested,
     isSpecific: important.some(token => ![
-      'deadline', 'exam', 'examination', 'fee', 'eligibility', 'time', 'instruction',
-      'amount', 'date', 'percentage', 'percent', 'age', 'modality',
+      'deadline', 'exam', 'examination', 'fee', 'eligibility', 'vacancy', 'time', 'instruction',
+      'amount', 'date', 'percentage', 'percent', 'age', 'count', 'post', 'position', 'modality',
       'review', 'verify', 'possible', 'confirmed', 'missing',
     ].includes(token)),
     isFollowUp,

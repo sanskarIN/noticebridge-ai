@@ -46,6 +46,21 @@ CATEGORIES = (
         ),
     ),
     (
+        "vacancy",
+        (
+            "vacancy",
+            "vacancies",
+            "total vacancy",
+            "total vacancies",
+            "number of posts",
+            "total posts",
+            "post available",
+            "posts available",
+            "position available",
+            "positions available",
+        ),
+    ),
+    (
         "eligibility",
         (
             "eligib",

@@ -25,6 +25,9 @@ from .facts import (
     percentage_tokens,
     single_clock_token,
     single_modality_token,
+    single_vacancy_token,
+    vacancy_count_span,
+    vacancy_tokens,
 )
 from .impact import build_impact_summaries
 from .matching import StatementKey, fuzzy_proposals
@@ -71,6 +74,15 @@ def has_competing_values(text: str, category: str) -> bool:
         len(percentage_tokens(text)) > 1 or len(age_tokens(text)) > 1
     ):
         return True
+    if category == "vacancy":
+        vacancy = single_vacancy_token(text)
+        if vacancy is None:
+            return len(vacancy_tokens(text)) > 1
+        start, end = vacancy_count_span(vacancy)
+        # A single total beside subgroup counts, years, post codes, etc. is
+        # not safe to promote automatically: those numbers may carry scope.
+        if NUMBER.search(text[:start] + " " + text[end:]):
+            return True
     if category == "instruction" and len(modality_tokens(text)) > 1:
         return True
     return (
@@ -89,6 +101,11 @@ def anchor(text: str, category: str, *, mask_clock: bool = True) -> str:
         modality = single_modality_token(text)
         if modality is not None:
             text = text[: modality.start()] + " [modality] " + text[modality.end() :]
+    if category == "vacancy":
+        vacancy = single_vacancy_token(text)
+        if vacancy is not None:
+            start, end = vacancy_count_span(vacancy)
+            text = text[:start] + " [count] " + text[end:]
     value = normalize(text)
     if category in ("deadline", "exam_date"):
         value = DATE_TOKEN.sub(" [date] ", value)
@@ -380,6 +397,7 @@ def compare_documents(old: ExtractedDocument, new: ExtractedDocument) -> Compari
             "exam_date",
             "eligibility",
             "fee",
+            "vacancy",
             "time",
             "instruction",
         }:

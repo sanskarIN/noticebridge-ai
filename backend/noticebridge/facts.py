@@ -118,6 +118,19 @@ AGE_TOKEN = re.compile(
     rf"(?!{WORD_CHAR})(?!\s*(?:[-–—]|to)\s*\d)",
     re.IGNORECASE,
 )
+VACANCY_LABEL = (
+    r"(?:total\s+vacanc(?:y|ies)|vacanc(?:y|ies)|number\s+of\s+posts|"
+    r"total\s+posts|posts?\s+available|positions?\s+available)"
+)
+VACANCY_DIGITS = r"\d+(?:,\d+)*"
+VACANCY_TOKEN = re.compile(
+    rf"(?:(?<!{WORD_CHAR})(?P<label>{VACANCY_LABEL})"
+    rf"\s*(?:are|is|:|[-–—])?\s*(?P<after>{VACANCY_DIGITS})(?![\d.,])|"
+    rf"(?<![\d.,])(?P<before>{VACANCY_DIGITS})\s+"
+    rf"(?P<before_label>vacanc(?:y|ies)|posts?|positions?)(?!{WORD_CHAR}))",
+    re.IGNORECASE,
+)
+
 MODALITY_TOKEN = re.compile(
     rf"(?<!{WORD_CHAR})(?P<modality>"
     r"must\s+not|shall\s+not|may\s+not|can\s+not|cannot|"
@@ -288,6 +301,51 @@ def age_tokens(text: str) -> list[ParsedValue]:
     return values
 
 
+def _parse_vacancy_count(match: re.Match[str]) -> ParsedValue:
+    raw = match["after"] or match["before"]
+    digits = ascii_digits(raw)
+    groups = digits.split(",")
+    valid_grouping = (
+        len(groups) == 1
+        or (
+            1 <= len(groups[0]) <= 3
+            and len(groups[-1]) == 3
+            and all(len(group) == 2 for group in groups[1:-1])
+        )
+        or (1 <= len(groups[0]) <= 3 and all(len(group) == 3 for group in groups[1:]))
+    )
+    canonical = None
+    if valid_grouping:
+        try:
+            count = int(digits.replace(",", ""))
+        except ValueError:
+            count = -1
+        if 0 <= count <= 100_000_000:
+            canonical = str(count)
+    return ParsedValue(
+        kind="count",
+        raw=raw,
+        canonical=canonical,
+        confidence="parsed" if canonical is not None else "invalid",
+    )
+
+
+def vacancy_tokens(text: str) -> list[ParsedValue]:
+    """Extract counts only when the source wording explicitly labels vacancies/posts."""
+    return [_parse_vacancy_count(match) for match in VACANCY_TOKEN.finditer(text)]
+
+
+def single_vacancy_token(text: str) -> re.Match[str] | None:
+    matches = list(VACANCY_TOKEN.finditer(text))
+    return matches[0] if len(matches) == 1 else None
+
+
+def vacancy_count_span(match: re.Match[str]) -> tuple[int, int]:
+    """Return the numeric span while preserving the vacancy label as match context."""
+    group = "after" if match["after"] is not None else "before"
+    return match.span(group)
+
+
 def _modality_matches(text: str) -> list[re.Match[str]]:
     matches: list[re.Match[str]] = []
     for match in MODALITY_TOKEN.finditer(text):
@@ -402,6 +460,8 @@ def field_changes(
             ("percentage", percentage_tokens(original), percentage_tokens(revised))
         )
         token_sets.append(("age", age_tokens(original), age_tokens(revised)))
+    if category == "vacancy":
+        token_sets.append(("count", vacancy_tokens(original), vacancy_tokens(revised)))
     if category == "instruction":
         token_sets.append(("modality", modality_tokens(original), modality_tokens(revised)))
     if category in ("deadline", "exam_date", "time"):

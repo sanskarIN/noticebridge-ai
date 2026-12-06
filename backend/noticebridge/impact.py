@@ -159,6 +159,33 @@ def _decimal_change(
     )
 
 
+def _count_impact(finding: Finding, change: ValueChange) -> ImpactSummary | None:
+    try:
+        old = int(change.original.canonical or "")
+        new = int(change.revised.canonical or "")
+    except ValueError:
+        return None
+    difference = new - old
+    if difference == 0:
+        return None
+    direction = "increased" if difference > 0 else "decreased"
+    magnitude = str(abs(difference))
+    noun = "position" if magnitude == "1" else "positions"
+    return _summary(
+        finding,
+        kind="count",
+        direction=direction,
+        magnitude=magnitude,
+        unit="positions",
+        summary=(
+            f"Vacancy count {direction} by {magnitude} {noun}; "
+            "verify the applicable post and category in the source notice."
+        ),
+        original_value=change.original.raw,
+        revised_value=change.revised.raw,
+    )
+
+
 def _modality_impact(finding: Finding, change: ValueChange) -> ImpactSummary | None:
     old = change.original.canonical
     new = change.revised.canonical
@@ -274,6 +301,8 @@ def build_impact_summaries(findings: list[Finding]) -> list[ImpactSummary]:
                     label="Eligibility age value",
                     unit="years",
                 )
+            elif change.kind == "count" and finding.category == "vacancy":
+                impact = _count_impact(finding, change)
             elif change.kind == "modality" and finding.category == "instruction":
                 impact = _modality_impact(finding, change)
             elif change.kind == "time" and finding.category in {"deadline", "exam_date", "time"}:

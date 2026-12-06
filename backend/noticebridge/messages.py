@@ -10,6 +10,7 @@ HINDI_CATEGORY = {
     "exam_date": "परीक्षा तिथि",
     "eligibility": "पात्रता",
     "fee": "शुल्क",
+    "vacancy": "रिक्तियाँ",
     "time": "समय",
     "instruction": "निर्देश",
 }
