@@ -27,7 +27,17 @@ MAX_PAGE_COUNTS = 80
 SCOPE_NAME = re.compile(r"^[a-z][a-z0-9_.:-]{2,95}$", re.ASCII)
 FINDING_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_.:-]{0,79}$", re.ASCII)
 SOURCE_KINDS = frozenset(
-    {"date", "time", "amount", "percentage", "age", "count", "qualification", "experience", "modality"}
+    {
+        "date",
+        "time",
+        "amount",
+        "percentage",
+        "age",
+        "count",
+        "qualification",
+        "experience",
+        "modality",
+    }
 )
 FIELD_CATEGORIES = {
     "date": frozenset({"deadline", "exam_date", "correction_window"}),
@@ -398,12 +408,16 @@ def _net_change(rows: list[dict[str, Any]], stages: list[int]) -> dict[str, Any]
         try:
             result["printed_position_delta"] = int(new) - int(old)
         except ValueError as exc:
-            raise RevisionChainError("A scoped vacancy count is not a valid canonical number") from exc
+            raise RevisionChainError(
+                "A scoped vacancy count is not a valid canonical number"
+            ) from exc
     elif kind == "experience":
         try:
             result["printed_experience_month_delta"] = int(new) - int(old)
         except ValueError as exc:
-            raise RevisionChainError("A scoped experience duration is not a valid canonical number") from exc
+            raise RevisionChainError(
+                "A scoped experience duration is not a valid canonical number"
+            ) from exc
     elif kind == "qualification":
         result["qualification_equivalence_inferred"] = False
     elif kind == "modality":

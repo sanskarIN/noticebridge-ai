@@ -40,7 +40,17 @@ METHOD_OPTIONS = frozenset(
 )
 CHANGE_OUTCOMES = frozenset({"changed", "same_value", "uncertain"})
 VALUE_KINDS = frozenset(
-    {"date", "time", "amount", "percentage", "age", "count", "qualification", "experience", "modality"}
+    {
+        "date",
+        "time",
+        "amount",
+        "percentage",
+        "age",
+        "count",
+        "qualification",
+        "experience",
+        "modality",
+    }
 )
 REVIEW_CATEGORIES = frozenset(
     {
@@ -161,9 +171,19 @@ def _valid_canonical(kind: str, value: Any) -> bool:
             and int(value) <= 150
         )
     if kind == "count":
-        return value.isascii() and value.isdigit() and str(int(value)) == value and int(value) <= 100_000_000
+        return (
+            value.isascii()
+            and value.isdigit()
+            and str(int(value)) == value
+            and int(value) <= 100_000_000
+        )
     if kind == "experience":
-        return value.isascii() and value.isdigit() and str(int(value)) == value and int(value) <= 1200
+        return (
+            value.isascii()
+            and value.isdigit()
+            and str(int(value)) == value
+            and int(value) <= 1200
+        )
     if kind == "qualification":
         return value in {
             "secondary", "senior_secondary", "diploma", "bachelor", "master", "doctorate",
@@ -281,7 +301,8 @@ def _reasons(
         )
     if value.value_kind == "count":
         result.append(
-            "A vacancy count change does not establish the applicable post, category or reservation scope."
+            "A vacancy count change does not establish the applicable post, "
+            "category or reservation scope."
         )
     if value.value_kind == "modality":
         result.append(
@@ -302,7 +323,15 @@ def _priority(
         return "high_review"
     if finding.status != "confirmed_change":
         return "high_review"
-    if value.value_kind in {"date", "percentage", "age", "count", "qualification", "experience", "modality"}:
+    if value.value_kind in {
+        "date",
+        "percentage",
+        "age",
+        "count",
+        "qualification",
+        "experience",
+        "modality",
+    }:
         return "high_review"
     return "standard_review"
 

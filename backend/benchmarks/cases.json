@@ -456,5 +456,112 @@
         "unit": "minutes"
       }
     ]
+  },
+  {
+    "id": "confirmed_qualification_change",
+    "original": [
+      "Required qualification: B.Tech"
+    ],
+    "revised": [
+      "Required qualification: M.Tech"
+    ],
+    "expected_status_counts": {
+      "confirmed_change": 1
+    },
+    "expected_field_outcomes": [
+      "changed"
+    ],
+    "expected_categories": [
+      "eligibility"
+    ],
+    "expected_impacts": [
+      {
+        "kind": "qualification",
+        "direction": "changed",
+        "magnitude": null,
+        "unit": null
+      }
+    ]
+  },
+  {
+    "id": "qualification_wording_same_value",
+    "original": [
+      "Required qualification: B.Tech"
+    ],
+    "revised": [
+      "Required qualification: Bachelor of Technology"
+    ],
+    "expected_status_counts": {
+      "confirmed_change": 1
+    },
+    "expected_field_outcomes": [
+      "same_value"
+    ],
+    "expected_categories": [
+      "eligibility"
+    ],
+    "expected_impacts": []
+  },
+  {
+    "id": "confirmed_experience_change",
+    "original": [
+      "Minimum experience: 2 years"
+    ],
+    "revised": [
+      "Minimum experience: 3 years"
+    ],
+    "expected_status_counts": {
+      "confirmed_change": 1
+    },
+    "expected_field_outcomes": [
+      "changed"
+    ],
+    "expected_categories": [
+      "eligibility"
+    ],
+    "expected_impacts": [
+      {
+        "kind": "experience",
+        "direction": "increased",
+        "magnitude": "12",
+        "unit": "months"
+      }
+    ]
+  },
+  {
+    "id": "experience_unit_same_value",
+    "original": [
+      "Work experience: 2 years"
+    ],
+    "revised": [
+      "Work experience: 24 months"
+    ],
+    "expected_status_counts": {
+      "confirmed_change": 1
+    },
+    "expected_field_outcomes": [
+      "same_value"
+    ],
+    "expected_categories": [
+      "eligibility"
+    ],
+    "expected_impacts": []
+  },
+  {
+    "id": "competing_qualifications_stay_review_only",
+    "original": [
+      "Required qualification: B.Tech or B.E."
+    ],
+    "revised": [
+      "Required qualification: M.Tech or M.E."
+    ],
+    "expected_status_counts": {
+      "possible_change": 1
+    },
+    "expected_field_outcomes": [],
+    "expected_categories": [
+      "eligibility"
+    ],
+    "expected_impacts": []
   }
 ]

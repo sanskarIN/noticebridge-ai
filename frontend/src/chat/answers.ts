@@ -337,7 +337,9 @@ function failureAnswer(index: ChatIndex, query: QueryIntent): ChatAnswer {
   return answer;
 }
 
-const COUNT_PROMPT_TERMS = new Set(['many', 'number', 'count', 'total', 'case', 'cases', 'item', 'items']);
+const COUNT_PROMPT_TERMS = new Set([
+  'many', 'number', 'count', 'total', 'case', 'cases', 'item', 'items', 'recorded',
+]);
 const COUNT_BROAD_TERMS = new Set([
   'deadline', 'exam', 'examination', 'correction', 'rectification', 'fee', 'eligibility', 'vacancy', 'time', 'instruction', 'general', 'date',
   'amount', 'percentage', 'percent', 'age', 'qualification', 'degree', 'diploma', 'experience',
@@ -353,13 +355,18 @@ function countAnswer(index: ChatIndex, query: QueryIntent, maxCitations = MAX_CI
   const specific = query.important.filter(token =>
     !COUNT_PROMPT_TERMS.has(token) && !COUNT_BROAD_TERMS.has(token));
   const role = query.requestedRole && !query.comparisonRequested ? query.requestedRole : null;
+  const strictStructuredScope =
+    query.valueRequested === 'percentage' || query.valueRequested === 'age' ||
+    query.valueRequested === 'qualification' || query.valueRequested === 'experience';
+  const valueMatches = (finding: Finding) =>
+    !strictStructuredScope ||
+    finding.field_changes.some(change => change.kind === query.valueRequested);
   const scoped = specific.length > 0 || role !== null;
   if (!scoped) {
     const matching = index.report.findings.filter(finding =>
       (!query.category || finding.category === query.category) &&
       (!query.status || finding.status === query.status) &&
-      (!query.valueRequested ||
-        finding.field_changes.some(change => change.kind === query.valueRequested)));
+      valueMatches(finding));
     const label = query.category ?? 'all categories';
     const answer = base('overview', 'Recorded finding count');
     answer.paragraphs.push(`${plural(matching.length, 'finding')} in the report for ${label}${query.status ? ` with status “${STATUS_LABEL[query.status]}”` : ''}.`);
@@ -370,8 +377,7 @@ function countAnswer(index: ChatIndex, query: QueryIntent, maxCitations = MAX_CI
   const matching = index.entries.filter(entry =>
     (!query.category || entry.finding.category === query.category) &&
     (!query.status || entry.finding.status === query.status) &&
-    (!query.valueRequested ||
-      entry.finding.field_changes.some(change => change.kind === query.valueRequested)) &&
+    valueMatches(entry.finding) &&
     (specific.length === 0 || entry.sourcePassageTokens.some(source =>
       (!role || source.role === role) && specific.every(token => source.terms.has(token)))) &&
     (!role || sourceEvidence(entry.finding, index.report)

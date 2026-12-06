@@ -15,6 +15,9 @@ const BROAD_TOKENS = new Set([
   // source facts; strict topic matching applies only to substantive names.
   'happen', 'happened', 'say', 'said', 'says', 'vs', 'versus', 'total',
   'condition', 'requirement', 'rule', 'rules', 'much',
+  // These qualify a structured eligibility field but usually do not identify
+  // a distinct source topic on their own.
+  'work', 'professional', 'relevant', 'educational', 'academic',
 ]);
 
 function inverseDocumentFrequency(count: number, total: number): number {
@@ -30,7 +33,10 @@ export function rankFindings(index: ChatIndex, query: QueryIntent): ScoredFindin
     const finding = entry.finding;
     if (query.category && finding.category !== query.category) continue;
     if (query.status && finding.status !== query.status) continue;
-    if (query.valueRequested &&
+    const strictStructuredScope =
+      query.valueRequested === 'percentage' || query.valueRequested === 'age' ||
+      query.valueRequested === 'qualification' || query.valueRequested === 'experience';
+    if (strictStructuredScope &&
         !finding.field_changes.some(change => change.kind === query.valueRequested)) continue;
     if (query.requestedRole && !query.comparisonRequested) {
       const evidence = query.requestedRole === 'original' ? finding.original : finding.revised;
