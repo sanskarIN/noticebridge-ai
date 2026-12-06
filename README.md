@@ -172,6 +172,20 @@ PYTHONPATH=backend python backend/benchmarks/generate_demo.py --output demo-outp
 
 The generated documents have obvious "FICTIONAL" labeling and are deliberately not suitable for any actual application. Upload them in the UI, compare, click the source evidence and review the highlighted PDF source. The synthetic benchmark and Chromium browser tests are separate checks.
 
+## GitHub Pages showcase deployment
+
+The repository includes a **manual-only** GitHub Pages workflow for the fictional,
+read-only showcase. It builds the same `showcase` mode exercised by CI and uploads
+only `frontend/dist-showcase`.
+
+Before the first deployment, configure the repository's Pages source to **GitHub
+Actions**, then run **Deploy static showcase to GitHub Pages** from the Actions tab.
+The workflow is intentionally not triggered by pushes or pull requests.
+
+This Pages site is a demonstration surface only: it does **not** deploy the FastAPI
+comparison backend, accept live PDF uploads, verify issuer authority, or turn the
+fictional showcase into real-world accuracy evidence.
+
 ## Hackathon
 
 Planned for **GenHacks 2026**, AI/Agentic Systems/Cybersecurity/Dev Tools track. Eligibility is student-only, ages 13+. The official overview/rules/schedule currently agree on **26 December 2026 at 5:00 PM EST** (rechecked 24 November), while **25 December 2026** remains the internal submission target; verify the live form before submission. Required: public code, project description, up-to-3-minute embedded video, team and technology disclosures. See `docs/devpost-draft.md`.

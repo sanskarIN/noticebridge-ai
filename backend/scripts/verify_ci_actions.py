@@ -10,13 +10,16 @@ import re
 from collections import Counter
 from pathlib import Path
 
-# Source: refs/tags/<version> in each official actions/* GitHub repository,
-# inspected on 2026-11-24. Never use floating tags in the workflow.
+# Source: refs/tags/<version> in each official actions/* GitHub repository.
+# Core CI pins were inspected on 2026-11-24; Pages pins were rechecked on
+# 2026-12-06. Never use floating tags in a workflow.
 APPROVED_ACTIONS = {
     "actions/checkout": "3d3c42e5aac5ba805825da76410c181273ba90b1",  # v7.0.1
     "actions/setup-python": "6d4fd22b20465ccc0f7354476588e8df7c9ca0e0",  # v7.1.0
     "actions/setup-node": "949feb2413d6458794dcd2491c4babbbce0c15c1",  # v7.1.0
     "actions/upload-artifact": "cf430e030ddbb5b0abf93d22962f4752f3646cd9",  # v7.0.2
+    "actions/upload-pages-artifact": "fc324d3547104276b827a68afc52ff2a11cc49c9",  # v5.0.0
+    "actions/deploy-pages": "368f82528645a54fb793d4d04e342629a3f51346",  # v5.0.1
 }
 USES_LINE = re.compile(r"^\s*(?:-\s*)?uses\s*:\s*(\S+)(?:\s+#.*)?$")
 USES_START = re.compile(r"^\s*(?:-\s*)?uses\s*:")
