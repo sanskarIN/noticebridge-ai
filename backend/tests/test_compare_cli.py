@@ -477,3 +477,32 @@ def test_atomic_export_is_verifiable_with_saved_report_loader(inputs, tmp_path):
     assert report.documents[0].sha256 == hashlib.sha256(original.read_bytes()).hexdigest()
     assert report.documents[1].sha256 == hashlib.sha256(revised.read_bytes()).hexdigest()
     assert all(not finding.authority_verified for finding in report.findings)
+
+
+
+@pytest.mark.parametrize(("original_text", "revised_text"), [
+    ("Application deadline: December 13,2026", "Application deadline: December 19,2026"),
+    ("Application deadline: 13 Dec.,2026", "Application deadline: 19 Dec.,2026"),
+])
+def test_cli_preserves_compact_comma_deadline_evidence(
+    original_text, revised_text, pdf_bytes, tmp_path, capsys,
+):
+    original = tmp_path / "original.pdf"
+    revised = tmp_path / "revised.pdf"
+    output = tmp_path / "result.json"
+    original.write_bytes(pdf_bytes([[original_text]]))
+    revised.write_bytes(pdf_bytes([[revised_text]]))
+
+    assert compare_cli.main([
+        str(original), str(revised), "--output", str(output), "--summary-json",
+    ]) == 0
+    assert json.loads(capsys.readouterr().out)["status_counts"]["confirmed_change"] == 1
+    report = _load_report(output)
+    verify_saved_report(report, original.read_bytes(), revised.read_bytes())
+    (finding,) = report.findings
+    assert (finding.category, finding.status) == ("deadline", "confirmed_change")
+    assert (finding.original.text, finding.revised.text) == (original_text, revised_text)
+    (delta,) = finding.field_changes
+    assert (delta.kind, delta.outcome) == ("date", "changed")
+    assert (delta.original.canonical, delta.revised.canonical) == ("2026-12-13", "2026-12-19")
+    assert not finding.authority_verified
