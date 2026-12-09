@@ -294,3 +294,21 @@ def test_equivalent_clock_formats_match_with_an_explicit_offset():
     )
     assert change.outcome == "same_value"
     assert change.original.canonical == change.revised.canonical == "17:30"
+
+
+
+@pytest.mark.parametrize("written", [
+    "Dec. 13th through 19th,2026",
+    "13-19 December,2026",
+    "December 13,2026 through December 19,2026",
+    "13 December,2026 through 19 December,2026",
+])
+def test_compact_comma_ranges_are_not_single_deadlines(written):
+    (value,) = date_tokens(f"Application deadline: {written}")
+    assert value.raw == written
+    assert value.confidence == "ambiguous"
+    assert value.canonical is None
+
+
+def test_compact_comma_dates_do_not_match_identifier_fragments():
+    assert date_tokens("Refs xDecember 13,2026 and Dec 19,20260 and FORM-13 Dec,2026-REV.") == []
