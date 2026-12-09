@@ -68,14 +68,16 @@ YEAR = r"\d{4}"
 ORDINAL_SUFFIX = r"st|nd|rd|th|ˢᵗ|ⁿᵈ|ʳᵈ|ᵗʰ"
 DATE_HYPHEN = r"[-‐‑]"
 MONTH_SEPARATOR = rf"(?:\s+|[ \t]*{DATE_HYPHEN}[ \t]*)"
-YEAR_SEPARATOR = rf"(?:,?\s+|[ \t]*{DATE_HYPHEN}[ \t]*)"
+COMMA_OR_SPACE = r"(?:,\s*|\s+)"
+YEAR_SEPARATOR = rf"(?:{COMMA_OR_SPACE}|[ \t]*{DATE_HYPHEN}[ \t]*)"
 DAY_FIRST = (
     rf"(?P<dmy_day>{DAY})(?:[ \t]*(?P<dmy_suffix>{ORDINAL_SUFFIX}))?"
     rf"{MONTH_SEPARATOR}(?P<dmy_month>{MONTH_WORDS})\.?{YEAR_SEPARATOR}(?P<dmy_year>{YEAR})"
 )
 MONTH_FIRST = (
     rf"(?P<mdy_month>{ENGLISH_MONTH_WORDS})\.?\s+"
-    rf"(?P<mdy_day>{DAY})(?:[ \t]*(?P<mdy_suffix>{ORDINAL_SUFFIX}))?,?\s+(?P<mdy_year>{YEAR})"
+    rf"(?P<mdy_day>{DAY})(?:[ \t]*(?P<mdy_suffix>{ORDINAL_SUFFIX}))?"
+    rf"{COMMA_OR_SPACE}(?P<mdy_year>{YEAR})"
 )
 NAMED_DATE = re.compile(rf"(?:{DAY_FIRST}|{MONTH_FIRST})", re.IGNORECASE)
 # Preserve alternatives and endpoints that share a printed year.
@@ -84,7 +86,7 @@ DATE_RANGE_SEPARATOR = r"(?:[ \t]*[-‐‑–—/&][ \t]*|\s+(?:to|through|and(?
 NAMED_MONTH = rf"(?:{MONTH_WORDS})\.?"
 ENGLISH_MONTH = rf"(?:{ENGLISH_MONTH_WORDS})\.?"
 FULL_NAMED_DATE = rf"{ORDINAL_DAY}{MONTH_SEPARATOR}{NAMED_MONTH}{YEAR_SEPARATOR}{YEAR}"
-FULL_ENGLISH_DATE = rf"{ENGLISH_MONTH}\s+{ORDINAL_DAY},?\s+{YEAR}"
+FULL_ENGLISH_DATE = rf"{ENGLISH_MONTH}\s+{ORDINAL_DAY}{COMMA_OR_SPACE}{YEAR}"
 FULL_DATE_RANGE_SEPARATOR = r"(?:[ \t]*[-‐‑–—][ \t]*|\s+(?:to|through)\s+)"
 COMPACT_DATE_RANGE = re.compile(
     rf"(?:(?<!from ){FULL_NAMED_DATE}{FULL_DATE_RANGE_SEPARATOR}{FULL_NAMED_DATE}|"
@@ -92,7 +94,7 @@ COMPACT_DATE_RANGE = re.compile(
     rf"{ORDINAL_DAY}(?:{MONTH_SEPARATOR}{NAMED_MONTH})?{DATE_RANGE_SEPARATOR}"
     rf"{ORDINAL_DAY}{MONTH_SEPARATOR}{NAMED_MONTH}{YEAR_SEPARATOR}{YEAR}|"
     rf"{ENGLISH_MONTH}\s+{ORDINAL_DAY}{DATE_RANGE_SEPARATOR}"
-    rf"(?:{ENGLISH_MONTH}\s+)?{ORDINAL_DAY},?\s+{YEAR})",
+    rf"(?:{ENGLISH_MONTH}\s+)?{ORDINAL_DAY}{COMMA_OR_SPACE}{YEAR})",
     re.IGNORECASE,
 )
 DATE_TOKEN = re.compile(
