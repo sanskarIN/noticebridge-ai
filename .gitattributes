@@ -1,2 +1,6 @@
 # PDF fixtures are binary assets, not human-readable source diffs.
 *.pdf binary
+
+# Browser review tools bind the exact JSON artifact bytes to SHA-256 receipts.
+# Preserve their checked-in LF bytes on Windows as well as Linux.
+devtools/**/*.json text eol=lf

@@ -11,13 +11,14 @@ from fastapi.middleware.cors import CORSMiddleware
 from starlette.concurrency import run_in_threadpool
 from starlette.responses import JSONResponse
 
+from . import PRODUCT_VERSION
 from .body_limit import FRONTEND_ORIGINS, SECURITY_RESPONSE_HEADERS, CompareBodyLimit
 from .extract import MAX_UPLOAD_BYTES, InvalidDocument, parse_ocr_selection
 from .isolation import ProcessingFailed, ProcessingTimedOut, run_isolated_comparison
 from .models import ComparisonReport
 
 app = FastAPI(
-    title="NoticeBridge AI", version="0.1.0", description="Evidence-first PDF comparisons"
+    title="NoticeBridge AI", version=PRODUCT_VERSION, description="Evidence-first PDF comparisons"
 )
 # Bound simultaneous disposable workers per API process. Public deployments
 # still require authentication, rate limiting, and operating-system sandboxing.
@@ -45,7 +46,7 @@ app.add_middleware(
 
 @app.get("/api/health")
 def health() -> dict[str, str]:
-    return {"status": "ok", "version": "0.1.0"}
+    return {"status": "ok", "version": PRODUCT_VERSION}
 
 
 def safe_filename(filename: str | None, *, fallback: str) -> str:
