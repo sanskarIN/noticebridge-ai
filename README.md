@@ -6,6 +6,8 @@ NoticeBridge AI is an open-source document comparison prototype for official not
 
 > **Prototype, not an official verification service.** Document upload order is not proof of authority. Check deadlines, eligibility, and requirements against the issuing organization's official website. A report may miss changes and must not be used as the sole basis for an important decision.
 
+**Beta:** `v1.0.0-beta` is a local, human-reviewed prototype. See the [beta notes](docs/releases/v1.0.0-beta.md) for supported use and known limits. The fictional showcase does not need an upload backend.
+
 ## What works now
 
 - Two-PDF upload with per-file checks (10 MiB/PDF), **total ASGI request-body cap** (20 MiB plus 1 MiB framing), PDF type, encryption, and page-count checks. Upload reception is limited to **90 seconds** and **eight concurrent compare requests per API process**, before multipart parsing.
@@ -43,7 +45,7 @@ python -m venv .venv
 python -m pip install -c backend/constraints-py312.txt -e './backend[dev]'
 python -m pip check
 python backend/scripts/verify_python_constraints.py
-uvicorn noticebridge.api:app --reload --port 8000
+python -m noticebridge
 ```
 
 In a separate terminal:
@@ -73,6 +75,8 @@ npm run test:e2e
 All evidence references point to source text extracted from the uploaded PDFs, including the extraction method (`native` or `ocr`) and page geometry. Both source locations are included when a passage is matched. The application has **no durable upload storage**, but FastAPI/Starlette multipart parsing **may temporarily spool uploads to local OS temporary files**. Deployments must secure temporary storage, server logs, networking, reverse proxies, and crash dumps. Do not upload private or confidential files to an untrusted hosted instance.
 
 ## Offline command-line comparison
+
+Use a private output directory on a filesystem that supports the CLI’s exclusive hard-link publication step. exFAT does not support this; failure preserves the no-overwrite guarantee.
 
 For reproducible comparisons without running a browser or HTTP server,
 use the same isolated evidence engine locally:
