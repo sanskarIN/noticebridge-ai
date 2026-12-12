@@ -1,0 +1,39 @@
+{
+  "kind": "noticebridge-private-stability-inspection-result",
+  "schema_version": 1,
+  "source_fingerprints": {
+    "original": "0682c5f2076f099c34cfdd15a9e063849ed437a49677e6fcc5b4198c76575be5",
+    "revised": "1e4de31f94535968f4e4ca8fd577a4598e984bc5c89dae095924e944c121c7a3"
+  },
+  "analysis_series_sha256": "d36200020bb1bbdcb93bdd8c850cdb323f99d9aeb1ceca5582b8d8f72d562b08",
+  "case_count": 2,
+  "counts": {
+    "agreement": 0,
+    "agreed_uncertainty": 0,
+    "reviewer_disagreement": 2
+  },
+  "outcomes": [
+    {
+      "case_id": "inspection-89d97505546f30cdab3d48b9",
+      "evidence_sha256": "5c4ce970be482c911df124932d474c7161cffdf30bbf1cf4644c5585e994fa64",
+      "outcome": "reviewer_disagreement",
+      "human_verification_required": true,
+      "issuer_authority_verified": false
+    },
+    {
+      "case_id": "inspection-3f545c5d3f72c348f27a3b9e",
+      "evidence_sha256": "47957c47f07ab2e595f5a892153dd68e2ce21026d1b4bd9d668dce8c64d63c2a",
+      "outcome": "reviewer_disagreement",
+      "human_verification_required": true,
+      "issuer_authority_verified": false
+    }
+  ],
+  "human_review_required": true,
+  "official_authority_verified": false,
+  "release_approved": false,
+  "limitations": [
+    "Recorded reviewer agreement does not authenticate source PDF issuers.",
+    "A quotation can match a printed page without establishing legal meaning.",
+    "Reviewer identities and independence remain organizational responsibilities."
+  ]
+}

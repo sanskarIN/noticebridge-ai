@@ -30,25 +30,27 @@ MAX_RESULT_BYTES = 64 * 1024 * 1024
 # A parser subprocess is a lower-trust producer. Only the known, bounded
 # document-validation strings are safe to include in a user-facing 422 response.
 # Arbitrary worker-controlled text could expose private passages through API logs.
-SAFE_WORKER_DOCUMENT_ERRORS = frozenset({
-    "Malformed comparison request",
-    "Invalid document encoding",
-    "Each PDF must be nonempty and at most 10 MiB",
-    "Comparison request exceeds the size limit",
-    "PDF must be nonempty and at most 10 MiB",
-    "File is not recognized as a PDF",
-    "Invalid document role",
-    "Malformed or unreadable PDF",
-    "Encrypted PDFs are not supported",
-    "PDF must contain 1 to 80 pages",
-    "PDF contains an excessively long text line",
-    "PDF contains too many text lines",
-    "PDF contains too much extractable text",
-    "Comparison result exceeds the safety limit",
-    "Select at most 12 OCR pages per PDF",
-    "OCR page numbers must be between 1 and 80",
-    "OCR page numbers must be unique",
-})
+SAFE_WORKER_DOCUMENT_ERRORS = frozenset(
+    {
+        "Malformed comparison request",
+        "Invalid document encoding",
+        "Each PDF must be nonempty and at most 10 MiB",
+        "Comparison request exceeds the size limit",
+        "PDF must be nonempty and at most 10 MiB",
+        "File is not recognized as a PDF",
+        "Invalid document role",
+        "Malformed or unreadable PDF",
+        "Encrypted PDFs are not supported",
+        "PDF must contain 1 to 80 pages",
+        "PDF contains an excessively long text line",
+        "PDF contains too many text lines",
+        "PDF contains too much extractable text",
+        "Comparison result exceeds the safety limit",
+        "Select at most 12 OCR pages per PDF",
+        "OCR page numbers must be between 1 and 80",
+        "OCR page numbers must be unique",
+    }
+)
 _OCR_PAGE_ERROR = re.compile(
     r"OCR page [1-9][0-9]? is outside the (original|revised) PDF "
     r"\([1-9][0-9]? pages\)",
@@ -58,6 +60,7 @@ _OCR_PAGE_ERROR = re.compile(
 
 def _strict_worker_json(output: bytes) -> dict:
     """Decode the bounded subprocess stream without ambiguous JSON semantics."""
+
     def unique_members(pairs: list[tuple[str, object]]) -> dict:
         fields = {}
         for key, value in pairs:
@@ -77,8 +80,10 @@ def _strict_worker_json(output: bytes) -> dict:
 
     try:
         result = json.loads(
-            output, object_pairs_hook=unique_members,
-            parse_constant=nonfinite, parse_float=finite_float,
+            output,
+            object_pairs_hook=unique_members,
+            parse_constant=nonfinite,
+            parse_float=finite_float,
         )
     except ProcessingFailed:
         raise
@@ -129,16 +134,28 @@ def _worker_document_error(response: dict) -> InvalidDocument:
 # a process parsing untrusted PDF data. Runtime libraries and Tesseract need
 # selected path, locale and temporary-directory settings.
 WORKER_ENV_KEYS = (
-    "PATH", "PYTHONPATH", "VIRTUAL_ENV", "SYSTEMROOT", "WINDIR",
-    "TESSDATA_PREFIX", "LANG", "LC_ALL", "LC_CTYPE",
-    "TMPDIR", "TMP", "TEMP", "LD_LIBRARY_PATH", "DYLD_LIBRARY_PATH",
-    "PYTHONUTF8", "PYTHONIOENCODING", "NOTICEBRIDGE_LOCAL_MODEL",
+    "PATH",
+    "PYTHONPATH",
+    "VIRTUAL_ENV",
+    "SYSTEMROOT",
+    "WINDIR",
+    "TESSDATA_PREFIX",
+    "LANG",
+    "LC_ALL",
+    "LC_CTYPE",
+    "TMPDIR",
+    "TMP",
+    "TEMP",
+    "LD_LIBRARY_PATH",
+    "DYLD_LIBRARY_PATH",
+    "PYTHONUTF8",
+    "PYTHONIOENCODING",
+    "NOTICEBRIDGE_LOCAL_MODEL",
 )
 
 
 def _worker_environment() -> dict[str, str]:
     return {key: os.environ[key] for key in WORKER_ENV_KEYS if key in os.environ}
-
 
 
 class ProcessingTimedOut(RuntimeError):
@@ -238,8 +255,12 @@ def run_isolated_comparison(
         # limit. Public Windows hosting still requires OS disk quotas.
         with tempfile.TemporaryFile(mode="w+b") as output_file:
             process = subprocess.Popen(
-                [sys.executable, "-m", "noticebridge.worker_entry",
-                 "--ocr" if uses_ocr else "--native"],
+                [
+                    sys.executable,
+                    "-m",
+                    "noticebridge.worker_entry",
+                    "--ocr" if uses_ocr else "--native",
+                ],
                 stdin=subprocess.PIPE,
                 stdout=output_file,
                 stderr=subprocess.DEVNULL,
@@ -300,10 +321,15 @@ def run_isolated_comparison(
         if not _same_wire_values(result, report.model_dump(mode="json")):
             raise ProcessingFailed("PDF comparison worker returned a noncanonical report")
         verify_report_provenance(
-            report, original=original, revised=revised,
-            old_name=old_name, new_name=new_name,
-            semantic_requested=enable_semantic, ocr_requested=enable_ocr,
-            original_ocr_pages=original_ocr_pages, revised_ocr_pages=revised_ocr_pages,
+            report,
+            original=original,
+            revised=revised,
+            old_name=old_name,
+            new_name=new_name,
+            semantic_requested=enable_semantic,
+            ocr_requested=enable_ocr,
+            original_ocr_pages=original_ocr_pages,
+            revised_ocr_pages=revised_ocr_pages,
         )
         # Record the actual request setting, including runs where OCR yielded no text.
         return report.model_copy(update={"automatic_ocr": enable_ocr})

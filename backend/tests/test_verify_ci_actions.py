@@ -19,10 +19,7 @@ def _workflow(tmp_path, lines):
 
 
 def _approved_lines():
-    return [
-        f"  - uses: {name}@{sha} # reviewed"
-        for name, sha in APPROVED_ACTIONS.items()
-    ]
+    return [f"  - uses: {name}@{sha} # reviewed" for name, sha in APPROVED_ACTIONS.items()]
 
 
 def test_repository_workflows_use_reviewed_immutable_action_commits():
@@ -37,16 +34,21 @@ def test_valid_allowlist_and_version_comments(tmp_path):
     assert check_workflows(tmp_path) == {key: 1 for key in APPROVED_ACTIONS}
 
 
-@pytest.mark.parametrize(("broken", "message"), [
-    ("actions/checkout@v7", "full lowercase commit SHA"),
-    ("actions/checkout@main", "full lowercase commit SHA"),
-    ("actions/checkout@3d3c42e", "full lowercase commit SHA"),
-    ("actions/checkout@" + ("a" * 40), "differs from the reviewed"),
-    ("other/fork@" + ("a" * 40), "unreviewed GitHub Action"),
-    ("./.github/actions/custom@" + ("a" * 40), "full lowercase commit SHA"),
-])
+@pytest.mark.parametrize(
+    ("broken", "message"),
+    [
+        ("actions/checkout@v7", "full lowercase commit SHA"),
+        ("actions/checkout@main", "full lowercase commit SHA"),
+        ("actions/checkout@3d3c42e", "full lowercase commit SHA"),
+        ("actions/checkout@" + ("a" * 40), "differs from the reviewed"),
+        ("other/fork@" + ("a" * 40), "unreviewed GitHub Action"),
+        ("./.github/actions/custom@" + ("a" * 40), "full lowercase commit SHA"),
+    ],
+)
 def test_floating_modified_and_unreviewed_action_references_fail(
-    tmp_path, broken, message,
+    tmp_path,
+    broken,
+    message,
 ):
     lines = _approved_lines()
     lines[0] = "  - uses: " + broken

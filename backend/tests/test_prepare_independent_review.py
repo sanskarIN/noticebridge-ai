@@ -14,8 +14,10 @@ import evaluate_semantic  # noqa: E402
 from prepare_independent_review import check_review, main, prepare_review  # noqa: E402
 
 PAIR = {
-    "original_page": 1, "original_text": "Deadline: 13 December 2026",
-    "revised_page": 1, "revised_text": "Deadline: 14 December 2026",
+    "original_page": 1,
+    "original_text": "Deadline: 13 December 2026",
+    "revised_page": 1,
+    "revised_text": "Deadline: 14 December 2026",
 }
 
 
@@ -26,8 +28,11 @@ def _save(path, payload):
 @pytest.fixture
 def source(tmp_path, pdf_bytes):
     case = {
-        "id": "fixture", "source_kind": "fictional", "label_method": "author_reviewed",
-        "expected_pairs": [PAIR], "review_complete": True,
+        "id": "fixture",
+        "source_kind": "fictional",
+        "label_method": "author_reviewed",
+        "expected_pairs": [PAIR],
+        "review_complete": True,
         "model_predictions": ["private-answer-key"],
         "original_ocr_pages": [2, 1],
     }
@@ -53,8 +58,16 @@ def test_blank_review_copies_only_source_fields(source):
     assert set(payload) == {"version", "cases"}
     case = payload["cases"][0]
     assert set(case) == {
-        "id", "original", "revised", "original_sha256", "revised_sha256", "source_kind",
-        "original_ocr_pages", "label_method", "expected_pairs", "review_complete",
+        "id",
+        "original",
+        "revised",
+        "original_sha256",
+        "revised_sha256",
+        "source_kind",
+        "original_ocr_pages",
+        "label_method",
+        "expected_pairs",
+        "review_complete",
     }
     assert case["original_ocr_pages"] == [1, 2]
     assert case["expected_pairs"] == []
@@ -105,10 +118,16 @@ def test_finished_negative_and_positive_reviews_are_distinguishable(source, pair
     assert PAIR["original_text"] not in json.dumps(audit)
 
 
-@pytest.mark.parametrize("mutation", [
-    {"id": "other"}, {"original_sha256": "a" * 64}, {"source_kind": "consented"},
-    {"original_ocr_pages": [1]}, {"label_method": "author_reviewed"},
-])
+@pytest.mark.parametrize(
+    "mutation",
+    [
+        {"id": "other"},
+        {"original_sha256": "a" * 64},
+        {"source_kind": "consented"},
+        {"original_ocr_pages": [1]},
+        {"label_method": "author_reviewed"},
+    ],
+)
 def test_review_cannot_change_source_or_claim_completion_without_independence(source, mutation):
     output = source.with_name("review.json")
     prepare_review(source, output=output)

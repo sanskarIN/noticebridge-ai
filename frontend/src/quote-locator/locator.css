@@ -1,0 +1,139 @@
+:root{
+ font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+ color:#102a36;background:#f3f7f7;font-synthesis:none;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;min-height:100vh}
+button,input,select,textarea{font:inherit}
+button{cursor:pointer}
+button:disabled{cursor:not-allowed;opacity:.5}
+a{color:#115f73;text-underline-offset:3px}
+:focus-visible{outline:3px solid #eeab32;outline-offset:3px}
+.locator-shell{min-height:100vh;display:flex;flex-direction:column}
+.locator-header{display:flex;justify-content:space-between;align-items:center;
+ gap:16px;background:#082d37;color:#fff;padding:17px max(20px,calc((100% - 1180px)/2))}
+.locator-header strong{font-size:1.2rem;letter-spacing:-.015em}
+.locator-header strong span{font-size:.94rem;font-weight:500;color:#b7dadd}
+.locator-header a{color:#d0ecee;font-size:.87rem}
+.locator-shell main{width:min(1140px,calc(100% - 32px));margin:26px auto 72px;flex:1}
+.locator-hero{padding:38px;border:1px solid #c1dadd;border-radius:22px;
+ background:linear-gradient(118deg,#e2f5f4,#f8faf8)}
+.locator-hero>p:first-child{text-transform:uppercase;color:#136274;font-size:.75rem;
+ font-weight:800;letter-spacing:.14em;margin:0}
+.locator-hero h1{font-size:clamp(1.8rem,4.5vw,3.1rem);margin:16px 0;line-height:1.12;
+ letter-spacing:-.05em;max-width:720px}
+.locator-hero>p:last-child{max-width:850px;line-height:1.65;color:#365563;margin:0}
+.locator-workspace,.locator-review,.locator-warning{background:#fff;border:1px solid #cbdcde;
+ border-radius:20px;margin-top:24px;padding:clamp(16px,3vw,32px)}
+.locator-workspace h2,.locator-review h2{font-size:1.35rem;letter-spacing:-.03em;margin:0 0 20px}
+.locator-import{border:1px solid #d6e4e6;border-radius:12px;padding:15px 18px;margin:12px 0;
+ background:#fafdfc;display:grid;gap:8px}
+.locator-import label{display:flex;align-items:center;justify-content:space-between;gap:24px;
+ flex-wrap:wrap}
+.locator-import label span{display:grid;gap:6px;min-width:min(320px,100%)}
+.locator-import strong{font-size:.95rem}
+.locator-import small{color:#4e6973;line-height:1.3}
+.locator-import input{max-width:100%;font-size:.84rem}
+.locator-import input::file-selector-button{background:#dfeff0;border:1px solid #b6d5d9;
+ padding:8px 12px;border-radius:7px;margin-right:10px;cursor:pointer}
+.locator-banner{color:#21536a;background:#edf7fa;padding:14px 16px;border-radius:10px;
+ border-left:4px solid #23839a;margin:16px 0 0}
+.locator-error{color:#932a1f;background:#fff1ef;padding:12px;border-radius:9px;
+ line-height:1.5;overflow-wrap:anywhere}
+.locator-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;
+ margin:22px 0}
+.locator-metrics>div{background:#f0f7f7;border:1px solid #d6e7e7;border-radius:12px;
+ padding:18px;display:grid;gap:4px}
+.locator-metrics strong{font-size:1.75rem;line-height:1;font-variant-numeric:tabular-nums}
+.locator-metrics span{color:#476675;font-size:.8rem}
+.locator-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;
+ background:#f7fbfb;border:1px solid #dbe9e9;padding:18px;border-radius:13px}
+.locator-filters label,.locator-note,.locator-state{display:grid;gap:7px;
+ font-size:.85rem;font-weight:650;color:#274859}
+.locator-filters input:not([type=range]),.locator-filters select,.locator-state select,
+ .locator-note textarea{width:100%;border:1px solid #9cbec4;background:#fff;border-radius:8px;
+ min-height:40px;padding:9px 10px;color:#173341}
+.locator-note textarea{resize:vertical;min-height:85px;font-size:.9rem;line-height:1.5}
+.locator-filters input[type=range]{accent-color:#147f8c}
+.locator-count{font-size:.88rem;color:#476a75;margin:21px 0 13px}
+.locator-card{border:1px solid #d6e5e6;border-radius:14px;margin-bottom:13px;
+ padding:18px;background:#fff}
+.locator-card-head{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.locator-card-head h3{font-size:1.07rem;margin:0 0 6px;letter-spacing:-.02em}
+.locator-card-head p{font-size:.85rem;margin:0;color:#476575;line-height:1.4}
+.locator-card-head button,.locator-details button,.locator-pagination button,
+ .locator-export button,.locator-dialog button{background:#135e6a;color:#fff;
+ border:1px solid #135e6a;border-radius:9px;padding:9px 15px;font-weight:650}
+.locator-card-head button:hover,.locator-details button:hover,
+ .locator-pagination button:hover,.locator-export button:hover,
+ .locator-dialog button:hover{background:#064452}
+.locator-subtle{font-size:.78rem;color:#56707c;overflow-wrap:anywhere}
+.locator-subtle code{font-size:.76rem;color:#25485b}
+.locator-alert{background:#fdf4dd;padding:11px 14px;border-left:4px solid #c69729;
+ border-radius:7px;font-size:.85rem;line-height:1.4;color:#6a4c19}
+.locator-details{padding:18px 0 6px;border-top:1px solid #e1ecec;margin-top:16px;
+ display:grid;gap:12px}
+.locator-details>p{font-size:.86rem;line-height:1.55;margin:0;color:#395865}
+.locator-details>button{justify-self:start}
+.locator-details fieldset{border:1px solid #ccdfdf;border-radius:10px;padding:14px;
+ display:grid;gap:10px}
+.locator-details legend{font-weight:700;color:#214957;font-size:.88rem;padding:0 6px}
+.locator-details fieldset>p{color:#50727c;font-size:.85rem;line-height:1.5}
+.locator-candidate{padding:12px;border:1px solid #d3e6e9;border-radius:10px;
+ background:#f8fbfb;display:grid;gap:8px}
+.locator-candidate label{display:flex;align-items:baseline;gap:9px;
+ font-size:.88rem;font-weight:600;line-height:1.4}
+.locator-candidate label input{accent-color:#14788a}
+.locator-candidate small{overflow-wrap:anywhere;color:#55727d}
+.locator-candidate button{justify-self:start;background:#e4f1f2;border-color:#c4dddf;
+ color:#205c69;font-size:.8rem}
+.locator-candidate button:hover{background:#cde5e8}
+.locator-pagination{display:flex;align-items:center;justify-content:space-between;
+ gap:14px;margin:20px 0 4px;font-size:.86rem;color:#456473}
+.locator-export{background:#edf8f5;border:1px solid #cee6db;padding:22px;
+ border-radius:14px;margin-top:26px}
+.locator-export h3{margin:0 0 10px}
+.locator-export p{color:#486771;line-height:1.5}
+.locator-export button{margin:4px 9px 4px 0}
+.locator-warning{border-color:#e7d6b8;background:#fffaf2;color:#6b521e;
+ font-size:.88rem;line-height:1.6}
+.locator-warning p{margin-bottom:0}
+.locator-shell footer{padding:26px;text-align:center;color:#527180;font-size:.81rem;
+ border-top:1px solid #cfdbdd}
+.locator-backdrop{position:fixed;inset:0;background:#0d1c23b8;z-index:50;
+ display:flex;align-items:center;justify-content:center;padding:16px}
+.locator-dialog{background:#fff;border-radius:15px;width:min(100%,1050px);
+ max-height:94vh;overflow:auto;padding:18px 24px 26px;box-shadow:0 30px 100px #03101370}
+.locator-dialog-head{display:flex;justify-content:space-between;align-items:center;
+ gap:10px;margin-bottom:15px}
+.locator-dialog-head h2{font-size:1.2rem;margin:0}
+.locator-dialog>p{color:#466573;font-size:.85rem;line-height:1.5}
+.locator-dialog-actions{border-top:1px solid #d5e4e4;margin-top:16px;padding-top:15px;
+ display:flex;justify-content:space-between;gap:20px;align-items:center}
+.locator-dialog-actions p{color:#55717b;font-size:.83rem;line-height:1.4;max-width:570px}
+.locator-dialog-actions button{white-space:normal}
+@media(max-width:850px){
+ .locator-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .locator-dialog-actions{display:grid}
+}
+@media(max-width:580px){
+ .locator-header{padding:14px 16px;align-items:start;flex-direction:column}
+ .locator-hero{padding:24px}
+ .locator-shell main{width:calc(100% - 20px)}
+ .locator-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .locator-filters{grid-template-columns:1fr;padding:12px}
+ .locator-card{padding:13px}
+ .locator-card-head{align-items:start}
+ .locator-candidate{padding:10px}
+ .locator-dialog{padding:12px;max-height:96vh}
+ .locator-dialog-head{align-items:start}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+@media print{
+ .locator-header,.locator-import,.locator-filters,.locator-export,
+ .locator-pagination,.locator-card button{display:none!important}
+ .locator-shell main{width:100%;margin:0}
+ .locator-card{break-inside:avoid}
+ .locator-details{display:block!important}
+}

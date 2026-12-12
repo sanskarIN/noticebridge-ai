@@ -10,7 +10,7 @@ import type { Report } from './comparison';
 const HEADERS = [
   'finding_id', 'category', 'finding_status', 'review_checkbox_selected',
   'human_verification_required', 'issuer_authority_verified',
-  'summary_en', 'summary_hi',
+  'summary_en', 'summary_hi', 'field_changes_json', 'impact_summaries_json',
   'original_sha256', 'original_filename', 'original_page',
   'original_extraction_method', 'original_source_quote',
   'revised_sha256', 'revised_filename', 'revised_page',
@@ -30,6 +30,12 @@ function safeCsvField(value: string | number | boolean | null | undefined): stri
 export function serializeReviewCsv(report: Report, checked: ReadonlySet<string>): string {
   const hashes = new Map(report.documents.map(document => [document.id, document.sha256]));
   const checklist = new Map(report.checklist.map(item => [item.finding_id, item]));
+  const impacts = new Map<string, NonNullable<Report['impact_summaries']>>();
+  for (const impact of report.impact_summaries ?? []) {
+    const values = impacts.get(impact.finding_id) ?? [];
+    values.push(impact);
+    impacts.set(impact.finding_id, values);
+  }
   const rows = report.findings.map(finding => {
     const task = checklist.get(finding.id);
     const original = finding.original;
@@ -52,6 +58,8 @@ export function serializeReviewCsv(report: Report, checked: ReadonlySet<string>)
       finding.authority_verified ? 'yes' : 'no',
       finding.summary_en,
       finding.summary_hi,
+      JSON.stringify(finding.field_changes),
+      JSON.stringify(impacts.get(finding.id) ?? []),
       original ? hashes.get('original') ?? '' : '',
       original?.filename ?? '',
       original?.page ?? '',

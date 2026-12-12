@@ -39,9 +39,7 @@ def apply_worker_limits(*, enable_ocr: bool) -> None:
     _cap_soft_limit(resource.RLIMIT_CORE, 0)
     _cap_soft_limit(resource.RLIMIT_FSIZE, WORKER_MAX_FILE_BYTES)
     _cap_soft_limit(resource.RLIMIT_NOFILE, WORKER_MAX_OPEN_FILES)
-    _cap_soft_limit(
-        resource.RLIMIT_CPU, OCR_CPU_SECONDS if enable_ocr else NATIVE_CPU_SECONDS
-    )
+    _cap_soft_limit(resource.RLIMIT_CPU, OCR_CPU_SECONDS if enable_ocr else NATIVE_CPU_SECONDS)
     # RLIMIT_AS is most predictable on Linux; it can be unreliable on macOS.
     if sys_platform_is_linux():
         _cap_soft_limit(resource.RLIMIT_AS, WORKER_MEMORY_BYTES)

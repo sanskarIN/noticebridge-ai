@@ -17,8 +17,12 @@ from noticebridge.isolation import (
 
 def _run(a, b, **kwargs):
     return run_isolated_comparison(
-        a, b, old_name="original.pdf", new_name="revised.pdf",
-        enable_ocr=False, **kwargs,
+        a,
+        b,
+        old_name="original.pdf",
+        new_name="revised.pdf",
+        enable_ocr=False,
+        **kwargs,
     )
 
 
@@ -34,10 +38,13 @@ def test_real_worker_roundtrip_retains_evidence(pdf_bytes):
     assert report.findings[0].field_changes[0].outcome == "changed"
 
 
-@pytest.mark.parametrize(("payload", "error_text"), [
-    (b"not a pdf", "recognized as a PDF"),
-    (b"%PDF- invalid", "Malformed or unreadable PDF"),
-])
+@pytest.mark.parametrize(
+    ("payload", "error_text"),
+    [
+        (b"not a pdf", "recognized as a PDF"),
+        (b"%PDF- invalid", "Malformed or unreadable PDF"),
+    ],
+)
 def test_worker_validation_error_is_preserved(pdf_bytes, payload, error_text):
     good = pdf_bytes([["Hello"]])
     with pytest.raises(InvalidDocument, match=error_text):
@@ -89,19 +96,20 @@ def test_worker_crash_or_untrusted_output_is_rejected(monkeypatch, pdf_bytes, re
             self.stdout.flush()
             return None, None
 
-    monkeypatch.setattr(
-        module.subprocess, "Popen", lambda *a, **kw: Process(kw["stdout"])
-    )
+    monkeypatch.setattr(module.subprocess, "Popen", lambda *a, **kw: Process(kw["stdout"]))
     monkeypatch.setattr(module, "_attach_windows_job", lambda p: None)
     good = pdf_bytes([["Text"]])
     with pytest.raises(ProcessingFailed):
         _run(good, good)
 
 
-@pytest.mark.parametrize(("error", "status"), [
-    (ProcessingTimedOut("timeout"), 504),
-    (ProcessingFailed("worker unavailable"), 503),
-])
+@pytest.mark.parametrize(
+    ("error", "status"),
+    [
+        (ProcessingTimedOut("timeout"), 504),
+        (ProcessingFailed("worker unavailable"), 503),
+    ],
+)
 def test_api_does_not_leak_worker_errors(monkeypatch, pdf_bytes, error, status):
     import noticebridge.api as module
 
@@ -110,10 +118,13 @@ def test_api_does_not_leak_worker_errors(monkeypatch, pdf_bytes, error, status):
 
     monkeypatch.setattr(module, "run_isolated_comparison", fail)
     good = pdf_bytes([["Hello"]])
-    response = TestClient(app).post("/api/compare", files={
-        "original": ("old.pdf", good, "application/pdf"),
-        "revised": ("new.pdf", good, "application/pdf"),
-    })
+    response = TestClient(app).post(
+        "/api/compare",
+        files={
+            "original": ("old.pdf", good, "application/pdf"),
+            "revised": ("new.pdf", good, "application/pdf"),
+        },
+    )
     assert response.status_code == status
     assert "timeout" not in response.text or status == 504
     assert "worker unavailable" not in response.text
@@ -129,21 +140,19 @@ def test_worker_failure_response_is_validated(monkeypatch, pdf_bytes):
             self.stdout = stdout
 
         def communicate(self, **kwargs):
-            self.stdout.write(json.dumps({
-                "error": "invalid_document", "message": "Malformed or unreadable PDF"
-            }).encode())
+            self.stdout.write(
+                json.dumps(
+                    {"error": "invalid_document", "message": "Malformed or unreadable PDF"}
+                ).encode()
+            )
             self.stdout.flush()
             return None, None
 
-    monkeypatch.setattr(
-        module.subprocess, "Popen", lambda *a, **kw: Process(kw["stdout"])
-    )
+    monkeypatch.setattr(module.subprocess, "Popen", lambda *a, **kw: Process(kw["stdout"]))
     monkeypatch.setattr(module, "_attach_windows_job", lambda p: None)
     good = pdf_bytes([["Text"]])
     with pytest.raises(InvalidDocument, match="Malformed"):
         _run(good, good)
-
-
 
 
 def _simulate_worker_output(monkeypatch, content: bytes) -> None:
@@ -165,14 +174,18 @@ def _simulate_worker_output(monkeypatch, content: bytes) -> None:
     monkeypatch.setattr(module, "_attach_windows_job", lambda _: None)
 
 
-@pytest.mark.parametrize("message", [
-    "Malformed or unreadable PDF",
-    "File is not recognized as a PDF",
-    "Encrypted PDFs are not supported",
-])
+@pytest.mark.parametrize(
+    "message",
+    [
+        "Malformed or unreadable PDF",
+        "File is not recognized as a PDF",
+        "Encrypted PDFs are not supported",
+    ],
+)
 def test_worker_preserves_only_approved_document_errors(monkeypatch, pdf_bytes, message):
     _simulate_worker_output(
-        monkeypatch, json.dumps({"error": "invalid_document", "message": message}).encode(),
+        monkeypatch,
+        json.dumps({"error": "invalid_document", "message": message}).encode(),
     )
     pdf = pdf_bytes([["Notice"]])
     with pytest.raises(InvalidDocument, match=message):
@@ -181,30 +194,37 @@ def test_worker_preserves_only_approved_document_errors(monkeypatch, pdf_bytes, 
 
 def test_worker_sanitizes_bounded_selected_ocr_page_failure(monkeypatch, pdf_bytes):
     _simulate_worker_output(
-        monkeypatch, json.dumps({
-            "error": "invalid_document",
-            "message": "OCR page 12 is outside the revised PDF (2 pages)",
-        }).encode(),
+        monkeypatch,
+        json.dumps(
+            {
+                "error": "invalid_document",
+                "message": "OCR page 12 is outside the revised PDF (2 pages)",
+            }
+        ).encode(),
     )
     pdf = pdf_bytes([["Notice"]])
     with pytest.raises(InvalidDocument, match="Selected OCR page is outside"):
         _run(pdf, pdf)
 
 
-@pytest.mark.parametrize("bad_output", [
-    b'{"error":"invalid_document","message":"Confidential source: applicant 123"}',
-    b'{"error":"invalid_document","message":"Malformed or unreadable PDF","extra":true}',
-    b'{"error":"invalid_document","message":"Malformed or unreadable PDF",'
-    b'"message":"Confidential source"}',
-    b'{"error":"invalid_document","message":NaN}',
-    b'{"error":"invalid_document","message":"Malformed or unreadable PDF",'
-    b'"detail":1e9999}',
-    b'{"error":"unrecognized","message":"Malformed or unreadable PDF"}',
-    b'["invalid_document"]',
-    b'{"error":"invalid_document","message":42}',
-])
+@pytest.mark.parametrize(
+    "bad_output",
+    [
+        b'{"error":"invalid_document","message":"Confidential source: applicant 123"}',
+        b'{"error":"invalid_document","message":"Malformed or unreadable PDF","extra":true}',
+        b'{"error":"invalid_document","message":"Malformed or unreadable PDF",'
+        b'"message":"Confidential source"}',
+        b'{"error":"invalid_document","message":NaN}',
+        b'{"error":"invalid_document","message":"Malformed or unreadable PDF","detail":1e9999}',
+        b'{"error":"unrecognized","message":"Malformed or unreadable PDF"}',
+        b'["invalid_document"]',
+        b'{"error":"invalid_document","message":42}',
+    ],
+)
 def test_worker_rejects_untrusted_error_envelopes_without_leaking_text(
-    monkeypatch, pdf_bytes, bad_output,
+    monkeypatch,
+    pdf_bytes,
+    bad_output,
 ):
     _simulate_worker_output(monkeypatch, bad_output)
     pdf = pdf_bytes([["Notice"]])
@@ -214,12 +234,23 @@ def test_worker_rejects_untrusted_error_envelopes_without_leaking_text(
     assert "applicant 123" not in str(result.value)
 
 
-@pytest.mark.parametrize("mutation", [
-    "extra_root", "extra_evidence", "missing_default", "string_page",
-    "boolean_page", "duplicate_member", "nonfinite", "overflow_float",
-])
+@pytest.mark.parametrize(
+    "mutation",
+    [
+        "extra_root",
+        "extra_evidence",
+        "missing_default",
+        "string_page",
+        "boolean_page",
+        "duplicate_member",
+        "nonfinite",
+        "overflow_float",
+    ],
+)
 def test_worker_report_wire_schema_rejects_coercion_and_unexpected_claims(
-    monkeypatch, pdf_bytes, mutation,
+    monkeypatch,
+    pdf_bytes,
+    mutation,
 ):
     from noticebridge.compare import compare_documents
     from noticebridge.extract import extract_pdf
@@ -250,7 +281,9 @@ def test_worker_report_wire_schema_rejects_coercion_and_unexpected_claims(
     output = json.dumps(payload).encode()
     if mutation == "duplicate_member":
         output = output.replace(
-            b'"documents":', b'"documents": [], "documents":', 1,
+            b'"documents":',
+            b'"documents": [], "documents":',
+            1,
         )
     _simulate_worker_output(monkeypatch, output)
     with pytest.raises(ProcessingFailed, match="worker returned"):
@@ -295,9 +328,7 @@ def test_subprocess_bootstrap_receives_ocr_budget(monkeypatch, pdf_bytes):
     monkeypatch.setattr(module, "_attach_windows_job", lambda p: None)
     pdf = pdf_bytes([["Hello"]])
     with pytest.raises(InvalidDocument):
-        run_isolated_comparison(
-            pdf, pdf, old_name="a.pdf", new_name="b.pdf", enable_ocr=True
-        )
+        run_isolated_comparison(pdf, pdf, old_name="a.pdf", new_name="b.pdf", enable_ocr=True)
     assert commands[0][-2:] == ["noticebridge.worker_entry", "--ocr"]
 
 
@@ -325,7 +356,8 @@ def test_worker_output_is_read_only_up_to_limit_plus_one(monkeypatch, pdf_bytes)
             return None, None
 
     monkeypatch.setattr(
-        module.subprocess, "Popen",
+        module.subprocess,
+        "Popen",
         lambda *args, **kwargs: NoisyProcess(kwargs["stdout"]),
     )
     monkeypatch.setattr(module, "_attach_windows_job", lambda p: None)
@@ -409,7 +441,8 @@ def test_timeout_terminates_job_and_closes_handle(monkeypatch, pdf_bytes):
     monkeypatch.setattr(module.subprocess, "Popen", lambda *a, **kw: process)
     monkeypatch.setattr(module, "_attach_windows_job", lambda _: job)
     monkeypatch.setattr(
-        module, "_kill_worker",
+        module,
+        "_kill_worker",
         lambda _: (_ for _ in ()).throw(AssertionError("job termination expected")),
     )
     pdf = pdf_bytes([["One"]])
@@ -420,9 +453,7 @@ def test_timeout_terminates_job_and_closes_handle(monkeypatch, pdf_bytes):
 
 
 @pytest.mark.parametrize("with_job", [False, True])
-def test_worker_broken_pipe_kills_and_reaps_process_tree(
-    monkeypatch, pdf_bytes, with_job
-):
+def test_worker_broken_pipe_kills_and_reaps_process_tree(monkeypatch, pdf_bytes, with_job):
     import noticebridge.isolation as module
 
     events = []
@@ -461,9 +492,7 @@ def test_worker_broken_pipe_kills_and_reaps_process_tree(
         assert events == ["worker_killed", "reaped"]
 
 
-def test_temporary_worker_output_is_closed_after_communication_error(
-    monkeypatch, pdf_bytes
-):
+def test_temporary_worker_output_is_closed_after_communication_error(monkeypatch, pdf_bytes):
     import noticebridge.isolation as module
 
     create_file = module.tempfile.TemporaryFile
@@ -502,4 +531,3 @@ def test_temporary_worker_output_is_closed_after_communication_error(
         _run(pdf, pdf)
     assert tracked and all(output.closed for output in tracked)
     assert process.calls == 2
-

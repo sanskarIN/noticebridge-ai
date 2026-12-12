@@ -12,7 +12,12 @@ from evaluate_labeled import MAX_MANIFEST_BYTES, _manifest, _pdf
 from reconcile_labeled_reviews import _require_same_source
 
 SOURCE_FIELDS = (
-    "id", "original", "revised", "original_sha256", "revised_sha256", "source_kind",
+    "id",
+    "original",
+    "revised",
+    "original_sha256",
+    "revised_sha256",
+    "source_kind",
 )
 OPTIONAL_SOURCE_FIELDS = ("original_ocr_pages", "revised_ocr_pages")
 
@@ -38,7 +43,9 @@ def _blank_case(case: dict) -> dict:
         if field in case:
             result[field] = case[field]
     result.update(
-        label_method="independent_human", expected_pairs=[], review_complete=False,
+        label_method="independent_human",
+        expected_pairs=[],
+        review_complete=False,
     )
     return result
 
@@ -56,8 +63,10 @@ def prepare_review(source: Path, *, output: Path) -> dict:
     with target.open("xb") as handle:
         handle.write(encoded)
     return {
-        "source_manifest_sha256": digest, "case_count": len(cases),
-        "review_complete": False, "note": "Blank review, not a scoring manifest.",
+        "source_manifest_sha256": digest,
+        "case_count": len(cases),
+        "review_complete": False,
+        "note": "Blank review, not a scoring manifest.",
     }
 
 
@@ -99,7 +108,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         result = (
             prepare_review(args.source, output=args.output)
-            if args.output is not None else check_review(args.source, review=args.check)
+            if args.output is not None
+            else check_review(args.source, review=args.check)
         )
     except (OSError, ValueError, KeyError, RecursionError) as exc:
         parser.error(str(exc))

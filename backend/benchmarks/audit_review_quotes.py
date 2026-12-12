@@ -27,8 +27,12 @@ def _native_index(document: ExtractedDocument) -> Counter:
 
 
 def _status(
-    document: ExtractedDocument, index: Counter, page: int, quote: str,
-    occurrence: int, selected_ocr: set[int],
+    document: ExtractedDocument,
+    index: Counter,
+    page: int,
+    quote: str,
+    occurrence: int,
+    selected_ocr: set[int],
 ) -> str:
     if page > document.summary.page_count:
         return "page_out_of_bounds"
@@ -59,14 +63,13 @@ def audit_review_quotes(manifest: Path) -> dict:
         for role in ("original", "revised"):
             content = _pdf(resolved.parent, case.get(role), case[f"{role}_sha256"])
             documents[role] = extract_pdf(
-                content, document_id=role, filename=Path(case[role]).name,
+                content,
+                document_id=role,
+                filename=Path(case[role]).name,
                 enable_ocr=False,
             )
         indexes = {role: _native_index(document) for role, document in documents.items()}
-        selected = {
-            role: set(case.get(f"{role}_ocr_pages", []))
-            for role in documents
-        }
+        selected = {role: set(case.get(f"{role}_ocr_pages", [])) for role in documents}
         counts: Counter = Counter()
         occurrences: Counter = Counter()
         for pair_index, pair in enumerate(case["expected_pairs"], start=1):
@@ -76,22 +79,34 @@ def audit_review_quotes(manifest: Path) -> dict:
             # Distinct pairs can legitimately reuse one endpoint; do not add
             # their multiplicities together and mislabel one-to-many reviews.
             for role, offset in (("original", 0), ("revised", 2)):
-                page, quote = key[offset:offset + 2]
+                page, quote = key[offset : offset + 2]
                 status = _status(
-                    documents[role], indexes[role], page, quote,
-                    occurrences[key], selected[role],
+                    documents[role],
+                    indexes[role],
+                    page,
+                    quote,
+                    occurrences[key],
+                    selected[role],
                 )
                 counts[status] += 1
                 if status != "native_exact" and len(details) < MAX_REVIEW_FLAGS:
-                    details.append({
-                        "case_id": case["id"], "pair_index": pair_index,
-                        "role": role, "page": page, "status": status,
-                    })
+                    details.append(
+                        {
+                            "case_id": case["id"],
+                            "pair_index": pair_index,
+                            "role": role,
+                            "page": page,
+                            "status": status,
+                        }
+                    )
         totals.update(counts)
-        summaries.append({
-            "id": case["id"], "pair_count": len(case["expected_pairs"]),
-            "endpoint_counts": dict(sorted(counts.items())),
-        })
+        summaries.append(
+            {
+                "id": case["id"],
+                "pair_count": len(case["expected_pairs"]),
+                "endpoint_counts": dict(sorted(counts.items())),
+            }
+        )
     endpoints = sum(totals.values())
     flagged = endpoints - totals["native_exact"]
     return {
@@ -117,7 +132,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("manifest", type=Path)
     parser.add_argument(
-        "--require-native-exact", action="store_true",
+        "--require-native-exact",
+        action="store_true",
         help="Fail if any endpoint is flagged or no positive endpoint exists",
     )
     args = parser.parse_args(argv)
@@ -127,8 +143,9 @@ def main(argv: list[str] | None = None) -> int:
         parser.error(str(exc))
     print(json.dumps(report, indent=2))
     return (
-        1 if args.require_native_exact
-        and report["all_labeled_endpoints_native_exact"] is not True else 0
+        1
+        if args.require_native_exact and report["all_labeled_endpoints_native_exact"] is not True
+        else 0
     )
 
 

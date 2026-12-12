@@ -45,7 +45,8 @@ def test_closing_job_terminates_worker_descendants():
     )
     process = subprocess.Popen(
         [sys.executable, "-c", script],
-        stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
     )
     job = None
@@ -107,9 +108,7 @@ def test_failed_job_assignment_never_leaves_worker_running(monkeypatch, failure)
 
     process = FakeWorker()
     monkeypatch.setattr(isolation, "WindowsWorkerJob", deny_assignment)
-    with pytest.raises(
-        isolation.ProcessingFailed, match="containment unavailable"
-    ):
+    with pytest.raises(isolation.ProcessingFailed, match="containment unavailable"):
         isolation._attach_windows_job(process)
     assert process.killed
     assert process.reaped
@@ -125,4 +124,3 @@ def test_extended_job_limits_match_native_windows_64bit_layout():
     # SetInformationJobObject could apply the wrong limits.
     assert ctypes.sizeof(ctypes.c_void_p) == 8
     assert ctypes.sizeof(_ExtendedLimits) == 144
-

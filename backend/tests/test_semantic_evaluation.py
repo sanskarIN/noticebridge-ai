@@ -19,15 +19,19 @@ sys.path.insert(0, str(BENCHMARKS))
 import evaluate_semantic as evaluation  # noqa: E402
 
 PAIR = {
-    "original_page": 1, "original_text": "Deadline: 13 December 2026",
-    "revised_page": 1, "revised_text": "Apply by 14 December 2026",
+    "original_page": 1,
+    "original_text": "Deadline: 13 December 2026",
+    "revised_page": 1,
+    "revised_text": "Apply by 14 December 2026",
 }
 
 
 @pytest.fixture
 def dataset(tmp_path, pdf_bytes):
     case = {
-        "id": "fixture", "source_kind": "fictional", "label_method": "author_reviewed",
+        "id": "fixture",
+        "source_kind": "fictional",
+        "label_method": "author_reviewed",
         "expected_pairs": [PAIR],
     }
     for role in ("original", "revised"):
@@ -61,7 +65,8 @@ def worker(monkeypatch):
         old = next(f.id for f in result.findings if f.original)
         new = next(f.id for f in result.findings if f.revised)
         monkeypatch.setattr(
-            semantic, "_model_pairs",
+            semantic,
+            "_model_pairs",
             lambda *args: {"pairs": [{"original_id": old, "revised_id": new}]},
         )
         return semantic.propose_semantic_matches(result)
@@ -85,10 +90,13 @@ def test_incremental_evaluation_two_modes_no_quotes(dataset, worker):
     assert PAIR["revised_text"] not in json.dumps(result)
 
 
-@pytest.mark.parametrize(("gold", "recovered", "unsupported", "recall"), [
-    ([], 0, 1, None),
-    ([PAIR, PAIR], 1, 0, 0.5),
-])
+@pytest.mark.parametrize(
+    ("gold", "recovered", "unsupported", "recall"),
+    [
+        ([], 0, 1, None),
+        ([PAIR, PAIR], 1, 0, 0.5),
+    ],
+)
 def test_false_proposals_and_duplicate_gold(dataset, worker, gold, recovered, unsupported, recall):
     payload = json.loads(dataset.read_bytes())
     payload["cases"][0]["expected_pairs"] = gold
@@ -149,9 +157,12 @@ def test_independent_gates_do_not_credit_fictional_results(dataset, worker, caps
     payload["cases"][0].update(source_kind="consented", label_method="independent_human")
     save(dataset, payload)
     assert evaluation.main(args) == 0
-    assert json.loads(capsys.readouterr().out)["declared_independent_nonfictional"][
-        "incremental_proposal_precision"
-    ] == 1
+    assert (
+        json.loads(capsys.readouterr().out)["declared_independent_nonfictional"][
+            "incremental_proposal_precision"
+        ]
+        == 1
+    )
     payload["cases"].append({**payload["cases"][0], "id": "duplicate"})
     save(dataset, payload)
     assert evaluation.main(args + ["--min-independent-distinct-pairs", "1"]) == 1
@@ -200,10 +211,12 @@ def test_real_isolated_workers_with_controlled_loopback_model(dataset, monkeypat
                 response = b'{"response":"{}","response":"{}"}'
             else:
                 excerpts = json.loads(payload["prompt"].split("\n", 1)[1])
-                pairs = [{
-                    "original_id": excerpts["original"][0]["id"],
-                    "revised_id": excerpts["revised"][0]["id"],
-                }]
+                pairs = [
+                    {
+                        "original_id": excerpts["original"][0]["id"],
+                        "revised_id": excerpts["revised"][0]["id"],
+                    }
+                ]
                 response = json.dumps({"response": json.dumps({"pairs": pairs})}).encode()
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
@@ -237,7 +250,8 @@ def test_real_isolated_workers_with_controlled_loopback_model(dataset, monkeypat
             assert excerpts["revised"][0]["text"] == PAIR["revised_text"]
             assert all(
                 set(entry) == {"id", "category", "text"}
-                for role in ("original", "revised") for entry in excerpts[role]
+                for role in ("original", "revised")
+                for entry in excerpts[role]
             )
 
             malformed = True

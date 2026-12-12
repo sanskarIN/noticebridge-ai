@@ -2,7 +2,7 @@
 
 **Understand what changed. Know what to do. Verify the evidence.**
 
-NoticeBridge AI is an open-source document comparison prototype for official notices. It compares two PDFs and produces **evidence-linked wording differences, conservative date, time and fee checks, and optional bilingual OCR**.
+NoticeBridge AI is an open-source document comparison prototype for official notices. It compares two PDFs and produces **evidence-linked wording differences, conservative deadline/examination-date, fee, vacancy, eligibility-threshold/qualification/experience and instruction-modality checks, and optional bilingual OCR**.
 
 > **Prototype, not an official verification service.** Document upload order is not proof of authority. Check deadlines, eligibility, and requirements against the issuing organization's official website. A report may miss changes and must not be used as the sole basis for an important decision.
 
@@ -17,7 +17,8 @@ NoticeBridge AI is an open-source document comparison prototype for official not
 - **PDF.js source preview with rotation/crop/UserUnit-aware evidence highlights**, rendered locally from the selected File without a CDN. The viewer transforms each source box through the PDF.js page viewport, verifies page dimensions and rotation, and suppresses highlights when geometry does not match. Browser regressions cover 0°, 90°, 180° and 270° pages, cropping and non-default units. Rendered bitmaps remain capped at 9 million physical pixels and 4096 pixels per dimension.
 - Identical-text reconciliation, anchored value comparison, and globally ranked fuzzy proposals. Unique masked context in native text supports a matched text change. Fuzzy, duplicated-context, and OCR pairings stay possible and associated dates and fees stay uncertain. Conflicting calendar dates under the same label on one page are flagged for review.
 - A separate correction can link to its original deadline or fee when the updated quote explicitly states a prior value and a replacement, and the earlier label and value match uniquely. Each link stays in the human review queue.
-- **Structured date, cutoff time and fee changes** alongside quoted evidence. A same-day deadline change from `5 PM` to `14:00` appears in **Review first** with links to both PDF quotes. The matcher preserves scope such as shift numbers and printed time-zone labels. Canonical values are emitted only for supported, unambiguous syntax.
+- **Structured consequential changes** alongside quoted evidence: deadlines, examination dates and correction-window dates/times, cutoff/schedule times, INR fees, bounded eligibility percentages/explicit ages, bounded educational qualifications, explicit experience durations normalized to months, explicit vacancy counts, and instruction modality (required/permitted/optional/prohibited). Qualification changes never infer degree equivalence, and experience changes never determine whether a person is eligible. A same-day deadline change from `5 PM` to `14:00` appears in **Review first** with links to both PDF quotes. Canonical values are emitted only for supported, unambiguous syntax; these records describe source wording, not legal effect or issuer authority.
+- **Layout-noise reduction without semantic guessing.** Exact native 1↔2 line-wrap reflow can be suppressed when geometry and reconstructed text agree; surplus unchanged generic headers/footers can be suppressed only when repeated near the same page margin in both PDFs. Page-navigation furniture and tightly aligned split label/value continuations are handled conservatively, while changed wording, OCR, body text, distant lines, cross-page joins and ambiguous duplicates remain reviewable.
 - Ambiguous dates like `01/02/2026` retain an `uncertain` outcome instead of assuming a date order. Supports English and Hindi written month names and Devanagari numerals.
 - Printed formats such as `13th December 2026`, `Dec. 13th, 2026`, and `13-Dec-2026` retain their exact wording in the evidence. Compact ranges such as `13–15 December 2026` stay uncertain as a single deadline value.
 - With explicit opt-in, an **experimental local Ollama model** can propose related unmatched passages. Each proposed pair references extracted source IDs in the same category and appears as a `possible_change`. The API verifies the source references before returning a proposal.
@@ -67,7 +68,7 @@ npm run test:e2e
 
 ## API
 
-`POST /api/compare` accepts multipart fields `original` and `revised` (PDFs, maximum 10 MiB each, 80 pages each), plus optional `enable_ocr=true` and `enable_semantic=true` (both default to false). Use `original_ocr_pages` and `revised_ocr_pages` for page-specific recovery, for example `1, 3-5`. Returns `documents`, `findings`, `checklist`, `warnings`, `text_coverage`, `semantic_assistance`, and `verification_policy`. Each document reports `pages_with_text` and `pages_without_text`. Matched findings may include `field_changes` containing `kind`, original and revised raw/canonical values, parser confidence, and an outcome of `changed`, `same_value`, or `uncertain`. This is syntactic interpretation, **not official source verification**.
+`POST /api/compare` accepts multipart fields `original` and `revised` (PDFs, maximum 10 MiB each, 80 pages each), plus optional `enable_ocr=true` and `enable_semantic=true` (both default to false; when supplied, use the exact text `true` or `false`). Each recognized multipart field may occur only once. File roles must contain uploads and options must be text fields. Unknown fields are rejected. Use `original_ocr_pages` and `revised_ocr_pages` for page-specific recovery, for example `1, 3-5`. Returns `documents`, `findings`, `impact_summaries`, `checklist`, `warnings`, `text_coverage`, `semantic_assistance`, and `verification_policy`. Each document reports `pages_with_text` and `pages_without_text`. Matched findings may include `field_changes` containing `kind`, original and revised raw/canonical values, parser confidence, and an outcome of `changed`, `same_value`, or `uncertain`. This is syntactic interpretation, **not official source verification**.
 
 All evidence references point to source text extracted from the uploaded PDFs, including the extraction method (`native` or `ocr`) and page geometry. Both source locations are included when a passage is matched. The application has **no durable upload storage**, but FastAPI/Starlette multipart parsing **may temporarily spool uploads to local OS temporary files**. Deployments must secure temporary storage, server logs, networking, reverse proxies, and crash dumps. Do not upload private or confidential files to an untrusted hosted instance.
 
@@ -120,7 +121,7 @@ authenticate those selections, export timestamps, or the issuer's authority.
 - **OCR is optional and fallible**: by default image-only PDFs produce warnings. OCR requires Tesseract and shares one limit of 12 page attempts per PDF. If a selected page yields no OCR text, it appears under pages without extracted text for manual inspection. Machine transcription may hallucinate or omit characters; OCR provenance lowers downstream confidence. There is no calibrated OCR confidence score.
 - **Experimental local AI only**: explanations are rule-based; opt-in model suggestions are not proofs of meaning, accuracy, authority or document precedence. Invalid outputs and unavailable Ollama are explicitly reported without changing deterministic findings.
 - **No verified authority resolution**: a revised filename or upload position cannot establish official precedence.
-- **No robust semantic matching yet**: the initial similarity matcher can misalign duplicate headings or rephrased statements. Check every important finding against both sources.
+- **No open-ended semantic proof**: structured deadline/exam-date/fee/vacancy/eligibility/modality checks are deliberately narrow. Qualification canonicalization covers only an explicit allowlist of common printed degree/school-level forms; it does not infer equivalence, specialization, recognition or eligibility. Experience parsing requires explicit experience wording and does not infer applicability. The similarity matcher can still misalign duplicate headings or heavily rephrased statements. Local-AI pairings remain unverified proposals. Check every important finding against both sources.
 - **Limited canonical value parsing**: clock comparisons use the times printed in the notice and retain any time-zone text as source context. Time-zone conversion, time ranges, and many local date or currency formats remain outside the parser.
 - **PDF.js geometry limitations**: rotated and cropped pages are now supported when page dimensions, rotation and source coordinates can be reconciled. If the geometry disagrees, the viewer deliberately omits the marker. Complex PDF transformation matrices, unusual font placement and nonstandard pages still require manual inspection.
 - **Local checklist sessions**: after reload, compare the same PDF pair and use **Restore checklist from JSON** to recover saved selections. Restore checks the source fingerprints and selected evidence before adding any selections. Protect [exports](docs/review-csv.md) that include sensitive source quotations.
@@ -171,9 +172,23 @@ PYTHONPATH=backend python backend/benchmarks/generate_demo.py --output demo-outp
 
 The generated documents have obvious "FICTIONAL" labeling and are deliberately not suitable for any actual application. Upload them in the UI, compare, click the source evidence and review the highlighted PDF source. The synthetic benchmark and Chromium browser tests are separate checks.
 
+## GitHub Pages showcase deployment
+
+The repository includes a **manual-only** GitHub Pages workflow for the fictional,
+read-only showcase. It builds the same `showcase` mode exercised by CI and uploads
+only `frontend/dist-showcase`.
+
+Before the first deployment, configure the repository's Pages source to **GitHub
+Actions**, then run **Deploy static showcase to GitHub Pages** from the Actions tab.
+The workflow is intentionally not triggered by pushes or pull requests.
+
+This Pages site is a demonstration surface only: it does **not** deploy the FastAPI
+comparison backend, accept live PDF uploads, verify issuer authority, or turn the
+fictional showcase into real-world accuracy evidence.
+
 ## Hackathon
 
-Planned for **GenHacks 2026**, AI/Agentic Systems/Cybersecurity/Dev Tools track. Eligibility is student-only, ages 13+. The official overview/rules/schedule currently agree on **26 December 2026 at 5:00 PM EST** (rechecked 24 November), while **25 December 2026** remains the internal submission target; verify the live form before submission. Required: public code, project description, up-to-3-minute embedded video, team and technology disclosures. See `docs/devpost-draft.md`.
+Planned for **GenHacks 2026**, AI/Agentic Systems/Cybersecurity/Dev Tools track. Eligibility is student-only, ages 13+. The official overview/rules/schedule currently agree on **26 December 2026 at 5:00 PM EST** (rechecked 6 December 2026), while **25 December 2026** remains the internal submission target; verify the live form before submission. Required: public code, project description, up-to-3-minute embedded video, team and technology disclosures. See `docs/devpost-draft.md`.
 
 ## License
 

@@ -45,38 +45,43 @@ def _exercise(*, chunks, headers=(), path="/api/compare", method="POST"):
     return status, body, received_by_app
 
 
-@pytest.mark.parametrize("origin", [
-    b"https://evil.example",
-    b"http://localhost:5173.attacker.example",
-    b"http://localhost:5173@attacker.example",
-    b"http://localhost:5174",
-    b"http://127.0.0.1:8001",
-    b"https://localhost:5173",
-    b"http://localhost:5173/",
-    b"null",
-    b"",
-])
+@pytest.mark.parametrize(
+    "origin",
+    [
+        b"https://evil.example",
+        b"http://localhost:5173.attacker.example",
+        b"http://localhost:5173@attacker.example",
+        b"http://localhost:5174",
+        b"http://127.0.0.1:8001",
+        b"https://localhost:5173",
+        b"http://localhost:5173/",
+        b"null",
+        b"",
+    ],
+)
 def test_cross_origin_upload_is_rejected_before_reaching_parser(origin):
     status, body, received = _exercise(
         chunks=[b"attacker-controlled PDF payload"],
         headers=[(b"origin", origin)],
     )
     assert status == 403
-    assert json.loads(body)["detail"] == (
-        "Browser origin is not permitted for PDF comparison"
-    )
+    assert json.loads(body)["detail"] == ("Browser origin is not permitted for PDF comparison")
     assert not received
 
 
-@pytest.mark.parametrize("origin", [
-    b"http://localhost:5173",
-    b"http://127.0.0.1:5173",
-    b"http://localhost:8000",
-    b"http://127.0.0.1:8000",
-])
+@pytest.mark.parametrize(
+    "origin",
+    [
+        b"http://localhost:5173",
+        b"http://127.0.0.1:5173",
+        b"http://localhost:8000",
+        b"http://127.0.0.1:8000",
+    ],
+)
 def test_allowed_development_origins_reach_comparison(origin):
     status, body, received = _exercise(
-        chunks=[b"valid request"], headers=[(b"Origin", origin)],
+        chunks=[b"valid request"],
+        headers=[(b"Origin", origin)],
     )
     assert (status, body, received) == (200, b"ok", [b"valid request"])
 
@@ -94,28 +99,35 @@ def test_browser_origin_guard_does_not_spool_cross_site_upload(monkeypatch):
     assert not received
 
 
-@pytest.mark.parametrize("headers", [
-    [(b"Origin", b"http://localhost:5173"), (b"Origin", b"https://evil.example")],
-    [(b"Origin", b"http://localhost:5173"), (b"Origin", b"http://localhost:5173")],
-    [(b"Sec-Fetch-Site", b"same-origin"), (b"Sec-Fetch-Site", b"same-origin")],
-])
+@pytest.mark.parametrize(
+    "headers",
+    [
+        [(b"Origin", b"http://localhost:5173"), (b"Origin", b"https://evil.example")],
+        [(b"Origin", b"http://localhost:5173"), (b"Origin", b"http://localhost:5173")],
+        [(b"Sec-Fetch-Site", b"same-origin"), (b"Sec-Fetch-Site", b"same-origin")],
+    ],
+)
 def test_duplicate_browser_context_headers_are_rejected(headers):
     status, _, received = _exercise(chunks=[b"ignored"], headers=headers)
     assert status == 403
     assert received == []
 
 
-@pytest.mark.parametrize(("site", "expected"), [
-    (b"cross-site", 403),
-    (b"CROSS-SITE", 403),
-    (b"same-origin", 200),
-    (b"same-site", 200),
-    (b"none", 200),
-    (b"invalid", 403),
-])
+@pytest.mark.parametrize(
+    ("site", "expected"),
+    [
+        (b"cross-site", 403),
+        (b"CROSS-SITE", 403),
+        (b"same-origin", 200),
+        (b"same-site", 200),
+        (b"none", 200),
+        (b"invalid", 403),
+    ],
+)
 def test_fetch_metadata_guards_originless_requests(site, expected):
     status, _, received = _exercise(
-        chunks=[b"body"], headers=[(b"Sec-Fetch-Site", site)],
+        chunks=[b"body"],
+        headers=[(b"Sec-Fetch-Site", site)],
     )
     assert status == expected
     assert received == ([b"body"] if expected == 200 else [])
@@ -125,7 +137,8 @@ def test_exact_allowed_origin_takes_precedence_over_cross_site_metadata():
     # Direct browser calls between localhost and 127.0.0.1 can be marked
     # cross-site despite having an explicitly allowed Origin.
     status, _, received = _exercise(
-        chunks=[b"body"], headers=[
+        chunks=[b"body"],
+        headers=[
             (b"Origin", b"http://localhost:5173"),
             (b"Sec-Fetch-Site", b"cross-site"),
         ],
@@ -153,7 +166,8 @@ def test_untrusted_origin_rejected_by_real_api_before_multipart_parsing():
 def test_valid_browser_origin_and_preflight_still_work(pdf_bytes):
     client = TestClient(app)
     preflight = client.options(
-        "/api/compare", headers={
+        "/api/compare",
+        headers={
             "Origin": "http://localhost:5173",
             "Access-Control-Request-Method": "POST",
         },
@@ -164,10 +178,14 @@ def test_valid_browser_origin_and_preflight_still_work(pdf_bytes):
         "/api/compare",
         files={
             "original": (
-                "old.pdf", pdf_bytes([["Deadline: 13 December 2026"]]), "application/pdf",
+                "old.pdf",
+                pdf_bytes([["Deadline: 13 December 2026"]]),
+                "application/pdf",
             ),
             "revised": (
-                "new.pdf", pdf_bytes([["Deadline: 14 December 2026"]]), "application/pdf",
+                "new.pdf",
+                pdf_bytes([["Deadline: 14 December 2026"]]),
+                "application/pdf",
             ),
         },
         headers={"Origin": "http://localhost:5173"},
@@ -177,14 +195,19 @@ def test_valid_browser_origin_and_preflight_still_work(pdf_bytes):
     assert response.json()["findings"]
 
 
-@pytest.mark.parametrize(("path", "method"), [
-    ("/api/health", "GET"),
-    ("/api/compare", "GET"),
-    ("/api/compare", "OPTIONS"),
-])
+@pytest.mark.parametrize(
+    ("path", "method"),
+    [
+        ("/api/health", "GET"),
+        ("/api/compare", "GET"),
+        ("/api/compare", "OPTIONS"),
+    ],
+)
 def test_browser_origin_guard_does_not_block_other_routes_or_preflight(path, method):
     status, body, received = _exercise(
-        chunks=[b"ignored"], path=path, method=method,
+        chunks=[b"ignored"],
+        path=path,
+        method=method,
         headers=[(b"Origin", b"https://evil.example")],
     )
     assert (status, body, received) == (200, b"ok", [b"ignored"])
@@ -192,21 +215,22 @@ def test_browser_origin_guard_does_not_block_other_routes_or_preflight(path, met
 
 def test_oversized_content_length_rejected_before_reading(monkeypatch):
     monkeypatch.setattr(body_limit, "MAX_COMPARE_BODY_BYTES", 10)
-    status, body, received = _exercise(
-        chunks=[b"small"], headers=[(b"content-length", b"11")]
-    )
+    status, body, received = _exercise(chunks=[b"small"], headers=[(b"content-length", b"11")])
     assert status == 413
     assert json.loads(body)["detail"] == "Comparison upload is too large"
     assert not received
 
 
-@pytest.mark.parametrize("header_values", [
-    [b"not-an-integer"],
-    [b"-1"],
-    [b"1", b"1"],
-    [b"12.5"],
-    [b"9" * 10000],
-])
+@pytest.mark.parametrize(
+    "header_values",
+    [
+        [b"not-an-integer"],
+        [b"-1"],
+        [b"1", b"1"],
+        [b"12.5"],
+        [b"9" * 10000],
+    ],
+)
 def test_malformed_or_duplicate_lengths_rejected(header_values):
     status, body, received = _exercise(
         chunks=[b"tiny"],
@@ -228,21 +252,23 @@ def test_missing_content_length_is_not_an_escape(monkeypatch):
 
 def test_falsely_small_content_length_cannot_bypass_limit(monkeypatch):
     monkeypatch.setattr(body_limit, "MAX_COMPARE_BODY_BYTES", 4)
-    status, _, received = _exercise(
-        chunks=[b"abc", b"def"], headers=[(b"content-length", b"2")]
-    )
+    status, _, received = _exercise(chunks=[b"abc", b"def"], headers=[(b"content-length", b"2")])
     assert status == 413
     assert received == []
 
 
-@pytest.mark.parametrize(("payload", "declared"), [
-    (b"abc", b"2"),
-    (b"abc", b"4"),
-    (b"", b"1"),
-])
+@pytest.mark.parametrize(
+    ("payload", "declared"),
+    [
+        (b"abc", b"2"),
+        (b"abc", b"4"),
+        (b"", b"1"),
+    ],
+)
 def test_declared_content_length_mismatch_fails_before_parsing(payload, declared):
     status, body, received = _exercise(
-        chunks=[payload], headers=[(b"Content-Length", declared)],
+        chunks=[payload],
+        headers=[(b"Content-Length", declared)],
     )
     assert status == 400
     assert json.loads(body)["detail"] == "Content-Length does not match received bytes"
@@ -287,7 +313,9 @@ def test_partial_temporary_write_is_rejected_and_slot_released(monkeypatch, writ
         reached_parser.append(True)
 
     monkeypatch.setattr(
-        body_limit, "SpooledTemporaryFile", lambda **kwargs: ShortWriteSpool(),
+        body_limit,
+        "SpooledTemporaryFile",
+        lambda **kwargs: ShortWriteSpool(),
     )
     guard = body_limit.CompareBodyLimit(inner)
     scope = {"type": "http", "method": "POST", "path": "/api/compare", "headers": []}
@@ -296,9 +324,12 @@ def test_partial_temporary_write_is_rejected_and_slot_released(monkeypatch, writ
     assert spools and all(spool.closed for spool in spools)
     assert not reached_parser
     assert next(x["status"] for x in sent if x["type"] == "http.response.start") == 503
-    assert json.loads(b"".join(
-        x.get("body", b"") for x in sent if x["type"] == "http.response.body"
-    ))["detail"] == "Temporary upload storage is unavailable"
+    assert (
+        json.loads(b"".join(x.get("body", b"") for x in sent if x["type"] == "http.response.body"))[
+            "detail"
+        ]
+        == "Temporary upload storage is unavailable"
+    )
 
 
 def test_exact_body_limit_is_allowed(monkeypatch):
@@ -311,16 +342,17 @@ def test_exact_body_limit_is_allowed(monkeypatch):
     assert received == [b"abcdefg"]
 
 
-@pytest.mark.parametrize(("path", "method"), [
-    ("/api/health", "POST"),
-    ("/api/compare", "GET"),
-    ("/unrelated", "POST"),
-])
+@pytest.mark.parametrize(
+    ("path", "method"),
+    [
+        ("/api/health", "POST"),
+        ("/api/compare", "GET"),
+        ("/unrelated", "POST"),
+    ],
+)
 def test_other_routes_and_methods_not_modified(monkeypatch, path, method):
     monkeypatch.setattr(body_limit, "MAX_COMPARE_BODY_BYTES", 1)
-    status, body, received = _exercise(
-        chunks=[b"longer"], path=path, method=method
-    )
+    status, body, received = _exercise(chunks=[b"longer"], path=path, method=method)
     assert status == 200
     assert body == b"ok"
     assert received == [b"longer"]
@@ -358,10 +390,12 @@ def test_real_api_stream_without_content_length_is_limited(monkeypatch):
     # httpx sends iterator bodies with transfer-encoding: chunked. The API
     # must not depend on a declared length to protect temporary disk storage.
     monkeypatch.setattr(body_limit, "MAX_COMPARE_BODY_BYTES", 100)
-    pieces = iter([
-        b'--x\r\nContent-Disposition: form-data; name="original"; filename="x.pdf"\r\n\r\n',
-        b"%PDF-" + b"A" * 150,
-    ])
+    pieces = iter(
+        [
+            b'--x\r\nContent-Disposition: form-data; name="original"; filename="x.pdf"\r\n\r\n',
+            b"%PDF-" + b"A" * 150,
+        ]
+    )
     response = TestClient(app).post(
         "/api/compare",
         content=pieces,
@@ -484,7 +518,8 @@ def test_concurrent_upload_ceiling_rejects_excess_and_releases_capacity(monkeypa
 
 def test_actual_upload_limit_response_stays_cache_disabled():
     response = TestClient(app).post(
-        "/api/compare", content=b"not multipart",
+        "/api/compare",
+        content=b"not multipart",
         headers={"Content-Length": str(body_limit.MAX_COMPARE_BODY_BYTES + 1)},
     )
     assert response.status_code == 413
@@ -492,9 +527,7 @@ def test_actual_upload_limit_response_stays_cache_disabled():
 
 
 @pytest.mark.parametrize("failure_at", ["open", "write", "seek"])
-def test_temp_spool_failure_returns_503_and_releases_request_slot(
-    monkeypatch, failure_at
-):
+def test_temp_spool_failure_returns_503_and_releases_request_slot(monkeypatch, failure_at):
     inner_invoked = []
     sent = []
     spool_states = []
@@ -536,20 +569,23 @@ def test_temp_spool_failure_returns_503_and_releases_request_slot(
 
     monkeypatch.setattr(body_limit, "SpooledTemporaryFile", create_spool)
     guard = body_limit.CompareBodyLimit(inner)
-    asyncio.run(guard(
-        {"type": "http", "path": "/api/compare", "method": "POST", "headers": []},
-        receive, send,
-    ))
+    asyncio.run(
+        guard(
+            {"type": "http", "path": "/api/compare", "method": "POST", "headers": []},
+            receive,
+            send,
+        )
+    )
     assert guard._active == 0
     assert not inner_invoked
     assert all(spool.closed for spool in spool_states)
-    assert next(
-        msg["status"] for msg in sent if msg["type"] == "http.response.start"
-    ) == 503
-    assert json.loads(b"".join(
-        msg.get("body", b"") for msg in sent
-        if msg["type"] == "http.response.body"
-    ))["detail"] == "Temporary upload storage is unavailable"
+    assert next(msg["status"] for msg in sent if msg["type"] == "http.response.start") == 503
+    assert (
+        json.loads(
+            b"".join(msg.get("body", b"") for msg in sent if msg["type"] == "http.response.body")
+        )["detail"]
+        == "Temporary upload storage is unavailable"
+    )
 
 
 def test_spooled_upload_is_closed_on_client_disconnect(monkeypatch):
@@ -574,10 +610,13 @@ def test_spooled_upload_is_closed_on_client_disconnect(monkeypatch):
         def write(self, data):
             return self.inner.write(data)
 
-    incoming = iter([
-        {"type": "http.request", "body": b"partial", "more_body": True},
-        {"type": "http.disconnect"},
-    ])
+    incoming = iter(
+        [
+            {"type": "http.request", "body": b"partial", "more_body": True},
+            {"type": "http.disconnect"},
+        ]
+    )
+
     async def receive():
         return next(incoming)
 
@@ -589,11 +628,13 @@ def test_spooled_upload_is_closed_on_client_disconnect(monkeypatch):
 
     monkeypatch.setattr(body_limit, "SpooledTemporaryFile", TrackedSpool)
     guard = body_limit.CompareBodyLimit(forbidden_inner)
-    asyncio.run(guard(
-        {"type": "http", "path": "/api/compare", "method": "POST", "headers": []},
-        receive, send,
-    ))
+    asyncio.run(
+        guard(
+            {"type": "http", "path": "/api/compare", "method": "POST", "headers": []},
+            receive,
+            send,
+        )
+    )
     assert guard._active == 0
     assert len(spools) == 1 and spools[0].closed
     assert not sent
-

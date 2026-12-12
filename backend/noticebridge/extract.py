@@ -3,10 +3,12 @@
 import hashlib
 import math
 import re
+import unicodedata
 from dataclasses import dataclass
 
 import pymupdf as fitz
 
+from .continuations import join_label_value_continuations
 from .image_coverage import has_unchecked_image
 from .models import DocumentSummary, Evidence, ExtractedLine
 from .table_rows import join_ruled_value_rows
@@ -23,6 +25,11 @@ OCR_LANGUAGES = "eng+hin"
 MAX_OCR_SELECTION_LENGTH = 160
 PAGE_RANGE = re.compile(r"(\d{1,2})(?:\s*[-–]\s*(\d{1,2}))?")
 NATIVE_TEXT_FLAGS = fitz.TEXTFLAGS_DICT & ~fitz.TEXT_PRESERVE_IMAGES
+PAGE_NAVIGATION = re.compile(
+    r"^\s*[-–—]?\s*(?:page\s*)?(?P<page>\d{1,3})"
+    r"(?:\s*(?:of|/)\s*(?P<total>\d{1,3}))?\s*[-–—]?\s*$",
+    re.IGNORECASE,
+)
 
 
 class InvalidDocument(ValueError):
@@ -69,7 +76,10 @@ class ExtractedDocument:
 
 
 def bbox_intersects_page(
-    bbox: tuple[float, float, float, float], width: float, height: float, rotation: int,
+    bbox: tuple[float, float, float, float],
+    width: float,
+    height: float,
+    rotation: int,
 ) -> bool:
     """Text boxes use unrotated coordinates, even when the page is rotated."""
     if rotation in (90, 270):
@@ -78,10 +88,48 @@ def bbox_intersects_page(
     return x1 > 0 and y1 > 0 and x0 < width and y0 < height
 
 
+def _page_navigation_line(
+    text: str,
+    bbox: tuple[float, float, float, float],
+    *,
+    page_number: int,
+    page_count: int,
+    width: float,
+    height: float,
+    rotation: int,
+) -> bool:
+    """Ignore only page-number furniture near a physical page edge."""
+
+    normalized = "".join(
+        str(unicodedata.decimal(char)) if char.isdecimal() else char
+        for char in unicodedata.normalize("NFKC", text)
+    ).strip()
+    match = PAGE_NAVIGATION.fullmatch(normalized)
+    if match is None or int(match["page"]) != page_number:
+        return False
+    if match["total"] is not None and int(match["total"]) != page_count:
+        return False
+
+    source_height = width if rotation in (90, 270) else height
+    has_page_word = normalized.casefold().startswith("page")
+    dash_wrapped = normalized.startswith(("-", "–", "—")) or normalized.endswith(
+        ("-", "–", "—")
+    )
+    # "Page 1" alone can be substantive wording in a small/cropped layout.
+    # Require a printed total for the Page-word form before discarding it.
+    if has_page_word and match["total"] is None and not dash_wrapped:
+        return False
+    decorated = match["total"] is not None or dash_wrapped
+    edge_fraction = 0.10 if decorated else 0.06
+    edge = source_height * edge_fraction
+    return bbox[1] <= edge or bbox[3] >= source_height - edge
+
+
 def _within_ocr_pixel_budget(rect: fitz.Rect) -> bool:
     width, height = rect.width * OCR_DPI / 72, rect.height * OCR_DPI / 72
     return (
-        0 < width <= MAX_OCR_RENDER_PIXELS and 0 < height <= MAX_OCR_RENDER_PIXELS
+        0 < width <= MAX_OCR_RENDER_PIXELS
+        and 0 < height <= MAX_OCR_RENDER_PIXELS
         and math.ceil(width) * math.ceil(height) <= MAX_OCR_RENDER_PIXELS
     )
 
@@ -109,7 +157,11 @@ def _extract_ocr_dict(page: fitz.Page) -> dict:
 
 
 def extract_pdf(
-    contents: bytes, *, document_id: str, filename: str, enable_ocr: bool = False,
+    contents: bytes,
+    *,
+    document_id: str,
+    filename: str,
+    enable_ocr: bool = False,
     ocr_override_pages: tuple[int, ...] = (),
 ) -> ExtractedDocument:
     if not contents or len(contents) > MAX_UPLOAD_BYTES:
@@ -158,7 +210,8 @@ def extract_pdf(
             data = {} if forced_ocr else page.get_text("dict", flags=NATIVE_TEXT_FLAGS, sort=True)
             native_has_text = any(
                 span.get("text", "").strip()
-                for block in data.get("blocks", []) if block.get("type") == 0
+                for block in data.get("blocks", [])
+                if block.get("type") == 0
                 for line in block.get("lines", [])
                 for span in line.get("spans", [])
             )
@@ -197,20 +250,32 @@ def extract_pdf(
                         continue
                     if len(text) > MAX_LINE_CHARACTERS:
                         raise InvalidDocument("PDF contains an excessively long text line")
+                    box = tuple(round(float(c), 2) for c in (rawline.get("bbox") or ()))
+                    if (
+                        len(box) != 4
+                        or not all(math.isfinite(c) for c in box)
+                        or box[0] >= box[2]
+                        or box[1] >= box[3]
+                        or not bbox_intersects_page(box, width, height, rotation)
+                    ):
+                        skipped_boxes += 1
+                        continue
+                    if _page_navigation_line(
+                        text,
+                        box,
+                        page_number=page_number,
+                        page_count=len(pdf),
+                        width=width,
+                        height=height,
+                        rotation=rotation,
+                    ):
+                        continue
                     total_lines += 1
                     if total_lines > MAX_EXTRACTED_LINES:
                         raise InvalidDocument("PDF contains too many text lines")
                     total_characters += len(text)
                     if total_characters > MAX_TOTAL_CHARACTERS:
                         raise InvalidDocument("PDF contains too much extractable text")
-                    box = tuple(round(float(c), 2) for c in (rawline.get("bbox") or ()))
-                    if (
-                        len(box) != 4 or not all(math.isfinite(c) for c in box)
-                        or box[0] >= box[2] or box[1] >= box[3]
-                        or not bbox_intersects_page(box, width, height, rotation)
-                    ):
-                        skipped_boxes += 1
-                        continue
                     evidence = Evidence(
                         document_id=document_id,
                         filename=filename,
@@ -232,8 +297,14 @@ def extract_pdf(
                 pages_with_unchecked_images.append(page_number)
             if method == "native" and not skipped_boxes and page_lines >= 2:
                 lines[page_start:] = join_ruled_value_rows(
-                    page, lines[page_start:], max_quote_length=MAX_LINE_CHARACTERS,
+                    page,
+                    lines[page_start:],
+                    max_quote_length=MAX_LINE_CHARACTERS,
                     warnings=warnings,
+                )
+                lines[page_start:] = join_label_value_continuations(
+                    lines[page_start:],
+                    max_quote_length=MAX_LINE_CHARACTERS,
                 )
             if skipped_boxes:
                 warnings.append(
@@ -244,7 +315,8 @@ def extract_pdf(
                 pages_without_text.append(page_number)
                 explanation = (
                     "comparison may be incomplete"
-                    if enable_ocr or forced_ocr else "OCR not enabled"
+                    if enable_ocr or forced_ocr
+                    else "OCR not enabled"
                 )
                 warnings.append(
                     f"{document_id}: page {page_number} has no extractable text; {explanation}"

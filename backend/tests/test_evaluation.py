@@ -47,14 +47,17 @@ def test_fictional_benchmark_cli_emits_clean_json():
     environment["PYTHONPATH"] = str(root / "backend")
     run = subprocess.run(
         [sys.executable, str(root / "backend/benchmarks/evaluate.py")],
-        cwd=root, env=environment, text=True,
-        capture_output=True, check=True, timeout=30,
+        cwd=root,
+        env=environment,
+        text=True,
+        capture_output=True,
+        check=True,
+        timeout=30,
     )
     payload = json.loads(run.stdout)
     assert payload["synthetic_cases"] >= 12
     assert payload["passing_cases"] == payload["synthetic_cases"]
     assert "Synthetic regression" in payload["warning"]
-
 
 
 def test_python_ci_constraint_manifest_has_strict_unique_versions():

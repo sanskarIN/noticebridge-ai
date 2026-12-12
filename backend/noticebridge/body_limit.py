@@ -20,14 +20,24 @@ IN_MEMORY_SPOOL_BYTES = 1024 * 1024
 REPLAY_CHUNK_BYTES = 64 * 1024
 MAX_RECEIVE_SECONDS = 90
 MAX_ACTIVE_COMPARE_REQUESTS = 8
+SECURITY_RESPONSE_HEADERS = {
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+    "X-Frame-Options": "DENY",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+}
 
 # Keep the API's CORS policy and the upload guard aligned. CORS alone does
 # not prevent an attacker-controlled page from submitting a simple multipart
 # request to a developer's locally running PDF parser.
 FRONTEND_ORIGINS = ("http://localhost:5173", "http://127.0.0.1:5173")
 COMPARE_BROWSER_ORIGINS = frozenset(
-    origin.encode("ascii") for origin in (
-        *FRONTEND_ORIGINS, "http://localhost:8000", "http://127.0.0.1:8000",
+    origin.encode("ascii")
+    for origin in (
+        *FRONTEND_ORIGINS,
+        "http://localhost:8000",
+        "http://127.0.0.1:8000",
     )
 )
 SAME_SITE_FETCH_CONTEXTS = frozenset({b"same-origin", b"same-site", b"none"})
@@ -66,10 +76,7 @@ class CompareBodyLimit:
         response = JSONResponse(
             {"detail": detail},
             status_code=status,
-            headers={
-                "Cache-Control": "no-store",
-                "X-Content-Type-Options": "nosniff",
-            },
+            headers=SECURITY_RESPONSE_HEADERS,
         )
         await response(scope, receive, send)
 
@@ -86,21 +93,19 @@ class CompareBodyLimit:
         # request-slot reservation and any native PDF/OCR parsing work.
         if not _permitted_browser_context(scope):
             await self._reject(
-                scope, receive, send,
-                status=403, detail="Browser origin is not permitted for PDF comparison",
+                scope,
+                receive,
+                send,
+                status=403,
+                detail="Browser origin is not permitted for PDF comparison",
             )
             return
 
         lengths = [
-            value for key, value in scope.get("headers", [])
-            if key.lower() == b"content-length"
+            value for key, value in scope.get("headers", []) if key.lower() == b"content-length"
         ]
-        if len(lengths) > 1 or (
-            lengths and (len(lengths[0]) > 20 or not lengths[0].isdigit())
-        ):
-            await self._reject(
-                scope, receive, send, status=400, detail="Invalid Content-Length"
-            )
+        if len(lengths) > 1 or (lengths and (len(lengths[0]) > 20 or not lengths[0].isdigit())):
+            await self._reject(scope, receive, send, status=400, detail="Invalid Content-Length")
             return
         declared_length = int(lengths[0]) if lengths else None
         if declared_length is not None and declared_length > MAX_COMPARE_BODY_BYTES:
@@ -118,29 +123,41 @@ class CompareBodyLimit:
                 self._active += 1
         if not accepted:
             await self._reject(
-                scope, receive, send,
-                status=503, detail="Too many simultaneous comparison uploads",
+                scope,
+                receive,
+                send,
+                status=503,
+                detail="Too many simultaneous comparison uploads",
             )
             return
         try:
             await self._buffer_and_dispatch(
-                scope, receive, send, declared_length=declared_length,
+                scope,
+                receive,
+                send,
+                declared_length=declared_length,
             )
         finally:
             with self._active_lock:
                 self._active -= 1
 
     async def _buffer_and_dispatch(
-        self, scope, receive, send, *, declared_length: int | None,
+        self,
+        scope,
+        receive,
+        send,
+        *,
+        declared_length: int | None,
     ) -> None:
         try:
-            upload_spool = SpooledTemporaryFile(
-                mode="w+b", max_size=IN_MEMORY_SPOOL_BYTES
-            )
+            upload_spool = SpooledTemporaryFile(mode="w+b", max_size=IN_MEMORY_SPOOL_BYTES)
         except OSError:
             await self._reject(
-                scope, receive, send,
-                status=503, detail="Temporary upload storage is unavailable",
+                scope,
+                receive,
+                send,
+                status=503,
+                detail="Temporary upload storage is unavailable",
             )
             return
         with upload_spool as spool:
@@ -152,32 +169,44 @@ class CompareBodyLimit:
                 seconds_left = deadline - event_loop.time()
                 if seconds_left <= 0:
                     await self._reject(
-                        scope, receive, send,
-                        status=408, detail="Comparison upload took too long",
+                        scope,
+                        receive,
+                        send,
+                        status=408,
+                        detail="Comparison upload took too long",
                     )
                     return
                 try:
                     message = await asyncio.wait_for(receive(), timeout=seconds_left)
                 except TimeoutError:
                     await self._reject(
-                        scope, receive, send,
-                        status=408, detail="Comparison upload took too long",
+                        scope,
+                        receive,
+                        send,
+                        status=408,
+                        detail="Comparison upload took too long",
                     )
                     return
                 if message["type"] == "http.disconnect":
                     return
                 if message["type"] != "http.request":
                     await self._reject(
-                        scope, receive, send,
-                        status=400, detail="Invalid request stream",
+                        scope,
+                        receive,
+                        send,
+                        status=400,
+                        detail="Invalid request stream",
                     )
                     return
                 body = message.get("body", b"")
                 total += len(body)
                 if total > MAX_COMPARE_BODY_BYTES:
                     await self._reject(
-                        scope, receive, send,
-                        status=413, detail="Comparison upload is too large",
+                        scope,
+                        receive,
+                        send,
+                        status=413,
+                        detail="Comparison upload is too large",
                     )
                     return
                 try:
@@ -188,8 +217,11 @@ class CompareBodyLimit:
                         raise OSError("Incomplete temporary upload write")
                 except OSError:
                     await self._reject(
-                        scope, receive, send,
-                        status=503, detail="Temporary upload storage is unavailable",
+                        scope,
+                        receive,
+                        send,
+                        status=503,
+                        detail="Temporary upload storage is unavailable",
                     )
                     return
                 if not message.get("more_body", False):
@@ -199,8 +231,11 @@ class CompareBodyLimit:
             # This is an integrity check, not a substitute for the actual-byte cap.
             if declared_length is not None and declared_length != total:
                 await self._reject(
-                    scope, receive, send,
-                    status=400, detail="Content-Length does not match received bytes",
+                    scope,
+                    receive,
+                    send,
+                    status=400,
+                    detail="Content-Length does not match received bytes",
                 )
                 return
 
@@ -208,8 +243,11 @@ class CompareBodyLimit:
                 spool.seek(0)
             except OSError:
                 await self._reject(
-                    scope, receive, send,
-                    status=503, detail="Temporary upload storage is unavailable",
+                    scope,
+                    receive,
+                    send,
+                    status=503,
+                    detail="Temporary upload storage is unavailable",
                 )
                 return
             remaining = total

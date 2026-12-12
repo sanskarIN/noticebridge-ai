@@ -20,9 +20,16 @@ from evaluate_labeled import (
 
 from noticebridge.extract import validate_ocr_pages
 
-REQUIRED = frozenset({
-    "id", "source_kind", "issuer_group", "event_group", "original", "revised",
-})
+REQUIRED = frozenset(
+    {
+        "id",
+        "source_kind",
+        "issuer_group",
+        "event_group",
+        "original",
+        "revised",
+    }
+)
 OPTIONAL = frozenset({"original_ocr_pages", "revised_ocr_pages"})
 
 
@@ -36,8 +43,10 @@ def build_sources(register: Path, *, output: Path) -> dict:
         raise ValueError("Source register exceeds the size limit")
     payload = json.loads(source.read_text(encoding="utf-8"), object_pairs_hook=_unique_object)
     if (
-        not isinstance(payload, dict) or set(payload) != {"version", "cases"}
-        or type(payload["version"]) is not int or payload["version"] != 1
+        not isinstance(payload, dict)
+        or set(payload) != {"version", "cases"}
+        or type(payload["version"]) is not int
+        or payload["version"] != 1
         or not isinstance(payload["cases"], list)
         or not 1 <= len(payload["cases"]) <= MAX_CASES
     ):
@@ -49,7 +58,8 @@ def build_sources(register: Path, *, output: Path) -> dict:
     cases = []
     for record in payload["cases"]:
         if (
-            not isinstance(record, dict) or not REQUIRED <= record.keys()
+            not isinstance(record, dict)
+            or not REQUIRED <= record.keys()
             or not record.keys() <= REQUIRED | OPTIONAL
         ):
             raise ValueError("Register rows must contain only approved source fields")

@@ -30,26 +30,39 @@ def test_oversized_candidate_sets_skip_the_entire_passage(monkeypatch):
 
 @pytest.mark.parametrize("constraint", ["MAX_FUZZY_PAIRS", "MAX_FUZZY_WORK"])
 def test_total_budget_preserves_exact_context_and_returns_partial_fuzzy_results(
-    pdf_bytes, monkeypatch, constraint,
+    pdf_bytes,
+    monkeypatch,
+    constraint,
 ):
     old = extract_pdf(
-        pdf_bytes([[
-            "Phase 1 deadline: 13 December 2026",
-            "Paper A fee: Rs. 200",
-            "Application deadline: 15 December 2026",
-        ]]),
-        document_id="original", filename="old.pdf",
+        pdf_bytes(
+            [
+                [
+                    "Phase 1 deadline: 13 December 2026",
+                    "Paper A fee: Rs. 200",
+                    "Application deadline: 15 December 2026",
+                ]
+            ]
+        ),
+        document_id="original",
+        filename="old.pdf",
     )
     new = extract_pdf(
-        pdf_bytes([[
-            "Phase 2 deadline: 14 December 2026",
-            "Paper B fee: Rs. 300",
-            "Application deadline: 16 December 2026",
-        ]]),
-        document_id="revised", filename="new.pdf",
+        pdf_bytes(
+            [
+                [
+                    "Phase 2 deadline: 14 December 2026",
+                    "Paper B fee: Rs. 300",
+                    "Application deadline: 16 December 2026",
+                ]
+            ]
+        ),
+        document_id="revised",
+        filename="new.pdf",
     )
     monkeypatch.setattr(
-        matching, constraint,
+        matching,
+        constraint,
         1 if constraint == "MAX_FUZZY_PAIRS" else len("phase 1 deadline: [date]") ** 2,
     )
     report = compare_documents(old, new)
@@ -57,7 +70,10 @@ def test_total_budget_preserves_exact_context_and_returns_partial_fuzzy_results(
     assert report.fuzzy_matching_limited
     assert report.text_coverage == "all_pages_have_text"
     assert [finding.status for finding in report.findings] == [
-        "possible_change", "missing_information", "confirmed_change", "missing_information",
+        "possible_change",
+        "missing_information",
+        "confirmed_change",
+        "missing_information",
     ]
     assert report.findings[2].field_changes[0].outcome == "changed"
 
@@ -66,11 +82,13 @@ def test_long_fuzzy_passages_do_not_suppress_exact_matches(monkeypatch, pdf_byte
     monkeypatch.setattr(matching, "MAX_FUZZY_CONTEXT", 25)
     old = extract_pdf(
         pdf_bytes([["Application deadline: 13 December 2026", "The North Wing reception opens"]]),
-        document_id="original", filename="old.pdf",
+        document_id="original",
+        filename="old.pdf",
     )
     new = extract_pdf(
         pdf_bytes([["Application deadline: 14 December 2026", "The West Wing reception opens"]]),
-        document_id="revised", filename="new.pdf",
+        document_id="revised",
+        filename="new.pdf",
     )
     report = compare_documents(old, new)
 

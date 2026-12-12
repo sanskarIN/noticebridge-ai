@@ -3,13 +3,13 @@
 **Work-in-progress planning document; NOT a submitted Devpost entry.**
 Engineering completion target: 20 December 2026, final review and materials: 21–25 December 2026.
 
-## Verified organizer sources (rechecked 24 November 2026)
+## Verified organizer sources (rechecked 6 December 2026)
 
 - Official overview: https://genhacks-open.devpost.com/
 - Rules: https://genhacks-open.devpost.com/rules
 - Schedule: https://genhacks-open.devpost.com/details/dates
 
-**Current deadline evidence (24 November 2026):** The official overview, Rules and Schedule pages now all state **26 December 2026 at 5:00 PM EST** (**27 December at 03:30 IST**). The previously observed midnight wording in the overview is no longer displayed on these pages. Treat dates as subject to organizer changes: verify the live Devpost submission form during the submission week. The project retains **25 December 2026** as a conservative internal target; publication and submission require explicit owner approval.
+**Current deadline evidence (6 December 2026):** The official overview, Rules and Schedule pages now all state **26 December 2026 at 5:00 PM EST** (**27 December at 03:30 IST**). The previously observed midnight wording in the overview is no longer displayed on these pages. Treat dates as subject to organizer changes: verify the live Devpost submission form during the submission week. The project retains **25 December 2026** as a conservative internal target; publication and submission require explicit owner approval.
 
 Rules describe a hackathon project started after the November 1 opening; participants must be students age 13 or older. Individual eligibility, registration, and team details have not been independently established here. Do not enter invented identity or team information.
 
@@ -20,7 +20,7 @@ Rules describe a hackathon project started after the November 1 opening; partici
 - [ ] Demonstration video **up to 3 minutes** on YouTube or Vimeo, embedding enabled, demonstrating the working application.
 - [ ] One appropriate hackathon track. NoticeBridge may fit the **AI, Agentic Systems, Cybersecurity, and Dev Tools** track, but the final choice belongs to the submitter.
 - [ ] Accurate project team members, if any, added in Devpost.
-- [ ] Explicit attribution of external dependencies and use of AI tools, as required by the rules.
+- [ ] Explicit attribution of external dependencies, templates/APIs and use of AI tools, as required by the rules.
 - [ ] Final approval before submission; no automatic posting.
 
 ## Demonstration plan using fictional PDFs
@@ -42,9 +42,9 @@ quotes and reading order easy to follow and stay below the organizer's three-min
 
 - [ ] Quote the exact tested commit and CI run, including any skipped tests.
 - [ ] Mark verified capabilities separately from experimental local-AI functionality.
-- [ ] Do not report synthetic 18-case regression results as independent real-world accuracy.
+- [ ] Do not report the synthetic **47-case** comparison regression suite or the **45-case** native-table matrix as independent real-world accuracy.
 - [ ] Do not claim that source SHA-256 establishes issuer authenticity.
-- [ ] Do not claim a fully isolated production upload server or cloud deployment.
+- [ ] Do not claim a fully isolated production upload server or live cloud comparison deployment. The prepared GitHub Pages workflow publishes only the fictional, read-only static showcase.
 - [ ] Explain that OCR may mistranscribe and AI matches are suggestions, not verified facts.
 - [ ] Test the demo on Windows and Linux and validate permissions for all included images/audio.
 - [ ] Obtain final user approval before merge, release, deployment or Devpost submission.

@@ -58,10 +58,9 @@ def fuzzy_proposals(
     unmatched_new: set[int],
 ) -> tuple[list[tuple[float, int, int]], bool]:
     """Return ranked candidates and whether a search limit omitted candidates."""
-    shared_categories = (
-        {old_keys[index][0] for index in unmatched_old}
-        & {new_keys[index][0] for index in unmatched_new}
-    )
+    shared_categories = {old_keys[index][0] for index in unmatched_old} & {
+        new_keys[index][0] for index in unmatched_new
+    }
     by_token: dict[tuple[str, str], list[int]] = defaultdict(list)
     limited = False
     for ni in sorted(unmatched_new):

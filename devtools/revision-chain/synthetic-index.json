@@ -1,0 +1,37 @@
+{
+  "authority_verified": false,
+  "chain_sha256": "47de7a3f6ada69514ce90635bdec8460a25a349fe4e0834ef19710b66d29a0fb",
+  "kind": "noticebridge-private-revision-chain-index",
+  "last_notice_is_current": false,
+  "limitations": [
+    "Consecutive identical PDF fingerprints establish byte continuity only, not official issuer authority.",
+    "No requirement identity is inferred across separate comparison reports.",
+    "A manually mapped field still requires direct review of all cited source pages."
+  ],
+  "manual_scope_mapping_required": true,
+  "schema_version": 1,
+  "series_completeness_verified": false,
+  "stage_count": 2,
+  "stages": [
+    {
+      "finding_count": 1,
+      "index": 0,
+      "original_pages": 1,
+      "original_sha256": "0fa8be5f8bdf9d5cea6d631cb2faa89780b3dea3a7821284c90c35c9edce53dc",
+      "revised_pages": 1,
+      "revised_sha256": "df2eb3e3de4f32a1208f7aec0eeb522db1d4c937b012eb4c06a2329520148b1d",
+      "timeline_event_count": 1,
+      "timeline_sha256": "dd3564b315caaeeca18ac6c0ccfc2ce32a5725be9dcef896831f4920ebe64d1a"
+    },
+    {
+      "finding_count": 1,
+      "index": 1,
+      "original_pages": 1,
+      "original_sha256": "df2eb3e3de4f32a1208f7aec0eeb522db1d4c937b012eb4c06a2329520148b1d",
+      "revised_pages": 1,
+      "revised_sha256": "3a3eb85a7609b4ed656f13e93b7f7b70208ad19e606da8e1a73e918652e025d3",
+      "timeline_event_count": 1,
+      "timeline_sha256": "873ab17919cf415b8347a790695b38fc7c55f08231e5607f2744a2c39b2f1748"
+    }
+  ]
+}

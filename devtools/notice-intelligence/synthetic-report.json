@@ -1,0 +1,691 @@
+{
+  "kind": "noticebridge-notice-intelligence",
+  "schema_version": 1,
+  "source_fingerprints": {
+    "original": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "revised": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  },
+  "lifecycle": {
+    "original_events": [
+      {
+        "id": "life-a1",
+        "kind": "application_close",
+        "risk": "critical",
+        "priority": 5,
+        "subject": "application close",
+        "evidence": {
+          "document_id": "original",
+          "filename": "original.pdf",
+          "page": 1,
+          "text": "Application deadline: 20 December 2026",
+          "bbox": [
+            60,
+            80,
+            520,
+            96
+          ],
+          "extraction_method": "native",
+          "page_width": 595,
+          "page_height": 842,
+          "page_rotation": 0
+        },
+        "date": {
+          "raw": "2026-12-20",
+          "canonical": "2026-12-20",
+          "confidence": "parsed"
+        },
+        "time": null,
+        "status": "parsed",
+        "review_reasons": [],
+        "authority_verified": false
+      },
+      {
+        "id": "life-e1",
+        "kind": "exam",
+        "risk": "critical",
+        "priority": 6,
+        "subject": "exam",
+        "evidence": {
+          "document_id": "original",
+          "filename": "original.pdf",
+          "page": 1,
+          "text": "Exam date: 5 January 2027",
+          "bbox": [
+            60,
+            80,
+            520,
+            96
+          ],
+          "extraction_method": "native",
+          "page_width": 595,
+          "page_height": 842,
+          "page_rotation": 0
+        },
+        "date": {
+          "raw": "2027-01-05",
+          "canonical": "2027-01-05",
+          "confidence": "parsed"
+        },
+        "time": null,
+        "status": "parsed",
+        "review_reasons": [],
+        "authority_verified": false
+      }
+    ],
+    "revised_events": [
+      {
+        "id": "life-a2",
+        "kind": "application_close",
+        "risk": "critical",
+        "priority": 5,
+        "subject": "application close",
+        "evidence": {
+          "document_id": "revised",
+          "filename": "revised.pdf",
+          "page": 1,
+          "text": "Application deadline: 18 December 2026",
+          "bbox": [
+            60,
+            80,
+            520,
+            96
+          ],
+          "extraction_method": "native",
+          "page_width": 595,
+          "page_height": 842,
+          "page_rotation": 0
+        },
+        "date": {
+          "raw": "2026-12-18",
+          "canonical": "2026-12-18",
+          "confidence": "parsed"
+        },
+        "time": null,
+        "status": "parsed",
+        "review_reasons": [],
+        "authority_verified": false
+      },
+      {
+        "id": "life-e2",
+        "kind": "exam",
+        "risk": "critical",
+        "priority": 6,
+        "subject": "exam",
+        "evidence": {
+          "document_id": "revised",
+          "filename": "revised.pdf",
+          "page": 1,
+          "text": "Exam date: 7 January 2027",
+          "bbox": [
+            60,
+            80,
+            520,
+            96
+          ],
+          "extraction_method": "native",
+          "page_width": 595,
+          "page_height": 842,
+          "page_rotation": 0
+        },
+        "date": {
+          "raw": "2027-01-07",
+          "canonical": "2027-01-07",
+          "confidence": "parsed"
+        },
+        "time": null,
+        "status": "parsed",
+        "review_reasons": [],
+        "authority_verified": false
+      }
+    ],
+    "changes": [
+      {
+        "id": "life-change-a",
+        "kind": "application_close",
+        "risk": "critical",
+        "priority": 5,
+        "change": "date_changed",
+        "original": {
+          "id": "life-a1",
+          "kind": "application_close",
+          "risk": "critical",
+          "priority": 5,
+          "subject": "application close",
+          "evidence": {
+            "document_id": "original",
+            "filename": "original.pdf",
+            "page": 1,
+            "text": "Application deadline: 20 December 2026",
+            "bbox": [
+              60,
+              80,
+              520,
+              96
+            ],
+            "extraction_method": "native",
+            "page_width": 595,
+            "page_height": 842,
+            "page_rotation": 0
+          },
+          "date": {
+            "raw": "2026-12-20",
+            "canonical": "2026-12-20",
+            "confidence": "parsed"
+          },
+          "time": null,
+          "status": "parsed",
+          "review_reasons": [],
+          "authority_verified": false
+        },
+        "revised": {
+          "id": "life-a2",
+          "kind": "application_close",
+          "risk": "critical",
+          "priority": 5,
+          "subject": "application close",
+          "evidence": {
+            "document_id": "revised",
+            "filename": "revised.pdf",
+            "page": 1,
+            "text": "Application deadline: 18 December 2026",
+            "bbox": [
+              60,
+              80,
+              520,
+              96
+            ],
+            "extraction_method": "native",
+            "page_width": 595,
+            "page_height": 842,
+            "page_rotation": 0
+          },
+          "date": {
+            "raw": "2026-12-18",
+            "canonical": "2026-12-18",
+            "confidence": "parsed"
+          },
+          "time": null,
+          "status": "parsed",
+          "review_reasons": [],
+          "authority_verified": false
+        },
+        "date_delta_days": -2,
+        "time_delta_minutes": null,
+        "summary": "The printed application close date moved 2 day(s) earlier.",
+        "review_required": true,
+        "authority_verified": false
+      },
+      {
+        "id": "life-change-e",
+        "kind": "exam",
+        "risk": "critical",
+        "priority": 6,
+        "change": "date_changed",
+        "original": {
+          "id": "life-e1",
+          "kind": "exam",
+          "risk": "critical",
+          "priority": 6,
+          "subject": "exam",
+          "evidence": {
+            "document_id": "original",
+            "filename": "original.pdf",
+            "page": 1,
+            "text": "Exam date: 5 January 2027",
+            "bbox": [
+              60,
+              80,
+              520,
+              96
+            ],
+            "extraction_method": "native",
+            "page_width": 595,
+            "page_height": 842,
+            "page_rotation": 0
+          },
+          "date": {
+            "raw": "2027-01-05",
+            "canonical": "2027-01-05",
+            "confidence": "parsed"
+          },
+          "time": null,
+          "status": "parsed",
+          "review_reasons": [],
+          "authority_verified": false
+        },
+        "revised": {
+          "id": "life-e2",
+          "kind": "exam",
+          "risk": "critical",
+          "priority": 6,
+          "subject": "exam",
+          "evidence": {
+            "document_id": "revised",
+            "filename": "revised.pdf",
+            "page": 1,
+            "text": "Exam date: 7 January 2027",
+            "bbox": [
+              60,
+              80,
+              520,
+              96
+            ],
+            "extraction_method": "native",
+            "page_width": 595,
+            "page_height": 842,
+            "page_rotation": 0
+          },
+          "date": {
+            "raw": "2027-01-07",
+            "canonical": "2027-01-07",
+            "confidence": "parsed"
+          },
+          "time": null,
+          "status": "parsed",
+          "review_reasons": [],
+          "authority_verified": false
+        },
+        "date_delta_days": 2,
+        "time_delta_minutes": null,
+        "summary": "The printed exam date moved 2 day(s) later.",
+        "review_required": true,
+        "authority_verified": false
+      }
+    ],
+    "warnings": [],
+    "authority_verified": false
+  },
+  "policy": {
+    "original_rules": [
+      {
+        "id": "policy-r1",
+        "kind": "age_relaxation",
+        "risk": "critical",
+        "priority": 3,
+        "scope": [
+          "sc"
+        ],
+        "evidence": {
+          "document_id": "original",
+          "filename": "original.pdf",
+          "page": 1,
+          "text": "Age relaxation for SC: 5 years",
+          "bbox": [
+            60,
+            80,
+            520,
+            96
+          ],
+          "extraction_method": "native",
+          "page_width": 595,
+          "page_height": 842,
+          "page_rotation": 0
+        },
+        "value": {
+          "kind": "years",
+          "raw": "5 years",
+          "canonical": "5",
+          "confidence": "parsed"
+        },
+        "status": "parsed",
+        "review_reasons": [],
+        "authority_verified": false,
+        "eligibility_determined": false
+      },
+      {
+        "id": "policy-s1",
+        "kind": "reservation",
+        "risk": "high",
+        "priority": 7,
+        "scope": [
+          "ews"
+        ],
+        "evidence": {
+          "document_id": "original",
+          "filename": "original.pdf",
+          "page": 1,
+          "text": "Reservation for EWS: 10%",
+          "bbox": [
+            60,
+            80,
+            520,
+            96
+          ],
+          "extraction_method": "native",
+          "page_width": 595,
+          "page_height": 842,
+          "page_rotation": 0
+        },
+        "value": {
+          "kind": "percentage",
+          "raw": "10%",
+          "canonical": "10",
+          "confidence": "parsed"
+        },
+        "status": "parsed",
+        "review_reasons": [],
+        "authority_verified": false,
+        "eligibility_determined": false
+      }
+    ],
+    "revised_rules": [
+      {
+        "id": "policy-r2",
+        "kind": "age_relaxation",
+        "risk": "critical",
+        "priority": 3,
+        "scope": [
+          "sc"
+        ],
+        "evidence": {
+          "document_id": "revised",
+          "filename": "revised.pdf",
+          "page": 1,
+          "text": "Age relaxation for SC: 3 years",
+          "bbox": [
+            60,
+            80,
+            520,
+            96
+          ],
+          "extraction_method": "native",
+          "page_width": 595,
+          "page_height": 842,
+          "page_rotation": 0
+        },
+        "value": {
+          "kind": "years",
+          "raw": "3 years",
+          "canonical": "3",
+          "confidence": "parsed"
+        },
+        "status": "parsed",
+        "review_reasons": [],
+        "authority_verified": false,
+        "eligibility_determined": false
+      },
+      {
+        "id": "policy-s2",
+        "kind": "reservation",
+        "risk": "high",
+        "priority": 7,
+        "scope": [
+          "ews"
+        ],
+        "evidence": {
+          "document_id": "revised",
+          "filename": "revised.pdf",
+          "page": 1,
+          "text": "Reservation for EWS: 12%",
+          "bbox": [
+            60,
+            80,
+            520,
+            96
+          ],
+          "extraction_method": "native",
+          "page_width": 595,
+          "page_height": 842,
+          "page_rotation": 0
+        },
+        "value": {
+          "kind": "percentage",
+          "raw": "12%",
+          "canonical": "12",
+          "confidence": "parsed"
+        },
+        "status": "parsed",
+        "review_reasons": [],
+        "authority_verified": false,
+        "eligibility_determined": false
+      }
+    ],
+    "changes": [
+      {
+        "id": "policy-change-r",
+        "kind": "age_relaxation",
+        "risk": "critical",
+        "priority": 3,
+        "change": "value_changed",
+        "original": {
+          "id": "policy-r1",
+          "kind": "age_relaxation",
+          "risk": "critical",
+          "priority": 3,
+          "scope": [
+            "sc"
+          ],
+          "evidence": {
+            "document_id": "original",
+            "filename": "original.pdf",
+            "page": 1,
+            "text": "Age relaxation for SC: 5 years",
+            "bbox": [
+              60,
+              80,
+              520,
+              96
+            ],
+            "extraction_method": "native",
+            "page_width": 595,
+            "page_height": 842,
+            "page_rotation": 0
+          },
+          "value": {
+            "kind": "years",
+            "raw": "5 years",
+            "canonical": "5",
+            "confidence": "parsed"
+          },
+          "status": "parsed",
+          "review_reasons": [],
+          "authority_verified": false,
+          "eligibility_determined": false
+        },
+        "revised": {
+          "id": "policy-r2",
+          "kind": "age_relaxation",
+          "risk": "critical",
+          "priority": 3,
+          "scope": [
+            "sc"
+          ],
+          "evidence": {
+            "document_id": "revised",
+            "filename": "revised.pdf",
+            "page": 1,
+            "text": "Age relaxation for SC: 3 years",
+            "bbox": [
+              60,
+              80,
+              520,
+              96
+            ],
+            "extraction_method": "native",
+            "page_width": 595,
+            "page_height": 842,
+            "page_rotation": 0
+          },
+          "value": {
+            "kind": "years",
+            "raw": "3 years",
+            "canonical": "3",
+            "confidence": "parsed"
+          },
+          "status": "parsed",
+          "review_reasons": [],
+          "authority_verified": false,
+          "eligibility_determined": false
+        },
+        "numeric_delta": "-2",
+        "summary": "The printed structured value changed for the matched age relaxation statement. Printed numeric delta: -2.",
+        "review_required": true,
+        "authority_verified": false,
+        "eligibility_determined": false
+      },
+      {
+        "id": "policy-change-s",
+        "kind": "reservation",
+        "risk": "high",
+        "priority": 7,
+        "change": "value_changed",
+        "original": {
+          "id": "policy-s1",
+          "kind": "reservation",
+          "risk": "high",
+          "priority": 7,
+          "scope": [
+            "ews"
+          ],
+          "evidence": {
+            "document_id": "original",
+            "filename": "original.pdf",
+            "page": 1,
+            "text": "Reservation for EWS: 10%",
+            "bbox": [
+              60,
+              80,
+              520,
+              96
+            ],
+            "extraction_method": "native",
+            "page_width": 595,
+            "page_height": 842,
+            "page_rotation": 0
+          },
+          "value": {
+            "kind": "percentage",
+            "raw": "10%",
+            "canonical": "10",
+            "confidence": "parsed"
+          },
+          "status": "parsed",
+          "review_reasons": [],
+          "authority_verified": false,
+          "eligibility_determined": false
+        },
+        "revised": {
+          "id": "policy-s2",
+          "kind": "reservation",
+          "risk": "high",
+          "priority": 7,
+          "scope": [
+            "ews"
+          ],
+          "evidence": {
+            "document_id": "revised",
+            "filename": "revised.pdf",
+            "page": 1,
+            "text": "Reservation for EWS: 12%",
+            "bbox": [
+              60,
+              80,
+              520,
+              96
+            ],
+            "extraction_method": "native",
+            "page_width": 595,
+            "page_height": 842,
+            "page_rotation": 0
+          },
+          "value": {
+            "kind": "percentage",
+            "raw": "12%",
+            "canonical": "12",
+            "confidence": "parsed"
+          },
+          "status": "parsed",
+          "review_reasons": [],
+          "authority_verified": false,
+          "eligibility_determined": false
+        },
+        "numeric_delta": "2",
+        "summary": "The printed structured value changed for the matched reservation statement. Printed numeric delta: 2.",
+        "review_required": true,
+        "authority_verified": false,
+        "eligibility_determined": false
+      }
+    ],
+    "warnings": [],
+    "authority_verified": false,
+    "eligibility_determined": false
+  },
+  "priorities": [
+    {
+      "id": "intel-0",
+      "source": "policy",
+      "level": "critical",
+      "rank": 3,
+      "title": "Age Relaxation value changed",
+      "detail": "The printed structured value changed for the matched age relaxation statement. Printed numeric delta: -2.",
+      "original_filename": "original.pdf",
+      "original_page": 1,
+      "revised_filename": "revised.pdf",
+      "revised_page": 1,
+      "authority_verified": false,
+      "action_determined": false
+    },
+    {
+      "id": "intel-1",
+      "source": "lifecycle",
+      "level": "critical",
+      "rank": 5,
+      "title": "Application Close date changed",
+      "detail": "The printed application close date moved 2 day(s) earlier.",
+      "original_filename": "original.pdf",
+      "original_page": 1,
+      "revised_filename": "revised.pdf",
+      "revised_page": 1,
+      "authority_verified": false,
+      "action_determined": false
+    },
+    {
+      "id": "intel-2",
+      "source": "lifecycle",
+      "level": "critical",
+      "rank": 6,
+      "title": "Exam date changed",
+      "detail": "The printed exam date moved 2 day(s) later.",
+      "original_filename": "original.pdf",
+      "original_page": 1,
+      "revised_filename": "revised.pdf",
+      "revised_page": 1,
+      "authority_verified": false,
+      "action_determined": false
+    },
+    {
+      "id": "intel-3",
+      "source": "policy",
+      "level": "high",
+      "rank": 7,
+      "title": "Reservation value changed",
+      "detail": "The printed structured value changed for the matched reservation statement. Printed numeric delta: 2.",
+      "original_filename": "original.pdf",
+      "original_page": 1,
+      "revised_filename": "revised.pdf",
+      "revised_page": 1,
+      "authority_verified": false,
+      "action_determined": false
+    }
+  ],
+  "summary": {
+    "original_lifecycle_events": 2,
+    "revised_lifecycle_events": 2,
+    "lifecycle_changes": 2,
+    "original_policy_rules": 2,
+    "revised_policy_rules": 2,
+    "policy_changes": 2,
+    "critical_review_items": 3,
+    "high_review_items": 1,
+    "ambiguous_items": 0,
+    "unchanged_structured_items": 0
+  },
+  "warnings": [
+    "Printed source wording only.",
+    "Issuer authority, legal effect and applicant eligibility are not established."
+  ],
+  "authority_verified": false,
+  "legal_effect_determined": false,
+  "eligibility_determined": false,
+  "release_approved": false
+}

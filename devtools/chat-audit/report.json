@@ -1,0 +1,54 @@
+{
+  "documents": [
+    {
+      "id": "original",
+      "filename": "original.pdf",
+      "page_count": 1,
+      "sha256": "235d3e936d603a2d2d62cbf97875bfa328b016c3537cf23f5b77ac620ca42ba2"
+    },
+    {
+      "id": "revised",
+      "filename": "revised.pdf",
+      "page_count": 1,
+      "sha256": "9b0f194992eee5d4f96ea7d6a4e4eb4a84fa2d52e46bb945ba8167f5bb39e468"
+    }
+  ],
+  "findings": [
+    {
+      "id": "f1",
+      "original": {
+        "document_id": "original",
+        "filename": "original.pdf",
+        "page": 1,
+        "text": "Private fictional event deadline is 27 February 2027",
+        "bbox": [
+          48.0,
+          75.0,
+          446.0,
+          95.0
+        ],
+        "extraction_method": "native",
+        "page_width": 595.0,
+        "page_height": 842.0,
+        "page_rotation": 0
+      },
+      "revised": {
+        "document_id": "revised",
+        "filename": "revised.pdf",
+        "page": 1,
+        "text": "Private fictional event deadline is 04 March 2027",
+        "bbox": [
+          48.0,
+          75.0,
+          446.0,
+          95.0
+        ],
+        "extraction_method": "native",
+        "page_width": 595.0,
+        "page_height": 842.0,
+        "page_rotation": 0
+      },
+      "supporting_evidence": []
+    }
+  ]
+}

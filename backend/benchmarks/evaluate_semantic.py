@@ -23,13 +23,18 @@ def _pairs(report: ComparisonReport, *, proposals: bool = False) -> Counter:
         if (
             (finding.match_method == "semantic_proposal") != proposals
             or finding.status not in ("possible_change", "confirmed_change")
-            or finding.original is None or finding.revised is None
+            or finding.original is None
+            or finding.revised is None
         ):
             continue
-        result[(
-            finding.original.page, normalize(finding.original.text),
-            finding.revised.page, normalize(finding.revised.text),
-        )] += 1
+        result[
+            (
+                finding.original.page,
+                normalize(finding.original.text),
+                finding.revised.page,
+                normalize(finding.revised.text),
+            )
+        ] += 1
     return result
 
 
@@ -42,13 +47,11 @@ def _require_additive(baseline: ComparisonReport, assisted: ComparisonReport) ->
         baseline.semantic_assistance != "not_requested"
         or assisted.semantic_assistance not in OUTCOMES
         or baseline.model_dump(exclude=ignored) != assisted.model_dump(exclude=ignored)
-        or baseline.findings != [
-            f for f in assisted.findings if f.match_method != "semantic_proposal"
-        ]
-        or baseline.checklist != [
-            item for item in assisted.checklist if item.finding_id not in proposal_ids
-        ]
-        or assisted.warnings[:len(baseline.warnings)] != baseline.warnings
+        or baseline.findings
+        != [f for f in assisted.findings if f.match_method != "semantic_proposal"]
+        or baseline.checklist
+        != [item for item in assisted.checklist if item.finding_id not in proposal_ids]
+        or assisted.warnings[: len(baseline.warnings)] != baseline.warnings
         or (assisted.semantic_assistance == "proposals_added") != bool(proposals)
         or any(
             f.status != "possible_change" or f.authority_verified or f.field_changes
@@ -79,8 +82,7 @@ def _score_case(case: dict, original: bytes, revised: bytes, *, enable_ocr: bool
     baseline_seconds = perf_counter() - start
     for document in baseline.documents:
         if any(
-            pair[f"{document.id}_page"] > document.page_count
-            for pair in case["expected_pairs"]
+            pair[f"{document.id}_page"] > document.page_count for pair in case["expected_pairs"]
         ):
             raise ValueError(f"{case['id']}: labeled page is outside the {document.id} PDF")
     start = perf_counter()
@@ -134,9 +136,9 @@ def _summary(cases: list[dict]) -> dict:
     missed = sum(case["baseline_missed_pair_count"] for case in cases)
     return {
         "case_count": len(cases),
-        "distinct_pdf_pair_count": len({
-            tuple(sorted(case["input_sha256"].values())) for case in cases
-        }),
+        "distinct_pdf_pair_count": len(
+            {tuple(sorted(case["input_sha256"].values())) for case in cases}
+        ),
         "outcomes": {
             outcome: sum(case["semantic_assistance"] == outcome for case in cases)
             for outcome in OUTCOMES
@@ -174,7 +176,8 @@ def evaluate_semantic(manifest: Path, *, enable_ocr: bool = False) -> dict:
         new = _pdf(manifest.parent, case.get("revised"), case["revised_sha256"])
         results.append(_score_case(case, old, new, enable_ocr=enable_ocr))
     independent = [
-        case for case in results
+        case
+        for case in results
         if case["source_kind"] in ("public_notice", "consented")
         and case["label_method"] == "independent_human"
     ]
@@ -197,7 +200,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("manifest", type=Path)
     parser.add_argument(
-        "--run-local-model", action="store_true", required=True,
+        "--run-local-model",
+        action="store_true",
+        required=True,
         help="Explicitly allow unmatched PDF excerpts to reach the loopback Ollama endpoint",
     )
     parser.add_argument("--enable-ocr", action="store_true")
@@ -206,7 +211,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--min-independent-distinct-pairs", type=int)
     args = parser.parse_args(argv)
     for threshold in (
-        args.min_independent_proposal_precision, args.min_independent_miss_recovery,
+        args.min_independent_proposal_precision,
+        args.min_independent_miss_recovery,
     ):
         if threshold is not None and not 0 <= threshold <= 1:
             parser.error("Thresholds must be between 0 and 1")

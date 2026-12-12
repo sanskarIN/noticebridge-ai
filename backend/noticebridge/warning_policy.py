@@ -35,8 +35,7 @@ REVISION_TABLE_WARNINGS = frozenset(
 # Each source page can have one warning per native revision-table category.
 # Cross-page review warnings and exceptional notices have separate allowances.
 MAX_REPORT_WARNINGS = (
-    2 * MAX_PAGES * len(REVISION_TABLE_WARNINGS)
-    + 2 * (MAX_CROSS_PAGE_DETAILS + 1) + 12
+    2 * MAX_PAGES * len(REVISION_TABLE_WARNINGS) + 2 * (MAX_CROSS_PAGE_DETAILS + 1) + 12
 )
 PAGE_RE = re.compile(r"^(original|revised): page ([1-9][0-9]{0,2}) (.+)$")
 OMITTED_BOXES_RE = re.compile(
@@ -51,12 +50,14 @@ OCR_TOTAL_RE = re.compile(
     r"transcription can be inaccurate and needs manual checking$"
 )
 CROSS_PAGE_RE = re.compile(
-    r"^(original|revised): differing dates under a repeated deadline label "
+    r"^(original|revised): differing dates under a repeated "
+    r"(deadline|examination date) label "
     r"on pages ((?:[1-9][0-9]{0,2})(?:, [1-9][0-9]{0,2})*); "
     r"verify whether they concern the same requirement$"
 )
 CROSS_PAGE_OVERFLOW_RE = re.compile(
-    r"^(original|revised): ([1-9][0-9]{0,4}) additional repeated deadline labels need review$"
+    r"^(original|revised): ([1-9][0-9]{0,4}) additional repeated "
+    r"(?:deadline|date) labels need review$"
 )
 
 
@@ -101,19 +102,17 @@ def warning_supported(
         if description == "has no extractable text; comparison may be incomplete":
             return page_ocr_requested
         return page_ocr_requested and (
-            description in OCR_NOT_SCANNED
-            or OCR_FAILURE_RE.fullmatch(description) is not None
+            description in OCR_NOT_SCANNED or OCR_FAILURE_RE.fullmatch(description) is not None
         )
     match = OCR_TOTAL_RE.fullmatch(message)
     if match:
         role, count = match.groups()
-        return (
-            (ocr_requested or bool(documents[role].ocr_override_pages))
-            and int(count) == documents[role].ocr_page_count
-        )
+        return (ocr_requested or bool(documents[role].ocr_override_pages)) and int(
+            count
+        ) == documents[role].ocr_page_count
     match = CROSS_PAGE_RE.fullmatch(message)
     if match:
-        role, pages = match.groups()
+        role, _label, pages = match.groups()
         numbers = [int(value) for value in pages.split(", ")]
         return (
             len(numbers) >= 2

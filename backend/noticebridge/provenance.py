@@ -151,6 +151,7 @@ def verify_report_provenance(
     else:
         coverage = "all_pages_have_text"
     _require(report.text_coverage == coverage, "Reported extraction coverage is inconsistent")
+
     def check_evidence(evidence: Evidence, expected_role: str | None = None) -> None:
         role = evidence.document_id
         _require(expected_role is None or role == expected_role, "Evidence has the wrong role")
@@ -162,20 +163,21 @@ def verify_report_provenance(
         )
         x0, y0, x1, y1 = evidence.bbox
         _require(
-            all(math.isfinite(value) for value in evidence.bbox)
-            and x0 < x1 and y0 < y1,
+            all(math.isfinite(value) for value in evidence.bbox) and x0 < x1 and y0 < y1,
             "Evidence contains invalid source coordinates",
         )
         _require(
-            math.isfinite(evidence.page_width)
-            and math.isfinite(evidence.page_height),
+            math.isfinite(evidence.page_width) and math.isfinite(evidence.page_height),
             "Evidence contains invalid source page geometry",
         )
         # PyMuPDF always reports text boxes before page rotation. Reject a
         # wholly off-page box while allowing a legitimate partly clipped glyph.
         _require(
             bbox_intersects_page(
-                evidence.bbox, evidence.page_width, evidence.page_height, evidence.page_rotation,
+                evidence.bbox,
+                evidence.page_width,
+                evidence.page_height,
+                evidence.page_rotation,
             ),
             "Evidence source box is outside the source page",
         )
@@ -207,13 +209,17 @@ def verify_report_provenance(
     unmatched_old = {
         (f.category, f.original.model_dump_json())
         for f in report.findings
-        if f.status == "missing_information" and f.original and not f.revised
+        if f.status == "missing_information"
+        and f.original
+        and not f.revised
         and f.match_method == "deterministic"
     }
     unmatched_new = {
         (f.category, f.revised.model_dump_json())
         for f in report.findings
-        if f.status == "missing_information" and f.revised and not f.original
+        if f.status == "missing_information"
+        and f.revised
+        and not f.original
         and f.match_method == "deterministic"
     }
     ai_old_used: set[tuple[str, str]] = set()
@@ -259,7 +265,7 @@ def verify_report_provenance(
             _require(
                 finding.original is None
                 and finding.revised is None
-                and finding.category == "deadline"
+                and finding.category in {"deadline", "exam_date", "correction_window"}
                 and finding.match_method == "deterministic"
                 and not finding.field_changes
                 and len(evidence) == 2
@@ -271,14 +277,15 @@ def verify_report_provenance(
             first_dates = date_tokens(evidence[0].text)
             second_dates = date_tokens(evidence[1].text)
             _require(
-                len(first_dates) == 1 and len(second_dates) == 1
+                len(first_dates) == 1
+                and len(second_dates) == 1
                 and first_dates[0].canonical is not None
                 and second_dates[0].canonical is not None
                 and first_dates[0].canonical != second_dates[0].canonical
-                and category_for(evidence[0].text) == "deadline"
-                and category_for(evidence[1].text) == "deadline"
-                and anchor(evidence[0].text, "deadline", mask_clock=False)
-                == anchor(evidence[1].text, "deadline", mask_clock=False),
+                and category_for(evidence[0].text) == finding.category
+                and category_for(evidence[1].text) == finding.category
+                and anchor(evidence[0].text, finding.category, mask_clock=False)
+                == anchor(evidence[1].text, finding.category, mask_clock=False),
                 "Contradiction must quote distinct parsed dates under the same label",
             )
         else:
@@ -344,8 +351,10 @@ def verify_report_provenance(
             ai_new_used.add(new_ref)
         if finding.match_method == "explicit_amendment":
             _require(
-                finding.status == "possible_change" and finding.similarity == 0
-                and finding.original is not None and finding.revised is not None
+                finding.status == "possible_change"
+                and finding.similarity == 0
+                and finding.original is not None
+                and finding.revised is not None
                 and not finding.supporting_evidence
                 and finding.category == category_for(finding.original.text)
                 and finding.category == category_for(finding.revised.text),
@@ -368,8 +377,7 @@ def verify_report_provenance(
             )
             if value.outcome in ("changed", "same_value"):
                 _require(
-                    value.original.canonical is not None
-                    and value.revised.canonical is not None,
+                    value.original.canonical is not None and value.revised.canonical is not None,
                     "Claimed field delta is missing canonical evidence",
                 )
 
@@ -403,7 +411,8 @@ def verify_report_provenance(
                 "Reported text similarity does not match its quotations",
             )
             expected = field_changes(
-                finding.original.text, finding.revised.text,
+                finding.original.text,
+                finding.revised.text,
                 category=finding.category,
                 pairing_confirmed=finding.status == "confirmed_change",
             )
@@ -435,8 +444,18 @@ def verify_report_provenance(
         )
 
     required_review_ids = {
-        finding.id for finding in report.findings
-        if finding.category in {"deadline", "fee", "eligibility", "time", "instruction"}
+        finding.id
+        for finding in report.findings
+        if finding.category in {
+            "deadline",
+            "exam_date",
+            "correction_window",
+            "fee",
+            "eligibility",
+            "vacancy",
+            "time",
+            "instruction",
+        }
     }
     _require(
         checklist_ids == required_review_ids,
@@ -465,7 +484,8 @@ def verify_report_provenance(
     _require(
         all(
             warning_supported(
-                warning, summaries,
+                warning,
+                summaries,
                 ocr_requested=ocr_requested,
                 semantic_requested=semantic_requested,
                 text_coverage=coverage,

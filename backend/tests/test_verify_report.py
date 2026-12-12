@@ -23,7 +23,9 @@ def sources(pdf_bytes):
 def _compare(original, revised, *, old_ocr_pages=()):
     return compare_documents(
         extract_pdf(
-            original, document_id="original", filename="uploaded-original.pdf",
+            original,
+            document_id="original",
+            filename="uploaded-original.pdf",
             ocr_override_pages=old_ocr_pages,
         ),
         extract_pdf(revised, document_id="revised", filename="uploaded-revised.pdf"),
@@ -34,12 +36,18 @@ def test_cli_replays_browser_export_with_renamed_local_source_files(tmp_path, so
     original, revised = sources
     report = _compare(original, revised)
     evidence_file = tmp_path / "evidence.json"
-    evidence_file.write_text(json.dumps({
-        **report.model_dump(mode="json", exclude={"automatic_ocr"}),
-        "review": ["f1"],
-        "comparison_source": "live_upload",
-        "exported_at": "2026-11-23T10:00:00.000Z",
-    }, indent=2), encoding="utf-8")
+    evidence_file.write_text(
+        json.dumps(
+            {
+                **report.model_dump(mode="json", exclude={"automatic_ocr"}),
+                "review": ["f1"],
+                "comparison_source": "live_upload",
+                "exported_at": "2026-11-23T10:00:00.000Z",
+            },
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
     old_path = tmp_path / "renamed original.pdf"
     new_path = tmp_path / "renamed revised.pdf"
     old_path.write_bytes(original)
@@ -47,7 +55,10 @@ def test_cli_replays_browser_export_with_renamed_local_source_files(tmp_path, so
 
     result = subprocess.run(
         [sys.executable, "-m", "noticebridge.verify_report", evidence_file, old_path, new_path],
-        capture_output=True, text=True, timeout=30, check=False,
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
     )
     assert result.returncode == 0, result.stderr
     assert "Verified both SHA-256 fingerprints and reproduced 1 finding(s)." in result.stdout
@@ -58,7 +69,8 @@ def test_hash_mismatch_fails_before_pdf_replay(sources, monkeypatch):
     original, revised = sources
     report = _compare(original, revised)
     monkeypatch.setattr(
-        verify_report, "run_isolated_comparison",
+        verify_report,
+        "run_isolated_comparison",
         lambda *args, **kwargs: pytest.fail("mismatched file reached the PDF worker"),
     )
     with pytest.raises(InvalidReportProvenance, match="original document fingerprint"):
@@ -86,7 +98,8 @@ def test_replay_checks_evidence_coordinates_against_fresh_extraction(sources):
 
 
 def test_selected_page_ocr_must_be_requested_and_is_replayed_from_saved_page_numbers(
-    sources, monkeypatch,
+    sources,
+    monkeypatch,
 ):
     original, revised = sources
     monkeypatch.setattr(extract, "_extract_ocr_dict", lambda page: page.get_text("dict"))
@@ -115,7 +128,11 @@ def test_cli_replays_automatic_ocr_even_when_no_page_yielded_ocr_text(pdf_bytes,
     original = pdf_bytes([["Application deadline: 19 December 2026"], []])
     revised = pdf_bytes([["Application deadline: 13 December 2026"]])
     report = verify_report.run_isolated_comparison(
-        original, revised, old_name="original.pdf", new_name="revised.pdf", enable_ocr=True,
+        original,
+        revised,
+        old_name="original.pdf",
+        new_name="revised.pdf",
+        enable_ocr=True,
     )
     assert report.automatic_ocr is True
     assert report.documents[0].ocr_pages == []
@@ -150,21 +167,28 @@ def test_replay_requires_experimental_ai_to_be_disabled(sources, monkeypatch):
     report = _compare(original, revised)
     report.semantic_assistance = "no_candidates"
     monkeypatch.setattr(
-        verify_report, "run_isolated_comparison",
+        verify_report,
+        "run_isolated_comparison",
         lambda *args, **kwargs: pytest.fail("experimental AI report reached the PDF worker"),
     )
     with pytest.raises(ReplayError, match="experimental AI suggestions disabled"):
         verify_saved_report(report, original, revised)
 
 
-@pytest.mark.parametrize(("raw", "error"), [
-    ('{"documents": [], "documents": []}', "duplicate JSON field"),
-    ('{"documents": [], "auxiliary": NaN}', "non-finite JSON number"),
-    ('{"documents":', "not valid JSON"),
-    ('{"documents": []}', "does not contain a valid evidence report"),
-])
+@pytest.mark.parametrize(
+    ("raw", "error"),
+    [
+        ('{"documents": [], "documents": []}', "duplicate JSON field"),
+        ('{"documents": [], "auxiliary": NaN}', "non-finite JSON number"),
+        ('{"documents":', "not valid JSON"),
+        ('{"documents": []}', "does not contain a valid evidence report"),
+    ],
+)
 def test_cli_rejects_invalid_saved_reports_without_echoing_the_payload(
-    tmp_path, capsys, raw, error,
+    tmp_path,
+    capsys,
+    raw,
+    error,
 ):
     saved = tmp_path / "report.json"
     saved.write_text(raw, encoding="utf-8")
@@ -174,11 +198,22 @@ def test_cli_rejects_invalid_saved_reports_without_echoing_the_payload(
     assert error in capsys.readouterr().err
 
 
-@pytest.mark.parametrize("mutation", [
-    "numeric_string", "boolean_page", "float_page", "string_boolean",
-    "extra_nested", "extra_root", "missing_authority", "missing_coverage",
-    "missing_evidence", "missing_checklist", "string_similarity",
-])
+@pytest.mark.parametrize(
+    "mutation",
+    [
+        "numeric_string",
+        "boolean_page",
+        "float_page",
+        "string_boolean",
+        "extra_nested",
+        "extra_root",
+        "missing_authority",
+        "missing_coverage",
+        "missing_evidence",
+        "missing_checklist",
+        "string_similarity",
+    ],
+)
 def test_replay_loader_rejects_silent_schema_normalization(sources, tmp_path, mutation):
     payload = _compare(*sources).model_dump(mode="json")
     finding = payload["findings"][0]

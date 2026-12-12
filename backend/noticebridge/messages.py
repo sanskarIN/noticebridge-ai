@@ -7,8 +7,11 @@ before displaying or exporting the result.
 
 HINDI_CATEGORY = {
     "deadline": "अंतिम तिथि",
+    "exam_date": "परीक्षा तिथि",
+    "correction_window": "सुधार अवधि",
     "eligibility": "पात्रता",
     "fee": "शुल्क",
+    "vacancy": "रिक्तियाँ",
     "time": "समय",
     "instruction": "निर्देश",
 }
@@ -41,8 +44,7 @@ SUMMARY_MESSAGES = {
     "semantic_proposal": (
         "Local AI proposes that these passages may be related. "
         "Neither the pairing nor the official authority is verified.",
-        "स्थानीय AI ने इन अंशों का संभावित संबंध सुझाया है। "
-        "यह मिलान और आधिकारिकता सत्यापित नहीं हैं।",
+        "स्थानीय AI ने इन अंशों का संभावित संबंध सुझाया है। यह मिलान और आधिकारिकता सत्यापित नहीं हैं।",
     ),
 }
 
@@ -51,12 +53,13 @@ def review_messages(category: str, *, semantic: bool = False) -> tuple[str, str]
     """Return only known safety-preserving checklist text for a category."""
     if category not in HINDI_CATEGORY:
         raise ValueError("Unsupported review category")
+    label = "correction window" if category == "correction_window" else category
     if semantic:
         return (
-            f"Verify the AI-suggested {category} match against both official source passages.",
+            f"Verify the AI-suggested {label} match against both official source passages.",
             f"AI के सुझाए गए {HINDI_CATEGORY[category]} मिलान के दोनों मूल अंश जाँचें।",
         )
     return (
-        f"Verify the {category} statement with the official issuer.",
+        f"Verify the {label} statement with the official issuer.",
         f"जारीकर्ता के आधिकारिक स्रोत से {HINDI_CATEGORY[category]} संबंधी कथन की पुष्टि करें।",
     )

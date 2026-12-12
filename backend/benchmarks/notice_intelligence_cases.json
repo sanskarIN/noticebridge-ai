@@ -1,0 +1,5007 @@
+[
+  {
+    "id": "life-0001",
+    "domain": "lifecycle",
+    "original": [
+      "Application opens: 13 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Application opens: 15 December 2026 at 11:30"
+    ],
+    "expected_kind": "application_open",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0002",
+    "domain": "lifecycle",
+    "original": [
+      "Application opens: 20 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Application opens: 18 December 2026 at 11:30"
+    ],
+    "expected_kind": "application_open",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0003",
+    "domain": "lifecycle",
+    "original": [
+      "Application opens: 5 January 2027 at 10:00"
+    ],
+    "revised": [
+      "Application opens: 7 January 2027 at 11:30"
+    ],
+    "expected_kind": "application_open",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0004",
+    "domain": "lifecycle",
+    "original": [
+      "Application opens: 1 February 2027 at 10:00"
+    ],
+    "revised": [
+      "Application opens: 1 February 2027 at 11:30"
+    ],
+    "expected_kind": "application_open",
+    "expected_change": "time_changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0005",
+    "domain": "lifecycle",
+    "original": [
+      "Registration opens: 13 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Registration opens: 15 December 2026 at 11:30"
+    ],
+    "expected_kind": "application_open",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0006",
+    "domain": "lifecycle",
+    "original": [
+      "Registration opens: 20 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Registration opens: 18 December 2026 at 11:30"
+    ],
+    "expected_kind": "application_open",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0007",
+    "domain": "lifecycle",
+    "original": [
+      "Registration opens: 5 January 2027 at 10:00"
+    ],
+    "revised": [
+      "Registration opens: 7 January 2027 at 11:30"
+    ],
+    "expected_kind": "application_open",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0008",
+    "domain": "lifecycle",
+    "original": [
+      "Registration opens: 1 February 2027 at 10:00"
+    ],
+    "revised": [
+      "Registration opens: 1 February 2027 at 11:30"
+    ],
+    "expected_kind": "application_open",
+    "expected_change": "time_changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0009",
+    "domain": "lifecycle",
+    "original": [
+      "Online application starts: 13 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Online application starts: 15 December 2026 at 11:30"
+    ],
+    "expected_kind": "application_open",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0010",
+    "domain": "lifecycle",
+    "original": [
+      "Online application starts: 20 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Online application starts: 18 December 2026 at 11:30"
+    ],
+    "expected_kind": "application_open",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0011",
+    "domain": "lifecycle",
+    "original": [
+      "Online application starts: 5 January 2027 at 10:00"
+    ],
+    "revised": [
+      "Online application starts: 7 January 2027 at 11:30"
+    ],
+    "expected_kind": "application_open",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0012",
+    "domain": "lifecycle",
+    "original": [
+      "Online application starts: 1 February 2027 at 10:00"
+    ],
+    "revised": [
+      "Online application starts: 1 February 2027 at 11:30"
+    ],
+    "expected_kind": "application_open",
+    "expected_change": "time_changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0013",
+    "domain": "lifecycle",
+    "original": [
+      "Opening date for application: 13 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Opening date for application: 15 December 2026 at 11:30"
+    ],
+    "expected_kind": "application_open",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0014",
+    "domain": "lifecycle",
+    "original": [
+      "Opening date for application: 20 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Opening date for application: 18 December 2026 at 11:30"
+    ],
+    "expected_kind": "application_open",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0015",
+    "domain": "lifecycle",
+    "original": [
+      "Opening date for application: 5 January 2027 at 10:00"
+    ],
+    "revised": [
+      "Opening date for application: 7 January 2027 at 11:30"
+    ],
+    "expected_kind": "application_open",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0016",
+    "domain": "lifecycle",
+    "original": [
+      "Opening date for application: 1 February 2027 at 10:00"
+    ],
+    "revised": [
+      "Opening date for application: 1 February 2027 at 11:30"
+    ],
+    "expected_kind": "application_open",
+    "expected_change": "time_changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0017",
+    "domain": "lifecycle",
+    "original": [
+      "Application closes: 13 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Application closes: 15 December 2026 at 11:30"
+    ],
+    "expected_kind": "application_close",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0018",
+    "domain": "lifecycle",
+    "original": [
+      "Application closes: 20 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Application closes: 18 December 2026 at 11:30"
+    ],
+    "expected_kind": "application_close",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0019",
+    "domain": "lifecycle",
+    "original": [
+      "Application closes: 5 January 2027 at 10:00"
+    ],
+    "revised": [
+      "Application closes: 7 January 2027 at 11:30"
+    ],
+    "expected_kind": "application_close",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0020",
+    "domain": "lifecycle",
+    "original": [
+      "Application closes: 1 February 2027 at 10:00"
+    ],
+    "revised": [
+      "Application closes: 1 February 2027 at 11:30"
+    ],
+    "expected_kind": "application_close",
+    "expected_change": "time_changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0021",
+    "domain": "lifecycle",
+    "original": [
+      "Application deadline: 13 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Application deadline: 15 December 2026 at 11:30"
+    ],
+    "expected_kind": "application_close",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0022",
+    "domain": "lifecycle",
+    "original": [
+      "Application deadline: 20 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Application deadline: 18 December 2026 at 11:30"
+    ],
+    "expected_kind": "application_close",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0023",
+    "domain": "lifecycle",
+    "original": [
+      "Application deadline: 5 January 2027 at 10:00"
+    ],
+    "revised": [
+      "Application deadline: 7 January 2027 at 11:30"
+    ],
+    "expected_kind": "application_close",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0024",
+    "domain": "lifecycle",
+    "original": [
+      "Application deadline: 1 February 2027 at 10:00"
+    ],
+    "revised": [
+      "Application deadline: 1 February 2027 at 11:30"
+    ],
+    "expected_kind": "application_close",
+    "expected_change": "time_changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0025",
+    "domain": "lifecycle",
+    "original": [
+      "Last date to apply: 13 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Last date to apply: 15 December 2026 at 11:30"
+    ],
+    "expected_kind": "application_close",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0026",
+    "domain": "lifecycle",
+    "original": [
+      "Last date to apply: 20 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Last date to apply: 18 December 2026 at 11:30"
+    ],
+    "expected_kind": "application_close",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0027",
+    "domain": "lifecycle",
+    "original": [
+      "Last date to apply: 5 January 2027 at 10:00"
+    ],
+    "revised": [
+      "Last date to apply: 7 January 2027 at 11:30"
+    ],
+    "expected_kind": "application_close",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0028",
+    "domain": "lifecycle",
+    "original": [
+      "Last date to apply: 1 February 2027 at 10:00"
+    ],
+    "revised": [
+      "Last date to apply: 1 February 2027 at 11:30"
+    ],
+    "expected_kind": "application_close",
+    "expected_change": "time_changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0029",
+    "domain": "lifecycle",
+    "original": [
+      "Registration deadline: 13 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Registration deadline: 15 December 2026 at 11:30"
+    ],
+    "expected_kind": "application_close",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0030",
+    "domain": "lifecycle",
+    "original": [
+      "Registration deadline: 20 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Registration deadline: 18 December 2026 at 11:30"
+    ],
+    "expected_kind": "application_close",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0031",
+    "domain": "lifecycle",
+    "original": [
+      "Registration deadline: 5 January 2027 at 10:00"
+    ],
+    "revised": [
+      "Registration deadline: 7 January 2027 at 11:30"
+    ],
+    "expected_kind": "application_close",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0032",
+    "domain": "lifecycle",
+    "original": [
+      "Registration deadline: 1 February 2027 at 10:00"
+    ],
+    "revised": [
+      "Registration deadline: 1 February 2027 at 11:30"
+    ],
+    "expected_kind": "application_close",
+    "expected_change": "time_changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0033",
+    "domain": "lifecycle",
+    "original": [
+      "Correction window opens: 13 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Correction window opens: 15 December 2026 at 11:30"
+    ],
+    "expected_kind": "correction_open",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0034",
+    "domain": "lifecycle",
+    "original": [
+      "Correction window opens: 20 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Correction window opens: 18 December 2026 at 11:30"
+    ],
+    "expected_kind": "correction_open",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0035",
+    "domain": "lifecycle",
+    "original": [
+      "Correction window opens: 5 January 2027 at 10:00"
+    ],
+    "revised": [
+      "Correction window opens: 7 January 2027 at 11:30"
+    ],
+    "expected_kind": "correction_open",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0036",
+    "domain": "lifecycle",
+    "original": [
+      "Correction window opens: 1 February 2027 at 10:00"
+    ],
+    "revised": [
+      "Correction window opens: 1 February 2027 at 11:30"
+    ],
+    "expected_kind": "correction_open",
+    "expected_change": "time_changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0037",
+    "domain": "lifecycle",
+    "original": [
+      "Correction period starts: 13 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Correction period starts: 15 December 2026 at 11:30"
+    ],
+    "expected_kind": "correction_open",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0038",
+    "domain": "lifecycle",
+    "original": [
+      "Correction period starts: 20 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Correction period starts: 18 December 2026 at 11:30"
+    ],
+    "expected_kind": "correction_open",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0039",
+    "domain": "lifecycle",
+    "original": [
+      "Correction period starts: 5 January 2027 at 10:00"
+    ],
+    "revised": [
+      "Correction period starts: 7 January 2027 at 11:30"
+    ],
+    "expected_kind": "correction_open",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0040",
+    "domain": "lifecycle",
+    "original": [
+      "Correction period starts: 1 February 2027 at 10:00"
+    ],
+    "revised": [
+      "Correction period starts: 1 February 2027 at 11:30"
+    ],
+    "expected_kind": "correction_open",
+    "expected_change": "time_changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0041",
+    "domain": "lifecycle",
+    "original": [
+      "Editing window opens: 13 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Editing window opens: 15 December 2026 at 11:30"
+    ],
+    "expected_kind": "correction_open",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0042",
+    "domain": "lifecycle",
+    "original": [
+      "Editing window opens: 20 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Editing window opens: 18 December 2026 at 11:30"
+    ],
+    "expected_kind": "correction_open",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0043",
+    "domain": "lifecycle",
+    "original": [
+      "Editing window opens: 5 January 2027 at 10:00"
+    ],
+    "revised": [
+      "Editing window opens: 7 January 2027 at 11:30"
+    ],
+    "expected_kind": "correction_open",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0044",
+    "domain": "lifecycle",
+    "original": [
+      "Editing window opens: 1 February 2027 at 10:00"
+    ],
+    "revised": [
+      "Editing window opens: 1 February 2027 at 11:30"
+    ],
+    "expected_kind": "correction_open",
+    "expected_change": "time_changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0045",
+    "domain": "lifecycle",
+    "original": [
+      "Correction facility starts: 13 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Correction facility starts: 15 December 2026 at 11:30"
+    ],
+    "expected_kind": "correction_open",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0046",
+    "domain": "lifecycle",
+    "original": [
+      "Correction facility starts: 20 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Correction facility starts: 18 December 2026 at 11:30"
+    ],
+    "expected_kind": "correction_open",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0047",
+    "domain": "lifecycle",
+    "original": [
+      "Correction facility starts: 5 January 2027 at 10:00"
+    ],
+    "revised": [
+      "Correction facility starts: 7 January 2027 at 11:30"
+    ],
+    "expected_kind": "correction_open",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0048",
+    "domain": "lifecycle",
+    "original": [
+      "Correction facility starts: 1 February 2027 at 10:00"
+    ],
+    "revised": [
+      "Correction facility starts: 1 February 2027 at 11:30"
+    ],
+    "expected_kind": "correction_open",
+    "expected_change": "time_changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0049",
+    "domain": "lifecycle",
+    "original": [
+      "Correction window closes: 13 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Correction window closes: 15 December 2026 at 11:30"
+    ],
+    "expected_kind": "correction_close",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0050",
+    "domain": "lifecycle",
+    "original": [
+      "Correction window closes: 20 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Correction window closes: 18 December 2026 at 11:30"
+    ],
+    "expected_kind": "correction_close",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0051",
+    "domain": "lifecycle",
+    "original": [
+      "Correction window closes: 5 January 2027 at 10:00"
+    ],
+    "revised": [
+      "Correction window closes: 7 January 2027 at 11:30"
+    ],
+    "expected_kind": "correction_close",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0052",
+    "domain": "lifecycle",
+    "original": [
+      "Correction window closes: 1 February 2027 at 10:00"
+    ],
+    "revised": [
+      "Correction window closes: 1 February 2027 at 11:30"
+    ],
+    "expected_kind": "correction_close",
+    "expected_change": "time_changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0053",
+    "domain": "lifecycle",
+    "original": [
+      "Correction deadline: 13 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Correction deadline: 15 December 2026 at 11:30"
+    ],
+    "expected_kind": "correction_close",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0054",
+    "domain": "lifecycle",
+    "original": [
+      "Correction deadline: 20 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Correction deadline: 18 December 2026 at 11:30"
+    ],
+    "expected_kind": "correction_close",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0055",
+    "domain": "lifecycle",
+    "original": [
+      "Correction deadline: 5 January 2027 at 10:00"
+    ],
+    "revised": [
+      "Correction deadline: 7 January 2027 at 11:30"
+    ],
+    "expected_kind": "correction_close",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0056",
+    "domain": "lifecycle",
+    "original": [
+      "Correction deadline: 1 February 2027 at 10:00"
+    ],
+    "revised": [
+      "Correction deadline: 1 February 2027 at 11:30"
+    ],
+    "expected_kind": "correction_close",
+    "expected_change": "time_changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0057",
+    "domain": "lifecycle",
+    "original": [
+      "Last date for correction: 13 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Last date for correction: 15 December 2026 at 11:30"
+    ],
+    "expected_kind": "correction_close",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0058",
+    "domain": "lifecycle",
+    "original": [
+      "Last date for correction: 20 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Last date for correction: 18 December 2026 at 11:30"
+    ],
+    "expected_kind": "correction_close",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0059",
+    "domain": "lifecycle",
+    "original": [
+      "Last date for correction: 5 January 2027 at 10:00"
+    ],
+    "revised": [
+      "Last date for correction: 7 January 2027 at 11:30"
+    ],
+    "expected_kind": "correction_close",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0060",
+    "domain": "lifecycle",
+    "original": [
+      "Last date for correction: 1 February 2027 at 10:00"
+    ],
+    "revised": [
+      "Last date for correction: 1 February 2027 at 11:30"
+    ],
+    "expected_kind": "correction_close",
+    "expected_change": "time_changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0061",
+    "domain": "lifecycle",
+    "original": [
+      "Correction facility closes: 13 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Correction facility closes: 15 December 2026 at 11:30"
+    ],
+    "expected_kind": "correction_close",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0062",
+    "domain": "lifecycle",
+    "original": [
+      "Correction facility closes: 20 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Correction facility closes: 18 December 2026 at 11:30"
+    ],
+    "expected_kind": "correction_close",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0063",
+    "domain": "lifecycle",
+    "original": [
+      "Correction facility closes: 5 January 2027 at 10:00"
+    ],
+    "revised": [
+      "Correction facility closes: 7 January 2027 at 11:30"
+    ],
+    "expected_kind": "correction_close",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0064",
+    "domain": "lifecycle",
+    "original": [
+      "Correction facility closes: 1 February 2027 at 10:00"
+    ],
+    "revised": [
+      "Correction facility closes: 1 February 2027 at 11:30"
+    ],
+    "expected_kind": "correction_close",
+    "expected_change": "time_changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0065",
+    "domain": "lifecycle",
+    "original": [
+      "Last date for fee payment: 13 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Last date for fee payment: 15 December 2026 at 11:30"
+    ],
+    "expected_kind": "fee_payment_close",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0066",
+    "domain": "lifecycle",
+    "original": [
+      "Last date for fee payment: 20 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Last date for fee payment: 18 December 2026 at 11:30"
+    ],
+    "expected_kind": "fee_payment_close",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0067",
+    "domain": "lifecycle",
+    "original": [
+      "Last date for fee payment: 5 January 2027 at 10:00"
+    ],
+    "revised": [
+      "Last date for fee payment: 7 January 2027 at 11:30"
+    ],
+    "expected_kind": "fee_payment_close",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0068",
+    "domain": "lifecycle",
+    "original": [
+      "Last date for fee payment: 1 February 2027 at 10:00"
+    ],
+    "revised": [
+      "Last date for fee payment: 1 February 2027 at 11:30"
+    ],
+    "expected_kind": "fee_payment_close",
+    "expected_change": "time_changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0069",
+    "domain": "lifecycle",
+    "original": [
+      "Fee payment deadline: 13 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Fee payment deadline: 15 December 2026 at 11:30"
+    ],
+    "expected_kind": "fee_payment_close",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0070",
+    "domain": "lifecycle",
+    "original": [
+      "Fee payment deadline: 20 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Fee payment deadline: 18 December 2026 at 11:30"
+    ],
+    "expected_kind": "fee_payment_close",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0071",
+    "domain": "lifecycle",
+    "original": [
+      "Fee payment deadline: 5 January 2027 at 10:00"
+    ],
+    "revised": [
+      "Fee payment deadline: 7 January 2027 at 11:30"
+    ],
+    "expected_kind": "fee_payment_close",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0072",
+    "domain": "lifecycle",
+    "original": [
+      "Fee payment deadline: 1 February 2027 at 10:00"
+    ],
+    "revised": [
+      "Fee payment deadline: 1 February 2027 at 11:30"
+    ],
+    "expected_kind": "fee_payment_close",
+    "expected_change": "time_changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0073",
+    "domain": "lifecycle",
+    "original": [
+      "Last date to pay fee: 13 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Last date to pay fee: 15 December 2026 at 11:30"
+    ],
+    "expected_kind": "fee_payment_close",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0074",
+    "domain": "lifecycle",
+    "original": [
+      "Last date to pay fee: 20 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Last date to pay fee: 18 December 2026 at 11:30"
+    ],
+    "expected_kind": "fee_payment_close",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0075",
+    "domain": "lifecycle",
+    "original": [
+      "Last date to pay fee: 5 January 2027 at 10:00"
+    ],
+    "revised": [
+      "Last date to pay fee: 7 January 2027 at 11:30"
+    ],
+    "expected_kind": "fee_payment_close",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0076",
+    "domain": "lifecycle",
+    "original": [
+      "Last date to pay fee: 1 February 2027 at 10:00"
+    ],
+    "revised": [
+      "Last date to pay fee: 1 February 2027 at 11:30"
+    ],
+    "expected_kind": "fee_payment_close",
+    "expected_change": "time_changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0077",
+    "domain": "lifecycle",
+    "original": [
+      "Fee submission deadline: 13 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Fee submission deadline: 15 December 2026 at 11:30"
+    ],
+    "expected_kind": "fee_payment_close",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0078",
+    "domain": "lifecycle",
+    "original": [
+      "Fee submission deadline: 20 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Fee submission deadline: 18 December 2026 at 11:30"
+    ],
+    "expected_kind": "fee_payment_close",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0079",
+    "domain": "lifecycle",
+    "original": [
+      "Fee submission deadline: 5 January 2027 at 10:00"
+    ],
+    "revised": [
+      "Fee submission deadline: 7 January 2027 at 11:30"
+    ],
+    "expected_kind": "fee_payment_close",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0080",
+    "domain": "lifecycle",
+    "original": [
+      "Fee submission deadline: 1 February 2027 at 10:00"
+    ],
+    "revised": [
+      "Fee submission deadline: 1 February 2027 at 11:30"
+    ],
+    "expected_kind": "fee_payment_close",
+    "expected_change": "time_changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0081",
+    "domain": "lifecycle",
+    "original": [
+      "Admit card release: 13 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Admit card release: 15 December 2026 at 11:30"
+    ],
+    "expected_kind": "admit_card_release",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0082",
+    "domain": "lifecycle",
+    "original": [
+      "Admit card release: 20 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Admit card release: 18 December 2026 at 11:30"
+    ],
+    "expected_kind": "admit_card_release",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0083",
+    "domain": "lifecycle",
+    "original": [
+      "Admit card release: 5 January 2027 at 10:00"
+    ],
+    "revised": [
+      "Admit card release: 7 January 2027 at 11:30"
+    ],
+    "expected_kind": "admit_card_release",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0084",
+    "domain": "lifecycle",
+    "original": [
+      "Admit card release: 1 February 2027 at 10:00"
+    ],
+    "revised": [
+      "Admit card release: 1 February 2027 at 11:30"
+    ],
+    "expected_kind": "admit_card_release",
+    "expected_change": "time_changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0085",
+    "domain": "lifecycle",
+    "original": [
+      "Hall ticket release: 13 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Hall ticket release: 15 December 2026 at 11:30"
+    ],
+    "expected_kind": "admit_card_release",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0086",
+    "domain": "lifecycle",
+    "original": [
+      "Hall ticket release: 20 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Hall ticket release: 18 December 2026 at 11:30"
+    ],
+    "expected_kind": "admit_card_release",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0087",
+    "domain": "lifecycle",
+    "original": [
+      "Hall ticket release: 5 January 2027 at 10:00"
+    ],
+    "revised": [
+      "Hall ticket release: 7 January 2027 at 11:30"
+    ],
+    "expected_kind": "admit_card_release",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0088",
+    "domain": "lifecycle",
+    "original": [
+      "Hall ticket release: 1 February 2027 at 10:00"
+    ],
+    "revised": [
+      "Hall ticket release: 1 February 2027 at 11:30"
+    ],
+    "expected_kind": "admit_card_release",
+    "expected_change": "time_changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0089",
+    "domain": "lifecycle",
+    "original": [
+      "Call letter available: 13 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Call letter available: 15 December 2026 at 11:30"
+    ],
+    "expected_kind": "admit_card_release",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0090",
+    "domain": "lifecycle",
+    "original": [
+      "Call letter available: 20 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Call letter available: 18 December 2026 at 11:30"
+    ],
+    "expected_kind": "admit_card_release",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0091",
+    "domain": "lifecycle",
+    "original": [
+      "Call letter available: 5 January 2027 at 10:00"
+    ],
+    "revised": [
+      "Call letter available: 7 January 2027 at 11:30"
+    ],
+    "expected_kind": "admit_card_release",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0092",
+    "domain": "lifecycle",
+    "original": [
+      "Call letter available: 1 February 2027 at 10:00"
+    ],
+    "revised": [
+      "Call letter available: 1 February 2027 at 11:30"
+    ],
+    "expected_kind": "admit_card_release",
+    "expected_change": "time_changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0093",
+    "domain": "lifecycle",
+    "original": [
+      "Admission certificate release: 13 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Admission certificate release: 15 December 2026 at 11:30"
+    ],
+    "expected_kind": "admit_card_release",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0094",
+    "domain": "lifecycle",
+    "original": [
+      "Admission certificate release: 20 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Admission certificate release: 18 December 2026 at 11:30"
+    ],
+    "expected_kind": "admit_card_release",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0095",
+    "domain": "lifecycle",
+    "original": [
+      "Admission certificate release: 5 January 2027 at 10:00"
+    ],
+    "revised": [
+      "Admission certificate release: 7 January 2027 at 11:30"
+    ],
+    "expected_kind": "admit_card_release",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0096",
+    "domain": "lifecycle",
+    "original": [
+      "Admission certificate release: 1 February 2027 at 10:00"
+    ],
+    "revised": [
+      "Admission certificate release: 1 February 2027 at 11:30"
+    ],
+    "expected_kind": "admit_card_release",
+    "expected_change": "time_changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0097",
+    "domain": "lifecycle",
+    "original": [
+      "Exam date: 13 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Exam date: 15 December 2026 at 11:30"
+    ],
+    "expected_kind": "exam",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0098",
+    "domain": "lifecycle",
+    "original": [
+      "Exam date: 20 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Exam date: 18 December 2026 at 11:30"
+    ],
+    "expected_kind": "exam",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0099",
+    "domain": "lifecycle",
+    "original": [
+      "Exam date: 5 January 2027 at 10:00"
+    ],
+    "revised": [
+      "Exam date: 7 January 2027 at 11:30"
+    ],
+    "expected_kind": "exam",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0100",
+    "domain": "lifecycle",
+    "original": [
+      "Exam date: 1 February 2027 at 10:00"
+    ],
+    "revised": [
+      "Exam date: 1 February 2027 at 11:30"
+    ],
+    "expected_kind": "exam",
+    "expected_change": "time_changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0101",
+    "domain": "lifecycle",
+    "original": [
+      "Examination date: 13 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Examination date: 15 December 2026 at 11:30"
+    ],
+    "expected_kind": "exam",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0102",
+    "domain": "lifecycle",
+    "original": [
+      "Examination date: 20 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Examination date: 18 December 2026 at 11:30"
+    ],
+    "expected_kind": "exam",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0103",
+    "domain": "lifecycle",
+    "original": [
+      "Examination date: 5 January 2027 at 10:00"
+    ],
+    "revised": [
+      "Examination date: 7 January 2027 at 11:30"
+    ],
+    "expected_kind": "exam",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0104",
+    "domain": "lifecycle",
+    "original": [
+      "Examination date: 1 February 2027 at 10:00"
+    ],
+    "revised": [
+      "Examination date: 1 February 2027 at 11:30"
+    ],
+    "expected_kind": "exam",
+    "expected_change": "time_changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0105",
+    "domain": "lifecycle",
+    "original": [
+      "Date of examination: 13 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Date of examination: 15 December 2026 at 11:30"
+    ],
+    "expected_kind": "exam",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0106",
+    "domain": "lifecycle",
+    "original": [
+      "Date of examination: 20 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Date of examination: 18 December 2026 at 11:30"
+    ],
+    "expected_kind": "exam",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0107",
+    "domain": "lifecycle",
+    "original": [
+      "Date of examination: 5 January 2027 at 10:00"
+    ],
+    "revised": [
+      "Date of examination: 7 January 2027 at 11:30"
+    ],
+    "expected_kind": "exam",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0108",
+    "domain": "lifecycle",
+    "original": [
+      "Date of examination: 1 February 2027 at 10:00"
+    ],
+    "revised": [
+      "Date of examination: 1 February 2027 at 11:30"
+    ],
+    "expected_kind": "exam",
+    "expected_change": "time_changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0109",
+    "domain": "lifecycle",
+    "original": [
+      "Computer based test: 13 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Computer based test: 15 December 2026 at 11:30"
+    ],
+    "expected_kind": "exam",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0110",
+    "domain": "lifecycle",
+    "original": [
+      "Computer based test: 20 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Computer based test: 18 December 2026 at 11:30"
+    ],
+    "expected_kind": "exam",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0111",
+    "domain": "lifecycle",
+    "original": [
+      "Computer based test: 5 January 2027 at 10:00"
+    ],
+    "revised": [
+      "Computer based test: 7 January 2027 at 11:30"
+    ],
+    "expected_kind": "exam",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0112",
+    "domain": "lifecycle",
+    "original": [
+      "Computer based test: 1 February 2027 at 10:00"
+    ],
+    "revised": [
+      "Computer based test: 1 February 2027 at 11:30"
+    ],
+    "expected_kind": "exam",
+    "expected_change": "time_changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0113",
+    "domain": "lifecycle",
+    "original": [
+      "Answer key release: 13 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Answer key release: 15 December 2026 at 11:30"
+    ],
+    "expected_kind": "answer_key_release",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0114",
+    "domain": "lifecycle",
+    "original": [
+      "Answer key release: 20 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Answer key release: 18 December 2026 at 11:30"
+    ],
+    "expected_kind": "answer_key_release",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0115",
+    "domain": "lifecycle",
+    "original": [
+      "Answer key release: 5 January 2027 at 10:00"
+    ],
+    "revised": [
+      "Answer key release: 7 January 2027 at 11:30"
+    ],
+    "expected_kind": "answer_key_release",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0116",
+    "domain": "lifecycle",
+    "original": [
+      "Answer key release: 1 February 2027 at 10:00"
+    ],
+    "revised": [
+      "Answer key release: 1 February 2027 at 11:30"
+    ],
+    "expected_kind": "answer_key_release",
+    "expected_change": "time_changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0117",
+    "domain": "lifecycle",
+    "original": [
+      "Provisional answer key: 13 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Provisional answer key: 15 December 2026 at 11:30"
+    ],
+    "expected_kind": "answer_key_release",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0118",
+    "domain": "lifecycle",
+    "original": [
+      "Provisional answer key: 20 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Provisional answer key: 18 December 2026 at 11:30"
+    ],
+    "expected_kind": "answer_key_release",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0119",
+    "domain": "lifecycle",
+    "original": [
+      "Provisional answer key: 5 January 2027 at 10:00"
+    ],
+    "revised": [
+      "Provisional answer key: 7 January 2027 at 11:30"
+    ],
+    "expected_kind": "answer_key_release",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0120",
+    "domain": "lifecycle",
+    "original": [
+      "Provisional answer key: 1 February 2027 at 10:00"
+    ],
+    "revised": [
+      "Provisional answer key: 1 February 2027 at 11:30"
+    ],
+    "expected_kind": "answer_key_release",
+    "expected_change": "time_changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0121",
+    "domain": "lifecycle",
+    "original": [
+      "Response sheet release: 13 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Response sheet release: 15 December 2026 at 11:30"
+    ],
+    "expected_kind": "answer_key_release",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0122",
+    "domain": "lifecycle",
+    "original": [
+      "Response sheet release: 20 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Response sheet release: 18 December 2026 at 11:30"
+    ],
+    "expected_kind": "answer_key_release",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0123",
+    "domain": "lifecycle",
+    "original": [
+      "Response sheet release: 5 January 2027 at 10:00"
+    ],
+    "revised": [
+      "Response sheet release: 7 January 2027 at 11:30"
+    ],
+    "expected_kind": "answer_key_release",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0124",
+    "domain": "lifecycle",
+    "original": [
+      "Response sheet release: 1 February 2027 at 10:00"
+    ],
+    "revised": [
+      "Response sheet release: 1 February 2027 at 11:30"
+    ],
+    "expected_kind": "answer_key_release",
+    "expected_change": "time_changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0125",
+    "domain": "lifecycle",
+    "original": [
+      "Model answer key: 13 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Model answer key: 15 December 2026 at 11:30"
+    ],
+    "expected_kind": "answer_key_release",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0126",
+    "domain": "lifecycle",
+    "original": [
+      "Model answer key: 20 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Model answer key: 18 December 2026 at 11:30"
+    ],
+    "expected_kind": "answer_key_release",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0127",
+    "domain": "lifecycle",
+    "original": [
+      "Model answer key: 5 January 2027 at 10:00"
+    ],
+    "revised": [
+      "Model answer key: 7 January 2027 at 11:30"
+    ],
+    "expected_kind": "answer_key_release",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0128",
+    "domain": "lifecycle",
+    "original": [
+      "Model answer key: 1 February 2027 at 10:00"
+    ],
+    "revised": [
+      "Model answer key: 1 February 2027 at 11:30"
+    ],
+    "expected_kind": "answer_key_release",
+    "expected_change": "time_changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0129",
+    "domain": "lifecycle",
+    "original": [
+      "Answer key objection deadline: 13 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Answer key objection deadline: 15 December 2026 at 11:30"
+    ],
+    "expected_kind": "answer_key_objection_close",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0130",
+    "domain": "lifecycle",
+    "original": [
+      "Answer key objection deadline: 20 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Answer key objection deadline: 18 December 2026 at 11:30"
+    ],
+    "expected_kind": "answer_key_objection_close",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0131",
+    "domain": "lifecycle",
+    "original": [
+      "Answer key objection deadline: 5 January 2027 at 10:00"
+    ],
+    "revised": [
+      "Answer key objection deadline: 7 January 2027 at 11:30"
+    ],
+    "expected_kind": "answer_key_objection_close",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0132",
+    "domain": "lifecycle",
+    "original": [
+      "Answer key objection deadline: 1 February 2027 at 10:00"
+    ],
+    "revised": [
+      "Answer key objection deadline: 1 February 2027 at 11:30"
+    ],
+    "expected_kind": "answer_key_objection_close",
+    "expected_change": "time_changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0133",
+    "domain": "lifecycle",
+    "original": [
+      "Last date to challenge answer key: 13 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Last date to challenge answer key: 15 December 2026 at 11:30"
+    ],
+    "expected_kind": "answer_key_objection_close",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0134",
+    "domain": "lifecycle",
+    "original": [
+      "Last date to challenge answer key: 20 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Last date to challenge answer key: 18 December 2026 at 11:30"
+    ],
+    "expected_kind": "answer_key_objection_close",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0135",
+    "domain": "lifecycle",
+    "original": [
+      "Last date to challenge answer key: 5 January 2027 at 10:00"
+    ],
+    "revised": [
+      "Last date to challenge answer key: 7 January 2027 at 11:30"
+    ],
+    "expected_kind": "answer_key_objection_close",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0136",
+    "domain": "lifecycle",
+    "original": [
+      "Last date to challenge answer key: 1 February 2027 at 10:00"
+    ],
+    "revised": [
+      "Last date to challenge answer key: 1 February 2027 at 11:30"
+    ],
+    "expected_kind": "answer_key_objection_close",
+    "expected_change": "time_changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0137",
+    "domain": "lifecycle",
+    "original": [
+      "Objection window closes: 13 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Objection window closes: 15 December 2026 at 11:30"
+    ],
+    "expected_kind": "answer_key_objection_close",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0138",
+    "domain": "lifecycle",
+    "original": [
+      "Objection window closes: 20 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Objection window closes: 18 December 2026 at 11:30"
+    ],
+    "expected_kind": "answer_key_objection_close",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0139",
+    "domain": "lifecycle",
+    "original": [
+      "Objection window closes: 5 January 2027 at 10:00"
+    ],
+    "revised": [
+      "Objection window closes: 7 January 2027 at 11:30"
+    ],
+    "expected_kind": "answer_key_objection_close",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0140",
+    "domain": "lifecycle",
+    "original": [
+      "Objection window closes: 1 February 2027 at 10:00"
+    ],
+    "revised": [
+      "Objection window closes: 1 February 2027 at 11:30"
+    ],
+    "expected_kind": "answer_key_objection_close",
+    "expected_change": "time_changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0141",
+    "domain": "lifecycle",
+    "original": [
+      "Challenge window closes: 13 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Challenge window closes: 15 December 2026 at 11:30"
+    ],
+    "expected_kind": "answer_key_objection_close",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0142",
+    "domain": "lifecycle",
+    "original": [
+      "Challenge window closes: 20 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Challenge window closes: 18 December 2026 at 11:30"
+    ],
+    "expected_kind": "answer_key_objection_close",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0143",
+    "domain": "lifecycle",
+    "original": [
+      "Challenge window closes: 5 January 2027 at 10:00"
+    ],
+    "revised": [
+      "Challenge window closes: 7 January 2027 at 11:30"
+    ],
+    "expected_kind": "answer_key_objection_close",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0144",
+    "domain": "lifecycle",
+    "original": [
+      "Challenge window closes: 1 February 2027 at 10:00"
+    ],
+    "revised": [
+      "Challenge window closes: 1 February 2027 at 11:30"
+    ],
+    "expected_kind": "answer_key_objection_close",
+    "expected_change": "time_changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0145",
+    "domain": "lifecycle",
+    "original": [
+      "Interview date: 13 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Interview date: 15 December 2026 at 11:30"
+    ],
+    "expected_kind": "interview",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0146",
+    "domain": "lifecycle",
+    "original": [
+      "Interview date: 20 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Interview date: 18 December 2026 at 11:30"
+    ],
+    "expected_kind": "interview",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0147",
+    "domain": "lifecycle",
+    "original": [
+      "Interview date: 5 January 2027 at 10:00"
+    ],
+    "revised": [
+      "Interview date: 7 January 2027 at 11:30"
+    ],
+    "expected_kind": "interview",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0148",
+    "domain": "lifecycle",
+    "original": [
+      "Interview date: 1 February 2027 at 10:00"
+    ],
+    "revised": [
+      "Interview date: 1 February 2027 at 11:30"
+    ],
+    "expected_kind": "interview",
+    "expected_change": "time_changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0149",
+    "domain": "lifecycle",
+    "original": [
+      "Date of interview: 13 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Date of interview: 15 December 2026 at 11:30"
+    ],
+    "expected_kind": "interview",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0150",
+    "domain": "lifecycle",
+    "original": [
+      "Date of interview: 20 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Date of interview: 18 December 2026 at 11:30"
+    ],
+    "expected_kind": "interview",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0151",
+    "domain": "lifecycle",
+    "original": [
+      "Date of interview: 5 January 2027 at 10:00"
+    ],
+    "revised": [
+      "Date of interview: 7 January 2027 at 11:30"
+    ],
+    "expected_kind": "interview",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0152",
+    "domain": "lifecycle",
+    "original": [
+      "Date of interview: 1 February 2027 at 10:00"
+    ],
+    "revised": [
+      "Date of interview: 1 February 2027 at 11:30"
+    ],
+    "expected_kind": "interview",
+    "expected_change": "time_changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0153",
+    "domain": "lifecycle",
+    "original": [
+      "Personal interview: 13 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Personal interview: 15 December 2026 at 11:30"
+    ],
+    "expected_kind": "interview",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0154",
+    "domain": "lifecycle",
+    "original": [
+      "Personal interview: 20 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Personal interview: 18 December 2026 at 11:30"
+    ],
+    "expected_kind": "interview",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0155",
+    "domain": "lifecycle",
+    "original": [
+      "Personal interview: 5 January 2027 at 10:00"
+    ],
+    "revised": [
+      "Personal interview: 7 January 2027 at 11:30"
+    ],
+    "expected_kind": "interview",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0156",
+    "domain": "lifecycle",
+    "original": [
+      "Personal interview: 1 February 2027 at 10:00"
+    ],
+    "revised": [
+      "Personal interview: 1 February 2027 at 11:30"
+    ],
+    "expected_kind": "interview",
+    "expected_change": "time_changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0157",
+    "domain": "lifecycle",
+    "original": [
+      "Personality test: 13 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Personality test: 15 December 2026 at 11:30"
+    ],
+    "expected_kind": "interview",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0158",
+    "domain": "lifecycle",
+    "original": [
+      "Personality test: 20 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Personality test: 18 December 2026 at 11:30"
+    ],
+    "expected_kind": "interview",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0159",
+    "domain": "lifecycle",
+    "original": [
+      "Personality test: 5 January 2027 at 10:00"
+    ],
+    "revised": [
+      "Personality test: 7 January 2027 at 11:30"
+    ],
+    "expected_kind": "interview",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0160",
+    "domain": "lifecycle",
+    "original": [
+      "Personality test: 1 February 2027 at 10:00"
+    ],
+    "revised": [
+      "Personality test: 1 February 2027 at 11:30"
+    ],
+    "expected_kind": "interview",
+    "expected_change": "time_changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0161",
+    "domain": "lifecycle",
+    "original": [
+      "Document verification: 13 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Document verification: 15 December 2026 at 11:30"
+    ],
+    "expected_kind": "document_verification",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0162",
+    "domain": "lifecycle",
+    "original": [
+      "Document verification: 20 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Document verification: 18 December 2026 at 11:30"
+    ],
+    "expected_kind": "document_verification",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0163",
+    "domain": "lifecycle",
+    "original": [
+      "Document verification: 5 January 2027 at 10:00"
+    ],
+    "revised": [
+      "Document verification: 7 January 2027 at 11:30"
+    ],
+    "expected_kind": "document_verification",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0164",
+    "domain": "lifecycle",
+    "original": [
+      "Document verification: 1 February 2027 at 10:00"
+    ],
+    "revised": [
+      "Document verification: 1 February 2027 at 11:30"
+    ],
+    "expected_kind": "document_verification",
+    "expected_change": "time_changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0165",
+    "domain": "lifecycle",
+    "original": [
+      "Certificate verification: 13 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Certificate verification: 15 December 2026 at 11:30"
+    ],
+    "expected_kind": "document_verification",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0166",
+    "domain": "lifecycle",
+    "original": [
+      "Certificate verification: 20 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Certificate verification: 18 December 2026 at 11:30"
+    ],
+    "expected_kind": "document_verification",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0167",
+    "domain": "lifecycle",
+    "original": [
+      "Certificate verification: 5 January 2027 at 10:00"
+    ],
+    "revised": [
+      "Certificate verification: 7 January 2027 at 11:30"
+    ],
+    "expected_kind": "document_verification",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0168",
+    "domain": "lifecycle",
+    "original": [
+      "Certificate verification: 1 February 2027 at 10:00"
+    ],
+    "revised": [
+      "Certificate verification: 1 February 2027 at 11:30"
+    ],
+    "expected_kind": "document_verification",
+    "expected_change": "time_changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0169",
+    "domain": "lifecycle",
+    "original": [
+      "Verification of documents: 13 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Verification of documents: 15 December 2026 at 11:30"
+    ],
+    "expected_kind": "document_verification",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0170",
+    "domain": "lifecycle",
+    "original": [
+      "Verification of documents: 20 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Verification of documents: 18 December 2026 at 11:30"
+    ],
+    "expected_kind": "document_verification",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0171",
+    "domain": "lifecycle",
+    "original": [
+      "Verification of documents: 5 January 2027 at 10:00"
+    ],
+    "revised": [
+      "Verification of documents: 7 January 2027 at 11:30"
+    ],
+    "expected_kind": "document_verification",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0172",
+    "domain": "lifecycle",
+    "original": [
+      "Verification of documents: 1 February 2027 at 10:00"
+    ],
+    "revised": [
+      "Verification of documents: 1 February 2027 at 11:30"
+    ],
+    "expected_kind": "document_verification",
+    "expected_change": "time_changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0173",
+    "domain": "lifecycle",
+    "original": [
+      "Document scrutiny: 13 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Document scrutiny: 15 December 2026 at 11:30"
+    ],
+    "expected_kind": "document_verification",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0174",
+    "domain": "lifecycle",
+    "original": [
+      "Document scrutiny: 20 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Document scrutiny: 18 December 2026 at 11:30"
+    ],
+    "expected_kind": "document_verification",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0175",
+    "domain": "lifecycle",
+    "original": [
+      "Document scrutiny: 5 January 2027 at 10:00"
+    ],
+    "revised": [
+      "Document scrutiny: 7 January 2027 at 11:30"
+    ],
+    "expected_kind": "document_verification",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0176",
+    "domain": "lifecycle",
+    "original": [
+      "Document scrutiny: 1 February 2027 at 10:00"
+    ],
+    "revised": [
+      "Document scrutiny: 1 February 2027 at 11:30"
+    ],
+    "expected_kind": "document_verification",
+    "expected_change": "time_changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0177",
+    "domain": "lifecycle",
+    "original": [
+      "Medical examination: 13 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Medical examination: 15 December 2026 at 11:30"
+    ],
+    "expected_kind": "medical_exam",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0178",
+    "domain": "lifecycle",
+    "original": [
+      "Medical examination: 20 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Medical examination: 18 December 2026 at 11:30"
+    ],
+    "expected_kind": "medical_exam",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0179",
+    "domain": "lifecycle",
+    "original": [
+      "Medical examination: 5 January 2027 at 10:00"
+    ],
+    "revised": [
+      "Medical examination: 7 January 2027 at 11:30"
+    ],
+    "expected_kind": "medical_exam",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0180",
+    "domain": "lifecycle",
+    "original": [
+      "Medical examination: 1 February 2027 at 10:00"
+    ],
+    "revised": [
+      "Medical examination: 1 February 2027 at 11:30"
+    ],
+    "expected_kind": "medical_exam",
+    "expected_change": "time_changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0181",
+    "domain": "lifecycle",
+    "original": [
+      "Medical exam date: 13 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Medical exam date: 15 December 2026 at 11:30"
+    ],
+    "expected_kind": "medical_exam",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0182",
+    "domain": "lifecycle",
+    "original": [
+      "Medical exam date: 20 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Medical exam date: 18 December 2026 at 11:30"
+    ],
+    "expected_kind": "medical_exam",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0183",
+    "domain": "lifecycle",
+    "original": [
+      "Medical exam date: 5 January 2027 at 10:00"
+    ],
+    "revised": [
+      "Medical exam date: 7 January 2027 at 11:30"
+    ],
+    "expected_kind": "medical_exam",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0184",
+    "domain": "lifecycle",
+    "original": [
+      "Medical exam date: 1 February 2027 at 10:00"
+    ],
+    "revised": [
+      "Medical exam date: 1 February 2027 at 11:30"
+    ],
+    "expected_kind": "medical_exam",
+    "expected_change": "time_changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0185",
+    "domain": "lifecycle",
+    "original": [
+      "Medical test date: 13 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Medical test date: 15 December 2026 at 11:30"
+    ],
+    "expected_kind": "medical_exam",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0186",
+    "domain": "lifecycle",
+    "original": [
+      "Medical test date: 20 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Medical test date: 18 December 2026 at 11:30"
+    ],
+    "expected_kind": "medical_exam",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0187",
+    "domain": "lifecycle",
+    "original": [
+      "Medical test date: 5 January 2027 at 10:00"
+    ],
+    "revised": [
+      "Medical test date: 7 January 2027 at 11:30"
+    ],
+    "expected_kind": "medical_exam",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0188",
+    "domain": "lifecycle",
+    "original": [
+      "Medical test date: 1 February 2027 at 10:00"
+    ],
+    "revised": [
+      "Medical test date: 1 February 2027 at 11:30"
+    ],
+    "expected_kind": "medical_exam",
+    "expected_change": "time_changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0189",
+    "domain": "lifecycle",
+    "original": [
+      "Medical fitness test: 13 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Medical fitness test: 15 December 2026 at 11:30"
+    ],
+    "expected_kind": "medical_exam",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0190",
+    "domain": "lifecycle",
+    "original": [
+      "Medical fitness test: 20 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Medical fitness test: 18 December 2026 at 11:30"
+    ],
+    "expected_kind": "medical_exam",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0191",
+    "domain": "lifecycle",
+    "original": [
+      "Medical fitness test: 5 January 2027 at 10:00"
+    ],
+    "revised": [
+      "Medical fitness test: 7 January 2027 at 11:30"
+    ],
+    "expected_kind": "medical_exam",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0192",
+    "domain": "lifecycle",
+    "original": [
+      "Medical fitness test: 1 February 2027 at 10:00"
+    ],
+    "revised": [
+      "Medical fitness test: 1 February 2027 at 11:30"
+    ],
+    "expected_kind": "medical_exam",
+    "expected_change": "time_changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0193",
+    "domain": "lifecycle",
+    "original": [
+      "Result date: 13 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Result date: 15 December 2026 at 11:30"
+    ],
+    "expected_kind": "result",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0194",
+    "domain": "lifecycle",
+    "original": [
+      "Result date: 20 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Result date: 18 December 2026 at 11:30"
+    ],
+    "expected_kind": "result",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0195",
+    "domain": "lifecycle",
+    "original": [
+      "Result date: 5 January 2027 at 10:00"
+    ],
+    "revised": [
+      "Result date: 7 January 2027 at 11:30"
+    ],
+    "expected_kind": "result",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0196",
+    "domain": "lifecycle",
+    "original": [
+      "Result date: 1 February 2027 at 10:00"
+    ],
+    "revised": [
+      "Result date: 1 February 2027 at 11:30"
+    ],
+    "expected_kind": "result",
+    "expected_change": "time_changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0197",
+    "domain": "lifecycle",
+    "original": [
+      "Result declaration: 13 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Result declaration: 15 December 2026 at 11:30"
+    ],
+    "expected_kind": "result",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0198",
+    "domain": "lifecycle",
+    "original": [
+      "Result declaration: 20 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Result declaration: 18 December 2026 at 11:30"
+    ],
+    "expected_kind": "result",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0199",
+    "domain": "lifecycle",
+    "original": [
+      "Result declaration: 5 January 2027 at 10:00"
+    ],
+    "revised": [
+      "Result declaration: 7 January 2027 at 11:30"
+    ],
+    "expected_kind": "result",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0200",
+    "domain": "lifecycle",
+    "original": [
+      "Result declaration: 1 February 2027 at 10:00"
+    ],
+    "revised": [
+      "Result declaration: 1 February 2027 at 11:30"
+    ],
+    "expected_kind": "result",
+    "expected_change": "time_changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0201",
+    "domain": "lifecycle",
+    "original": [
+      "Final result: 13 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Final result: 15 December 2026 at 11:30"
+    ],
+    "expected_kind": "result",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0202",
+    "domain": "lifecycle",
+    "original": [
+      "Final result: 20 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Final result: 18 December 2026 at 11:30"
+    ],
+    "expected_kind": "result",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0203",
+    "domain": "lifecycle",
+    "original": [
+      "Final result: 5 January 2027 at 10:00"
+    ],
+    "revised": [
+      "Final result: 7 January 2027 at 11:30"
+    ],
+    "expected_kind": "result",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0204",
+    "domain": "lifecycle",
+    "original": [
+      "Final result: 1 February 2027 at 10:00"
+    ],
+    "revised": [
+      "Final result: 1 February 2027 at 11:30"
+    ],
+    "expected_kind": "result",
+    "expected_change": "time_changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0205",
+    "domain": "lifecycle",
+    "original": [
+      "Merit list release: 13 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Merit list release: 15 December 2026 at 11:30"
+    ],
+    "expected_kind": "result",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0206",
+    "domain": "lifecycle",
+    "original": [
+      "Merit list release: 20 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Merit list release: 18 December 2026 at 11:30"
+    ],
+    "expected_kind": "result",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0207",
+    "domain": "lifecycle",
+    "original": [
+      "Merit list release: 5 January 2027 at 10:00"
+    ],
+    "revised": [
+      "Merit list release: 7 January 2027 at 11:30"
+    ],
+    "expected_kind": "result",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0208",
+    "domain": "lifecycle",
+    "original": [
+      "Merit list release: 1 February 2027 at 10:00"
+    ],
+    "revised": [
+      "Merit list release: 1 February 2027 at 11:30"
+    ],
+    "expected_kind": "result",
+    "expected_change": "time_changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0209",
+    "domain": "lifecycle",
+    "original": [
+      "Counselling date: 13 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Counselling date: 15 December 2026 at 11:30"
+    ],
+    "expected_kind": "counselling",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0210",
+    "domain": "lifecycle",
+    "original": [
+      "Counselling date: 20 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Counselling date: 18 December 2026 at 11:30"
+    ],
+    "expected_kind": "counselling",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0211",
+    "domain": "lifecycle",
+    "original": [
+      "Counselling date: 5 January 2027 at 10:00"
+    ],
+    "revised": [
+      "Counselling date: 7 January 2027 at 11:30"
+    ],
+    "expected_kind": "counselling",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0212",
+    "domain": "lifecycle",
+    "original": [
+      "Counselling date: 1 February 2027 at 10:00"
+    ],
+    "revised": [
+      "Counselling date: 1 February 2027 at 11:30"
+    ],
+    "expected_kind": "counselling",
+    "expected_change": "time_changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0213",
+    "domain": "lifecycle",
+    "original": [
+      "Counseling schedule: 13 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Counseling schedule: 15 December 2026 at 11:30"
+    ],
+    "expected_kind": "counselling",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0214",
+    "domain": "lifecycle",
+    "original": [
+      "Counseling schedule: 20 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Counseling schedule: 18 December 2026 at 11:30"
+    ],
+    "expected_kind": "counselling",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0215",
+    "domain": "lifecycle",
+    "original": [
+      "Counseling schedule: 5 January 2027 at 10:00"
+    ],
+    "revised": [
+      "Counseling schedule: 7 January 2027 at 11:30"
+    ],
+    "expected_kind": "counselling",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0216",
+    "domain": "lifecycle",
+    "original": [
+      "Counseling schedule: 1 February 2027 at 10:00"
+    ],
+    "revised": [
+      "Counseling schedule: 1 February 2027 at 11:30"
+    ],
+    "expected_kind": "counselling",
+    "expected_change": "time_changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0217",
+    "domain": "lifecycle",
+    "original": [
+      "Seat allocation: 13 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Seat allocation: 15 December 2026 at 11:30"
+    ],
+    "expected_kind": "counselling",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0218",
+    "domain": "lifecycle",
+    "original": [
+      "Seat allocation: 20 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Seat allocation: 18 December 2026 at 11:30"
+    ],
+    "expected_kind": "counselling",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0219",
+    "domain": "lifecycle",
+    "original": [
+      "Seat allocation: 5 January 2027 at 10:00"
+    ],
+    "revised": [
+      "Seat allocation: 7 January 2027 at 11:30"
+    ],
+    "expected_kind": "counselling",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0220",
+    "domain": "lifecycle",
+    "original": [
+      "Seat allocation: 1 February 2027 at 10:00"
+    ],
+    "revised": [
+      "Seat allocation: 1 February 2027 at 11:30"
+    ],
+    "expected_kind": "counselling",
+    "expected_change": "time_changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0221",
+    "domain": "lifecycle",
+    "original": [
+      "Choice filling: 13 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Choice filling: 15 December 2026 at 11:30"
+    ],
+    "expected_kind": "counselling",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0222",
+    "domain": "lifecycle",
+    "original": [
+      "Choice filling: 20 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Choice filling: 18 December 2026 at 11:30"
+    ],
+    "expected_kind": "counselling",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0223",
+    "domain": "lifecycle",
+    "original": [
+      "Choice filling: 5 January 2027 at 10:00"
+    ],
+    "revised": [
+      "Choice filling: 7 January 2027 at 11:30"
+    ],
+    "expected_kind": "counselling",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0224",
+    "domain": "lifecycle",
+    "original": [
+      "Choice filling: 1 February 2027 at 10:00"
+    ],
+    "revised": [
+      "Choice filling: 1 February 2027 at 11:30"
+    ],
+    "expected_kind": "counselling",
+    "expected_change": "time_changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0225",
+    "domain": "lifecycle",
+    "original": [
+      "Joining date: 13 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Joining date: 15 December 2026 at 11:30"
+    ],
+    "expected_kind": "joining",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0226",
+    "domain": "lifecycle",
+    "original": [
+      "Joining date: 20 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Joining date: 18 December 2026 at 11:30"
+    ],
+    "expected_kind": "joining",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0227",
+    "domain": "lifecycle",
+    "original": [
+      "Joining date: 5 January 2027 at 10:00"
+    ],
+    "revised": [
+      "Joining date: 7 January 2027 at 11:30"
+    ],
+    "expected_kind": "joining",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0228",
+    "domain": "lifecycle",
+    "original": [
+      "Joining date: 1 February 2027 at 10:00"
+    ],
+    "revised": [
+      "Joining date: 1 February 2027 at 11:30"
+    ],
+    "expected_kind": "joining",
+    "expected_change": "time_changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0229",
+    "domain": "lifecycle",
+    "original": [
+      "Date of joining: 13 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Date of joining: 15 December 2026 at 11:30"
+    ],
+    "expected_kind": "joining",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0230",
+    "domain": "lifecycle",
+    "original": [
+      "Date of joining: 20 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Date of joining: 18 December 2026 at 11:30"
+    ],
+    "expected_kind": "joining",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0231",
+    "domain": "lifecycle",
+    "original": [
+      "Date of joining: 5 January 2027 at 10:00"
+    ],
+    "revised": [
+      "Date of joining: 7 January 2027 at 11:30"
+    ],
+    "expected_kind": "joining",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0232",
+    "domain": "lifecycle",
+    "original": [
+      "Date of joining: 1 February 2027 at 10:00"
+    ],
+    "revised": [
+      "Date of joining: 1 February 2027 at 11:30"
+    ],
+    "expected_kind": "joining",
+    "expected_change": "time_changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0233",
+    "domain": "lifecycle",
+    "original": [
+      "Reporting for joining: 13 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Reporting for joining: 15 December 2026 at 11:30"
+    ],
+    "expected_kind": "joining",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0234",
+    "domain": "lifecycle",
+    "original": [
+      "Reporting for joining: 20 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Reporting for joining: 18 December 2026 at 11:30"
+    ],
+    "expected_kind": "joining",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0235",
+    "domain": "lifecycle",
+    "original": [
+      "Reporting for joining: 5 January 2027 at 10:00"
+    ],
+    "revised": [
+      "Reporting for joining: 7 January 2027 at 11:30"
+    ],
+    "expected_kind": "joining",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0236",
+    "domain": "lifecycle",
+    "original": [
+      "Reporting for joining: 1 February 2027 at 10:00"
+    ],
+    "revised": [
+      "Reporting for joining: 1 February 2027 at 11:30"
+    ],
+    "expected_kind": "joining",
+    "expected_change": "time_changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0237",
+    "domain": "lifecycle",
+    "original": [
+      "Last date to join: 13 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Last date to join: 15 December 2026 at 11:30"
+    ],
+    "expected_kind": "joining",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0238",
+    "domain": "lifecycle",
+    "original": [
+      "Last date to join: 20 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Last date to join: 18 December 2026 at 11:30"
+    ],
+    "expected_kind": "joining",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0239",
+    "domain": "lifecycle",
+    "original": [
+      "Last date to join: 5 January 2027 at 10:00"
+    ],
+    "revised": [
+      "Last date to join: 7 January 2027 at 11:30"
+    ],
+    "expected_kind": "joining",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0240",
+    "domain": "lifecycle",
+    "original": [
+      "Last date to join: 1 February 2027 at 10:00"
+    ],
+    "revised": [
+      "Last date to join: 1 February 2027 at 11:30"
+    ],
+    "expected_kind": "joining",
+    "expected_change": "time_changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0241",
+    "domain": "lifecycle",
+    "original": [
+      "Training starts: 13 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Training starts: 15 December 2026 at 11:30"
+    ],
+    "expected_kind": "training_start",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0242",
+    "domain": "lifecycle",
+    "original": [
+      "Training starts: 20 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Training starts: 18 December 2026 at 11:30"
+    ],
+    "expected_kind": "training_start",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0243",
+    "domain": "lifecycle",
+    "original": [
+      "Training starts: 5 January 2027 at 10:00"
+    ],
+    "revised": [
+      "Training starts: 7 January 2027 at 11:30"
+    ],
+    "expected_kind": "training_start",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0244",
+    "domain": "lifecycle",
+    "original": [
+      "Training starts: 1 February 2027 at 10:00"
+    ],
+    "revised": [
+      "Training starts: 1 February 2027 at 11:30"
+    ],
+    "expected_kind": "training_start",
+    "expected_change": "time_changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0245",
+    "domain": "lifecycle",
+    "original": [
+      "Training start date: 13 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Training start date: 15 December 2026 at 11:30"
+    ],
+    "expected_kind": "training_start",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0246",
+    "domain": "lifecycle",
+    "original": [
+      "Training start date: 20 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Training start date: 18 December 2026 at 11:30"
+    ],
+    "expected_kind": "training_start",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0247",
+    "domain": "lifecycle",
+    "original": [
+      "Training start date: 5 January 2027 at 10:00"
+    ],
+    "revised": [
+      "Training start date: 7 January 2027 at 11:30"
+    ],
+    "expected_kind": "training_start",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0248",
+    "domain": "lifecycle",
+    "original": [
+      "Training start date: 1 February 2027 at 10:00"
+    ],
+    "revised": [
+      "Training start date: 1 February 2027 at 11:30"
+    ],
+    "expected_kind": "training_start",
+    "expected_change": "time_changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0249",
+    "domain": "lifecycle",
+    "original": [
+      "Commencement of training: 13 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Commencement of training: 15 December 2026 at 11:30"
+    ],
+    "expected_kind": "training_start",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0250",
+    "domain": "lifecycle",
+    "original": [
+      "Commencement of training: 20 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Commencement of training: 18 December 2026 at 11:30"
+    ],
+    "expected_kind": "training_start",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0251",
+    "domain": "lifecycle",
+    "original": [
+      "Commencement of training: 5 January 2027 at 10:00"
+    ],
+    "revised": [
+      "Commencement of training: 7 January 2027 at 11:30"
+    ],
+    "expected_kind": "training_start",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0252",
+    "domain": "lifecycle",
+    "original": [
+      "Commencement of training: 1 February 2027 at 10:00"
+    ],
+    "revised": [
+      "Commencement of training: 1 February 2027 at 11:30"
+    ],
+    "expected_kind": "training_start",
+    "expected_change": "time_changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0253",
+    "domain": "lifecycle",
+    "original": [
+      "Induction starts: 13 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Induction starts: 15 December 2026 at 11:30"
+    ],
+    "expected_kind": "training_start",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0254",
+    "domain": "lifecycle",
+    "original": [
+      "Induction starts: 20 December 2026 at 10:00"
+    ],
+    "revised": [
+      "Induction starts: 18 December 2026 at 11:30"
+    ],
+    "expected_kind": "training_start",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0255",
+    "domain": "lifecycle",
+    "original": [
+      "Induction starts: 5 January 2027 at 10:00"
+    ],
+    "revised": [
+      "Induction starts: 7 January 2027 at 11:30"
+    ],
+    "expected_kind": "training_start",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0256",
+    "domain": "lifecycle",
+    "original": [
+      "Induction starts: 1 February 2027 at 10:00"
+    ],
+    "revised": [
+      "Induction starts: 1 February 2027 at 11:30"
+    ],
+    "expected_kind": "training_start",
+    "expected_change": "time_changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "life-0257",
+    "domain": "lifecycle",
+    "original": [
+      "Application opens: 05/06/2027"
+    ],
+    "revised": [
+      "Application opens: 06/07/2027"
+    ],
+    "expected_kind": "application_open",
+    "expected_change": "ambiguous",
+    "expected_review_only": true
+  },
+  {
+    "id": "life-0258",
+    "domain": "lifecycle",
+    "original": [
+      "Application opens: 13 December 2026"
+    ],
+    "revised": [
+      "Application opens to be announced"
+    ],
+    "expected_kind": "application_open",
+    "expected_change": "ambiguous",
+    "expected_review_only": true
+  },
+  {
+    "id": "life-0259",
+    "domain": "lifecycle",
+    "original": [
+      "Application closes: 05/06/2027"
+    ],
+    "revised": [
+      "Application closes: 06/07/2027"
+    ],
+    "expected_kind": "application_close",
+    "expected_change": "ambiguous",
+    "expected_review_only": true
+  },
+  {
+    "id": "life-0260",
+    "domain": "lifecycle",
+    "original": [
+      "Application closes: 13 December 2026"
+    ],
+    "revised": [
+      "Application closes to be announced"
+    ],
+    "expected_kind": "application_close",
+    "expected_change": "ambiguous",
+    "expected_review_only": true
+  },
+  {
+    "id": "life-0261",
+    "domain": "lifecycle",
+    "original": [
+      "Correction window opens: 05/06/2027"
+    ],
+    "revised": [
+      "Correction window opens: 06/07/2027"
+    ],
+    "expected_kind": "correction_open",
+    "expected_change": "ambiguous",
+    "expected_review_only": true
+  },
+  {
+    "id": "life-0262",
+    "domain": "lifecycle",
+    "original": [
+      "Correction window opens: 13 December 2026"
+    ],
+    "revised": [
+      "Correction window opens to be announced"
+    ],
+    "expected_kind": "correction_open",
+    "expected_change": "ambiguous",
+    "expected_review_only": true
+  },
+  {
+    "id": "life-0263",
+    "domain": "lifecycle",
+    "original": [
+      "Correction window closes: 05/06/2027"
+    ],
+    "revised": [
+      "Correction window closes: 06/07/2027"
+    ],
+    "expected_kind": "correction_close",
+    "expected_change": "ambiguous",
+    "expected_review_only": true
+  },
+  {
+    "id": "life-0264",
+    "domain": "lifecycle",
+    "original": [
+      "Correction window closes: 13 December 2026"
+    ],
+    "revised": [
+      "Correction window closes to be announced"
+    ],
+    "expected_kind": "correction_close",
+    "expected_change": "ambiguous",
+    "expected_review_only": true
+  },
+  {
+    "id": "life-0265",
+    "domain": "lifecycle",
+    "original": [
+      "Last date for fee payment: 05/06/2027"
+    ],
+    "revised": [
+      "Last date for fee payment: 06/07/2027"
+    ],
+    "expected_kind": "fee_payment_close",
+    "expected_change": "ambiguous",
+    "expected_review_only": true
+  },
+  {
+    "id": "life-0266",
+    "domain": "lifecycle",
+    "original": [
+      "Last date for fee payment: 13 December 2026"
+    ],
+    "revised": [
+      "Last date for fee payment to be announced"
+    ],
+    "expected_kind": "fee_payment_close",
+    "expected_change": "ambiguous",
+    "expected_review_only": true
+  },
+  {
+    "id": "life-0267",
+    "domain": "lifecycle",
+    "original": [
+      "Admit card release: 05/06/2027"
+    ],
+    "revised": [
+      "Admit card release: 06/07/2027"
+    ],
+    "expected_kind": "admit_card_release",
+    "expected_change": "ambiguous",
+    "expected_review_only": true
+  },
+  {
+    "id": "life-0268",
+    "domain": "lifecycle",
+    "original": [
+      "Admit card release: 13 December 2026"
+    ],
+    "revised": [
+      "Admit card release to be announced"
+    ],
+    "expected_kind": "admit_card_release",
+    "expected_change": "ambiguous",
+    "expected_review_only": true
+  },
+  {
+    "id": "life-0269",
+    "domain": "lifecycle",
+    "original": [
+      "Exam date: 05/06/2027"
+    ],
+    "revised": [
+      "Exam date: 06/07/2027"
+    ],
+    "expected_kind": "exam",
+    "expected_change": "ambiguous",
+    "expected_review_only": true
+  },
+  {
+    "id": "life-0270",
+    "domain": "lifecycle",
+    "original": [
+      "Exam date: 13 December 2026"
+    ],
+    "revised": [
+      "Exam date to be announced"
+    ],
+    "expected_kind": "exam",
+    "expected_change": "ambiguous",
+    "expected_review_only": true
+  },
+  {
+    "id": "life-0271",
+    "domain": "lifecycle",
+    "original": [
+      "Answer key release: 05/06/2027"
+    ],
+    "revised": [
+      "Answer key release: 06/07/2027"
+    ],
+    "expected_kind": "answer_key_release",
+    "expected_change": "ambiguous",
+    "expected_review_only": true
+  },
+  {
+    "id": "life-0272",
+    "domain": "lifecycle",
+    "original": [
+      "Answer key release: 13 December 2026"
+    ],
+    "revised": [
+      "Answer key release to be announced"
+    ],
+    "expected_kind": "answer_key_release",
+    "expected_change": "ambiguous",
+    "expected_review_only": true
+  },
+  {
+    "id": "life-0273",
+    "domain": "lifecycle",
+    "original": [
+      "Answer key objection deadline: 05/06/2027"
+    ],
+    "revised": [
+      "Answer key objection deadline: 06/07/2027"
+    ],
+    "expected_kind": "answer_key_objection_close",
+    "expected_change": "ambiguous",
+    "expected_review_only": true
+  },
+  {
+    "id": "life-0274",
+    "domain": "lifecycle",
+    "original": [
+      "Answer key objection deadline: 13 December 2026"
+    ],
+    "revised": [
+      "Answer key objection deadline to be announced"
+    ],
+    "expected_kind": "answer_key_objection_close",
+    "expected_change": "ambiguous",
+    "expected_review_only": true
+  },
+  {
+    "id": "life-0275",
+    "domain": "lifecycle",
+    "original": [
+      "Interview date: 05/06/2027"
+    ],
+    "revised": [
+      "Interview date: 06/07/2027"
+    ],
+    "expected_kind": "interview",
+    "expected_change": "ambiguous",
+    "expected_review_only": true
+  },
+  {
+    "id": "life-0276",
+    "domain": "lifecycle",
+    "original": [
+      "Interview date: 13 December 2026"
+    ],
+    "revised": [
+      "Interview date to be announced"
+    ],
+    "expected_kind": "interview",
+    "expected_change": "ambiguous",
+    "expected_review_only": true
+  },
+  {
+    "id": "life-0277",
+    "domain": "lifecycle",
+    "original": [
+      "Document verification: 05/06/2027"
+    ],
+    "revised": [
+      "Document verification: 06/07/2027"
+    ],
+    "expected_kind": "document_verification",
+    "expected_change": "ambiguous",
+    "expected_review_only": true
+  },
+  {
+    "id": "life-0278",
+    "domain": "lifecycle",
+    "original": [
+      "Document verification: 13 December 2026"
+    ],
+    "revised": [
+      "Document verification to be announced"
+    ],
+    "expected_kind": "document_verification",
+    "expected_change": "ambiguous",
+    "expected_review_only": true
+  },
+  {
+    "id": "life-0279",
+    "domain": "lifecycle",
+    "original": [
+      "Medical examination: 05/06/2027"
+    ],
+    "revised": [
+      "Medical examination: 06/07/2027"
+    ],
+    "expected_kind": "medical_exam",
+    "expected_change": "ambiguous",
+    "expected_review_only": true
+  },
+  {
+    "id": "life-0280",
+    "domain": "lifecycle",
+    "original": [
+      "Medical examination: 13 December 2026"
+    ],
+    "revised": [
+      "Medical examination to be announced"
+    ],
+    "expected_kind": "medical_exam",
+    "expected_change": "ambiguous",
+    "expected_review_only": true
+  },
+  {
+    "id": "policy-0281",
+    "domain": "policy",
+    "original": [
+      "Age relaxation for SC: 5 years"
+    ],
+    "revised": [
+      "Age relaxation for SC: 3 years"
+    ],
+    "expected_kind": "age_relaxation",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0282",
+    "domain": "policy",
+    "original": [
+      "Age relaxation for SC: 3 years"
+    ],
+    "revised": [
+      "Age relaxation for SC: 5 years"
+    ],
+    "expected_kind": "age_relaxation",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0283",
+    "domain": "policy",
+    "original": [
+      "Age relaxation for SC: 10 years"
+    ],
+    "revised": [
+      "Age relaxation for SC: 10 years"
+    ],
+    "expected_kind": "age_relaxation",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0284",
+    "domain": "policy",
+    "original": [
+      "Age relaxation for SC: 2 years"
+    ],
+    "revised": [
+      "Age relaxation for SC: 4 years"
+    ],
+    "expected_kind": "age_relaxation",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0285",
+    "domain": "policy",
+    "original": [
+      "Age relaxation for ST: 5 years"
+    ],
+    "revised": [
+      "Age relaxation for ST: 3 years"
+    ],
+    "expected_kind": "age_relaxation",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0286",
+    "domain": "policy",
+    "original": [
+      "Age relaxation for ST: 3 years"
+    ],
+    "revised": [
+      "Age relaxation for ST: 5 years"
+    ],
+    "expected_kind": "age_relaxation",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0287",
+    "domain": "policy",
+    "original": [
+      "Age relaxation for ST: 10 years"
+    ],
+    "revised": [
+      "Age relaxation for ST: 10 years"
+    ],
+    "expected_kind": "age_relaxation",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0288",
+    "domain": "policy",
+    "original": [
+      "Age relaxation for ST: 2 years"
+    ],
+    "revised": [
+      "Age relaxation for ST: 4 years"
+    ],
+    "expected_kind": "age_relaxation",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0289",
+    "domain": "policy",
+    "original": [
+      "Age relaxation for OBC: 5 years"
+    ],
+    "revised": [
+      "Age relaxation for OBC: 3 years"
+    ],
+    "expected_kind": "age_relaxation",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0290",
+    "domain": "policy",
+    "original": [
+      "Age relaxation for OBC: 3 years"
+    ],
+    "revised": [
+      "Age relaxation for OBC: 5 years"
+    ],
+    "expected_kind": "age_relaxation",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0291",
+    "domain": "policy",
+    "original": [
+      "Age relaxation for OBC: 10 years"
+    ],
+    "revised": [
+      "Age relaxation for OBC: 10 years"
+    ],
+    "expected_kind": "age_relaxation",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0292",
+    "domain": "policy",
+    "original": [
+      "Age relaxation for OBC: 2 years"
+    ],
+    "revised": [
+      "Age relaxation for OBC: 4 years"
+    ],
+    "expected_kind": "age_relaxation",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0293",
+    "domain": "policy",
+    "original": [
+      "Age relaxation for PwBD: 5 years"
+    ],
+    "revised": [
+      "Age relaxation for PwBD: 3 years"
+    ],
+    "expected_kind": "age_relaxation",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0294",
+    "domain": "policy",
+    "original": [
+      "Age relaxation for PwBD: 3 years"
+    ],
+    "revised": [
+      "Age relaxation for PwBD: 5 years"
+    ],
+    "expected_kind": "age_relaxation",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0295",
+    "domain": "policy",
+    "original": [
+      "Age relaxation for PwBD: 10 years"
+    ],
+    "revised": [
+      "Age relaxation for PwBD: 10 years"
+    ],
+    "expected_kind": "age_relaxation",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0296",
+    "domain": "policy",
+    "original": [
+      "Age relaxation for PwBD: 2 years"
+    ],
+    "revised": [
+      "Age relaxation for PwBD: 4 years"
+    ],
+    "expected_kind": "age_relaxation",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0297",
+    "domain": "policy",
+    "original": [
+      "Age relaxation for Ex-servicemen: 5 years"
+    ],
+    "revised": [
+      "Age relaxation for Ex-servicemen: 3 years"
+    ],
+    "expected_kind": "age_relaxation",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0298",
+    "domain": "policy",
+    "original": [
+      "Age relaxation for Ex-servicemen: 3 years"
+    ],
+    "revised": [
+      "Age relaxation for Ex-servicemen: 5 years"
+    ],
+    "expected_kind": "age_relaxation",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0299",
+    "domain": "policy",
+    "original": [
+      "Age relaxation for Ex-servicemen: 10 years"
+    ],
+    "revised": [
+      "Age relaxation for Ex-servicemen: 10 years"
+    ],
+    "expected_kind": "age_relaxation",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0300",
+    "domain": "policy",
+    "original": [
+      "Age relaxation for Ex-servicemen: 2 years"
+    ],
+    "revised": [
+      "Age relaxation for Ex-servicemen: 4 years"
+    ],
+    "expected_kind": "age_relaxation",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0301",
+    "domain": "policy",
+    "original": [
+      "Age relaxation for Women: 5 years"
+    ],
+    "revised": [
+      "Age relaxation for Women: 3 years"
+    ],
+    "expected_kind": "age_relaxation",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0302",
+    "domain": "policy",
+    "original": [
+      "Age relaxation for Women: 3 years"
+    ],
+    "revised": [
+      "Age relaxation for Women: 5 years"
+    ],
+    "expected_kind": "age_relaxation",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0303",
+    "domain": "policy",
+    "original": [
+      "Age relaxation for Women: 10 years"
+    ],
+    "revised": [
+      "Age relaxation for Women: 10 years"
+    ],
+    "expected_kind": "age_relaxation",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0304",
+    "domain": "policy",
+    "original": [
+      "Age relaxation for Women: 2 years"
+    ],
+    "revised": [
+      "Age relaxation for Women: 4 years"
+    ],
+    "expected_kind": "age_relaxation",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0305",
+    "domain": "policy",
+    "original": [
+      "Fee exemption for SC"
+    ],
+    "revised": [
+      "No application fee for SC"
+    ],
+    "expected_kind": "fee_exemption",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0306",
+    "domain": "policy",
+    "original": [
+      "Fee exemption for SC"
+    ],
+    "revised": [
+      "Application fee exempted for SC"
+    ],
+    "expected_kind": "fee_exemption",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0307",
+    "domain": "policy",
+    "original": [
+      "Fee exemption for ST"
+    ],
+    "revised": [
+      "No application fee for ST"
+    ],
+    "expected_kind": "fee_exemption",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0308",
+    "domain": "policy",
+    "original": [
+      "Fee exemption for ST"
+    ],
+    "revised": [
+      "Application fee exempted for ST"
+    ],
+    "expected_kind": "fee_exemption",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0309",
+    "domain": "policy",
+    "original": [
+      "Fee exemption for PwBD"
+    ],
+    "revised": [
+      "No application fee for PwBD"
+    ],
+    "expected_kind": "fee_exemption",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0310",
+    "domain": "policy",
+    "original": [
+      "Fee exemption for PwBD"
+    ],
+    "revised": [
+      "Application fee exempted for PwBD"
+    ],
+    "expected_kind": "fee_exemption",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0311",
+    "domain": "policy",
+    "original": [
+      "Fee exemption for Women"
+    ],
+    "revised": [
+      "No application fee for Women"
+    ],
+    "expected_kind": "fee_exemption",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0312",
+    "domain": "policy",
+    "original": [
+      "Fee exemption for Women"
+    ],
+    "revised": [
+      "Application fee exempted for Women"
+    ],
+    "expected_kind": "fee_exemption",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0313",
+    "domain": "policy",
+    "original": [
+      "Fee exemption for Ex-servicemen"
+    ],
+    "revised": [
+      "No application fee for Ex-servicemen"
+    ],
+    "expected_kind": "fee_exemption",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0314",
+    "domain": "policy",
+    "original": [
+      "Fee exemption for Ex-servicemen"
+    ],
+    "revised": [
+      "Application fee exempted for Ex-servicemen"
+    ],
+    "expected_kind": "fee_exemption",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0315",
+    "domain": "policy",
+    "original": [
+      "Reservation for SC: 15%"
+    ],
+    "revised": [
+      "Reservation for SC: 16%"
+    ],
+    "expected_kind": "reservation",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0316",
+    "domain": "policy",
+    "original": [
+      "Reservation for SC: 7%"
+    ],
+    "revised": [
+      "Reservation for SC: 8%"
+    ],
+    "expected_kind": "reservation",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0317",
+    "domain": "policy",
+    "original": [
+      "Reservation for SC: 27%"
+    ],
+    "revised": [
+      "Reservation for SC: 25%"
+    ],
+    "expected_kind": "reservation",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0318",
+    "domain": "policy",
+    "original": [
+      "Reservation for SC: 10%"
+    ],
+    "revised": [
+      "Reservation for SC: 10%"
+    ],
+    "expected_kind": "reservation",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0319",
+    "domain": "policy",
+    "original": [
+      "Reservation for ST: 15%"
+    ],
+    "revised": [
+      "Reservation for ST: 16%"
+    ],
+    "expected_kind": "reservation",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0320",
+    "domain": "policy",
+    "original": [
+      "Reservation for ST: 7%"
+    ],
+    "revised": [
+      "Reservation for ST: 8%"
+    ],
+    "expected_kind": "reservation",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0321",
+    "domain": "policy",
+    "original": [
+      "Reservation for ST: 27%"
+    ],
+    "revised": [
+      "Reservation for ST: 25%"
+    ],
+    "expected_kind": "reservation",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0322",
+    "domain": "policy",
+    "original": [
+      "Reservation for ST: 10%"
+    ],
+    "revised": [
+      "Reservation for ST: 10%"
+    ],
+    "expected_kind": "reservation",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0323",
+    "domain": "policy",
+    "original": [
+      "Reservation for OBC: 15%"
+    ],
+    "revised": [
+      "Reservation for OBC: 16%"
+    ],
+    "expected_kind": "reservation",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0324",
+    "domain": "policy",
+    "original": [
+      "Reservation for OBC: 7%"
+    ],
+    "revised": [
+      "Reservation for OBC: 8%"
+    ],
+    "expected_kind": "reservation",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0325",
+    "domain": "policy",
+    "original": [
+      "Reservation for OBC: 27%"
+    ],
+    "revised": [
+      "Reservation for OBC: 25%"
+    ],
+    "expected_kind": "reservation",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0326",
+    "domain": "policy",
+    "original": [
+      "Reservation for OBC: 10%"
+    ],
+    "revised": [
+      "Reservation for OBC: 10%"
+    ],
+    "expected_kind": "reservation",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0327",
+    "domain": "policy",
+    "original": [
+      "Reservation for EWS: 15%"
+    ],
+    "revised": [
+      "Reservation for EWS: 16%"
+    ],
+    "expected_kind": "reservation",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0328",
+    "domain": "policy",
+    "original": [
+      "Reservation for EWS: 7%"
+    ],
+    "revised": [
+      "Reservation for EWS: 8%"
+    ],
+    "expected_kind": "reservation",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0329",
+    "domain": "policy",
+    "original": [
+      "Reservation for EWS: 27%"
+    ],
+    "revised": [
+      "Reservation for EWS: 25%"
+    ],
+    "expected_kind": "reservation",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0330",
+    "domain": "policy",
+    "original": [
+      "Reservation for EWS: 10%"
+    ],
+    "revised": [
+      "Reservation for EWS: 10%"
+    ],
+    "expected_kind": "reservation",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0331",
+    "domain": "policy",
+    "original": [
+      "Reservation for PwBD: 15%"
+    ],
+    "revised": [
+      "Reservation for PwBD: 16%"
+    ],
+    "expected_kind": "reservation",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0332",
+    "domain": "policy",
+    "original": [
+      "Reservation for PwBD: 7%"
+    ],
+    "revised": [
+      "Reservation for PwBD: 8%"
+    ],
+    "expected_kind": "reservation",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0333",
+    "domain": "policy",
+    "original": [
+      "Reservation for PwBD: 27%"
+    ],
+    "revised": [
+      "Reservation for PwBD: 25%"
+    ],
+    "expected_kind": "reservation",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0334",
+    "domain": "policy",
+    "original": [
+      "Reservation for PwBD: 10%"
+    ],
+    "revised": [
+      "Reservation for PwBD: 10%"
+    ],
+    "expected_kind": "reservation",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0335",
+    "domain": "policy",
+    "original": [
+      "Maximum number of attempts: 6"
+    ],
+    "revised": [
+      "Maximum number of attempts: 4"
+    ],
+    "expected_kind": "attempt_limit",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0336",
+    "domain": "policy",
+    "original": [
+      "Maximum number of attempts: 4"
+    ],
+    "revised": [
+      "Maximum number of attempts: 6"
+    ],
+    "expected_kind": "attempt_limit",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0337",
+    "domain": "policy",
+    "original": [
+      "Maximum number of attempts: 3"
+    ],
+    "revised": [
+      "Maximum number of attempts: 3"
+    ],
+    "expected_kind": "attempt_limit",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0338",
+    "domain": "policy",
+    "original": [
+      "Maximum number of attempts: 9"
+    ],
+    "revised": [
+      "Maximum number of attempts: 8"
+    ],
+    "expected_kind": "attempt_limit",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0339",
+    "domain": "policy",
+    "original": [
+      "Maximum number of attempts: 2"
+    ],
+    "revised": [
+      "Maximum number of attempts: 1"
+    ],
+    "expected_kind": "attempt_limit",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0340",
+    "domain": "policy",
+    "original": [
+      "Domicile: resident of Uttar Pradesh"
+    ],
+    "revised": [
+      "Domicile: resident of Bihar"
+    ],
+    "expected_kind": "domicile",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0341",
+    "domain": "policy",
+    "original": [
+      "Domicile: resident of Uttar Pradesh"
+    ],
+    "revised": [
+      "Domicile: resident of Bihar"
+    ],
+    "expected_kind": "domicile",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0342",
+    "domain": "policy",
+    "original": [
+      "Domicile: resident of Uttar Pradesh"
+    ],
+    "revised": [
+      "Domicile: resident of Bihar"
+    ],
+    "expected_kind": "domicile",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0343",
+    "domain": "policy",
+    "original": [
+      "Domicile: resident of Uttar Pradesh"
+    ],
+    "revised": [
+      "Domicile: resident of Bihar"
+    ],
+    "expected_kind": "domicile",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0344",
+    "domain": "policy",
+    "original": [
+      "Domicile: resident of Uttar Pradesh"
+    ],
+    "revised": [
+      "Domicile: resident of Bihar"
+    ],
+    "expected_kind": "domicile",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0345",
+    "domain": "policy",
+    "original": [
+      "Domicile: resident of Uttar Pradesh"
+    ],
+    "revised": [
+      "Domicile: resident of Bihar"
+    ],
+    "expected_kind": "domicile",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0346",
+    "domain": "policy",
+    "original": [
+      "Domicile: resident of Uttar Pradesh"
+    ],
+    "revised": [
+      "Domicile: resident of Bihar"
+    ],
+    "expected_kind": "domicile",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0347",
+    "domain": "policy",
+    "original": [
+      "Domicile: resident of Uttar Pradesh"
+    ],
+    "revised": [
+      "Domicile: resident of Bihar"
+    ],
+    "expected_kind": "domicile",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0348",
+    "domain": "policy",
+    "original": [
+      "Nationality: citizen of India"
+    ],
+    "revised": [
+      "Nationality: Indian citizen"
+    ],
+    "expected_kind": "nationality",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0349",
+    "domain": "policy",
+    "original": [
+      "Nationality: citizen of India"
+    ],
+    "revised": [
+      "Nationality: Indian citizen"
+    ],
+    "expected_kind": "nationality",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0350",
+    "domain": "policy",
+    "original": [
+      "Nationality: citizen of India"
+    ],
+    "revised": [
+      "Nationality: Indian citizen"
+    ],
+    "expected_kind": "nationality",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0351",
+    "domain": "policy",
+    "original": [
+      "Nationality: citizen of India"
+    ],
+    "revised": [
+      "Nationality: Indian citizen"
+    ],
+    "expected_kind": "nationality",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0352",
+    "domain": "policy",
+    "original": [
+      "Nationality: citizen of India"
+    ],
+    "revised": [
+      "Nationality: Indian citizen"
+    ],
+    "expected_kind": "nationality",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0353",
+    "domain": "policy",
+    "original": [
+      "Nationality: citizen of India"
+    ],
+    "revised": [
+      "Nationality: Indian citizen"
+    ],
+    "expected_kind": "nationality",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0354",
+    "domain": "policy",
+    "original": [
+      "Nationality: citizen of India"
+    ],
+    "revised": [
+      "Nationality: Indian citizen"
+    ],
+    "expected_kind": "nationality",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0355",
+    "domain": "policy",
+    "original": [
+      "Nationality: citizen of India"
+    ],
+    "revised": [
+      "Nationality: Indian citizen"
+    ],
+    "expected_kind": "nationality",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0356",
+    "domain": "policy",
+    "original": [
+      "PwBD candidates require a disability certificate"
+    ],
+    "revised": [
+      "Persons with benchmark disabilities require a disability certificate"
+    ],
+    "expected_kind": "disability",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0357",
+    "domain": "policy",
+    "original": [
+      "PwBD candidates require a disability certificate"
+    ],
+    "revised": [
+      "Persons with benchmark disabilities require a disability certificate"
+    ],
+    "expected_kind": "disability",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0358",
+    "domain": "policy",
+    "original": [
+      "PwBD candidates require a disability certificate"
+    ],
+    "revised": [
+      "Persons with benchmark disabilities require a disability certificate"
+    ],
+    "expected_kind": "disability",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0359",
+    "domain": "policy",
+    "original": [
+      "PwBD candidates require a disability certificate"
+    ],
+    "revised": [
+      "Persons with benchmark disabilities require a disability certificate"
+    ],
+    "expected_kind": "disability",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0360",
+    "domain": "policy",
+    "original": [
+      "PwBD candidates require a disability certificate"
+    ],
+    "revised": [
+      "Persons with benchmark disabilities require a disability certificate"
+    ],
+    "expected_kind": "disability",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0361",
+    "domain": "policy",
+    "original": [
+      "PwBD candidates require a disability certificate"
+    ],
+    "revised": [
+      "Persons with benchmark disabilities require a disability certificate"
+    ],
+    "expected_kind": "disability",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0362",
+    "domain": "policy",
+    "original": [
+      "PwBD candidates require a disability certificate"
+    ],
+    "revised": [
+      "Persons with benchmark disabilities require a disability certificate"
+    ],
+    "expected_kind": "disability",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0363",
+    "domain": "policy",
+    "original": [
+      "PwBD candidates require a disability certificate"
+    ],
+    "revised": [
+      "Persons with benchmark disabilities require a disability certificate"
+    ],
+    "expected_kind": "disability",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0364",
+    "domain": "policy",
+    "original": [
+      "OBC candidates must provide a non-creamy layer certificate"
+    ],
+    "revised": [
+      "OBC-NCL candidates must provide a non creamy layer certificate"
+    ],
+    "expected_kind": "certificate_requirement",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0365",
+    "domain": "policy",
+    "original": [
+      "OBC candidates must provide a non-creamy layer certificate"
+    ],
+    "revised": [
+      "OBC-NCL candidates must provide a non creamy layer certificate"
+    ],
+    "expected_kind": "certificate_requirement",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0366",
+    "domain": "policy",
+    "original": [
+      "OBC candidates must provide a non-creamy layer certificate"
+    ],
+    "revised": [
+      "OBC-NCL candidates must provide a non creamy layer certificate"
+    ],
+    "expected_kind": "certificate_requirement",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0367",
+    "domain": "policy",
+    "original": [
+      "OBC candidates must provide a non-creamy layer certificate"
+    ],
+    "revised": [
+      "OBC-NCL candidates must provide a non creamy layer certificate"
+    ],
+    "expected_kind": "certificate_requirement",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0368",
+    "domain": "policy",
+    "original": [
+      "OBC candidates must provide a non-creamy layer certificate"
+    ],
+    "revised": [
+      "OBC-NCL candidates must provide a non creamy layer certificate"
+    ],
+    "expected_kind": "certificate_requirement",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0369",
+    "domain": "policy",
+    "original": [
+      "OBC candidates must provide a non-creamy layer certificate"
+    ],
+    "revised": [
+      "OBC-NCL candidates must provide a non creamy layer certificate"
+    ],
+    "expected_kind": "certificate_requirement",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0370",
+    "domain": "policy",
+    "original": [
+      "OBC candidates must provide a non-creamy layer certificate"
+    ],
+    "revised": [
+      "OBC-NCL candidates must provide a non creamy layer certificate"
+    ],
+    "expected_kind": "certificate_requirement",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0371",
+    "domain": "policy",
+    "original": [
+      "OBC candidates must provide a non-creamy layer certificate"
+    ],
+    "revised": [
+      "OBC-NCL candidates must provide a non creamy layer certificate"
+    ],
+    "expected_kind": "certificate_requirement",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0372",
+    "domain": "policy",
+    "original": [
+      "Eligible categories: SC and ST"
+    ],
+    "revised": [
+      "Eligible categories: SC, ST and OBC"
+    ],
+    "expected_kind": "category_requirement",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0373",
+    "domain": "policy",
+    "original": [
+      "Eligible categories: SC and ST"
+    ],
+    "revised": [
+      "Eligible categories: SC, ST and OBC"
+    ],
+    "expected_kind": "category_requirement",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0374",
+    "domain": "policy",
+    "original": [
+      "Eligible categories: SC and ST"
+    ],
+    "revised": [
+      "Eligible categories: SC, ST and OBC"
+    ],
+    "expected_kind": "category_requirement",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0375",
+    "domain": "policy",
+    "original": [
+      "Eligible categories: SC and ST"
+    ],
+    "revised": [
+      "Eligible categories: SC, ST and OBC"
+    ],
+    "expected_kind": "category_requirement",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0376",
+    "domain": "policy",
+    "original": [
+      "Eligible categories: SC and ST"
+    ],
+    "revised": [
+      "Eligible categories: SC, ST and OBC"
+    ],
+    "expected_kind": "category_requirement",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0377",
+    "domain": "policy",
+    "original": [
+      "Eligible categories: SC and ST"
+    ],
+    "revised": [
+      "Eligible categories: SC, ST and OBC"
+    ],
+    "expected_kind": "category_requirement",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0378",
+    "domain": "policy",
+    "original": [
+      "Eligible categories: SC and ST"
+    ],
+    "revised": [
+      "Eligible categories: SC, ST and OBC"
+    ],
+    "expected_kind": "category_requirement",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0379",
+    "domain": "policy",
+    "original": [
+      "Eligible categories: SC and ST"
+    ],
+    "revised": [
+      "Eligible categories: SC, ST and OBC"
+    ],
+    "expected_kind": "category_requirement",
+    "expected_change": "changed",
+    "expected_review_only": false
+  },
+  {
+    "id": "policy-0380",
+    "domain": "policy",
+    "original": [
+      "Age relaxation for SC"
+    ],
+    "revised": [
+      "Age relaxation for SC"
+    ],
+    "expected_kind": "age_relaxation",
+    "expected_change": "ambiguous",
+    "expected_review_only": true
+  },
+  {
+    "id": "policy-0381",
+    "domain": "policy",
+    "original": [
+      "Age relaxation for ST"
+    ],
+    "revised": [
+      "Age relaxation for ST"
+    ],
+    "expected_kind": "age_relaxation",
+    "expected_change": "ambiguous",
+    "expected_review_only": true
+  },
+  {
+    "id": "policy-0382",
+    "domain": "policy",
+    "original": [
+      "Age relaxation for OBC"
+    ],
+    "revised": [
+      "Age relaxation for OBC"
+    ],
+    "expected_kind": "age_relaxation",
+    "expected_change": "ambiguous",
+    "expected_review_only": true
+  },
+  {
+    "id": "policy-0383",
+    "domain": "policy",
+    "original": [
+      "Age relaxation for EWS"
+    ],
+    "revised": [
+      "Age relaxation for EWS"
+    ],
+    "expected_kind": "age_relaxation",
+    "expected_change": "ambiguous",
+    "expected_review_only": true
+  },
+  {
+    "id": "policy-0384",
+    "domain": "policy",
+    "original": [
+      "Age relaxation for PwBD"
+    ],
+    "revised": [
+      "Age relaxation for PwBD"
+    ],
+    "expected_kind": "age_relaxation",
+    "expected_change": "ambiguous",
+    "expected_review_only": true
+  },
+  {
+    "id": "policy-0385",
+    "domain": "policy",
+    "original": [
+      "Age relaxation for Women"
+    ],
+    "revised": [
+      "Age relaxation for Women"
+    ],
+    "expected_kind": "age_relaxation",
+    "expected_change": "ambiguous",
+    "expected_review_only": true
+  }
+]

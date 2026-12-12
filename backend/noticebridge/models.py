@@ -7,7 +7,33 @@ from pydantic import BaseModel, Field, StrictBool
 FindingStatus = Literal[
     "confirmed_change", "possible_change", "contradiction", "missing_information"
 ]
-ValueKind = Literal["date", "amount", "time"]
+ValueKind = Literal[
+    "date",
+    "amount",
+    "time",
+    "percentage",
+    "age",
+    "count",
+    "qualification",
+    "experience",
+    "modality",
+]
+ImpactKind = Literal[
+    "date",
+    "amount",
+    "time",
+    "datetime",
+    "percentage",
+    "age",
+    "count",
+    "qualification",
+    "experience",
+    "modality",
+]
+ImpactDirection = Literal["earlier", "later", "increased", "decreased", "changed"]
+ImpactUnit = Literal[
+    "days", "minutes", "INR", "percentage_points", "years", "months", "positions"
+]
 
 
 class Evidence(BaseModel):
@@ -58,19 +84,56 @@ class ValueChange(BaseModel):
     outcome: Literal["changed", "same_value", "uncertain"]
 
 
+class ImpactSummary(BaseModel):
+    """Deterministic consequence summary linked back to one evidence finding."""
+
+    finding_id: str
+    category: Literal[
+        "deadline",
+        "exam_date",
+        "correction_window",
+        "eligibility",
+        "fee",
+        "vacancy",
+        "time",
+        "instruction",
+    ]
+    kind: ImpactKind
+    direction: ImpactDirection
+    magnitude: str | None = None
+    unit: ImpactUnit | None = None
+    summary_en: str
+    original_value: str
+    revised_value: str
+    original_filename: str
+    original_page: int = Field(ge=1)
+    revised_filename: str
+    revised_page: int = Field(ge=1)
+
+
 class Finding(BaseModel):
     id: str
     status: FindingStatus
-    category: Literal["deadline", "eligibility", "fee", "time", "instruction", "general"]
+    category: Literal[
+        "deadline",
+        "exam_date",
+        "correction_window",
+        "eligibility",
+        "fee",
+        "vacancy",
+        "time",
+        "instruction",
+        "general",
+    ]
     summary_en: str
     summary_hi: str
     original: Evidence | None = None
     revised: Evidence | None = None
     supporting_evidence: list[Evidence] = Field(default_factory=list)
     similarity: float = Field(ge=0, le=1)
-    match_method: Literal[
-        "deterministic", "semantic_proposal", "explicit_amendment"
-    ] = "deterministic"
+    match_method: Literal["deterministic", "semantic_proposal", "explicit_amendment"] = (
+        "deterministic"
+    )
     authority_verified: bool = False
     field_changes: list[ValueChange] = Field(default_factory=list)
 
@@ -85,6 +148,7 @@ class ChecklistItem(BaseModel):
 class ComparisonReport(BaseModel):
     documents: list[DocumentSummary]
     findings: list[Finding]
+    impact_summaries: list[ImpactSummary] = Field(default_factory=list)
     checklist: list[ChecklistItem]
     warnings: list[str]
     text_coverage: Literal["all_pages_have_text", "partial", "inconclusive"] = "inconclusive"
@@ -92,8 +156,7 @@ class ComparisonReport(BaseModel):
     # Older exports do not record whether automatic OCR was enabled.
     automatic_ocr: StrictBool | None = None
     semantic_assistance: Literal[
-        "not_requested", "no_candidates", "unavailable", "no_verified_pairs",
-        "proposals_added"
+        "not_requested", "no_candidates", "unavailable", "no_verified_pairs", "proposals_added"
     ] = "not_requested"
     verification_policy: str = (
         "Uploaded order does not establish authority. Verify consequential claims "
