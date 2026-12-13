@@ -3,9 +3,13 @@
 import re
 import unicodedata
 
-from .facts import WORD_CHAR, experience_tokens
+from .facts import DATE_TOKEN, WORD_CHAR, date_tokens, experience_tokens
 
 SPACE = re.compile(r"\s+")
+DATED_APPLICATIONS_CLOSE = re.compile(
+    rf"(?<!{WORD_CHAR})applications close (?:on|by) "
+)
+
 
 CATEGORIES = (
     (
@@ -170,4 +174,10 @@ def category_for(text: str) -> str:
     for category, expressions in CATEGORY_MATCHERS:
         if any(expression.search(value) for expression in expressions):
             return category
+    # A date is required so unrelated uses of "applications close" are not promoted.
+    close = DATED_APPLICATIONS_CLOSE.search(value)
+    if close and DATE_TOKEN.match(value, close.end()):
+        dates = date_tokens(value)
+        if len(dates) == 1 and dates[0].canonical is not None:
+            return "deadline"
     return "general"
