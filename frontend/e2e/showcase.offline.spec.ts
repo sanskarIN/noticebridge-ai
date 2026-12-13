@@ -29,6 +29,15 @@ test('static showcase opens the evidence and exports a labeled report without an
     'Application deadline: 19 December 2026', 'Application deadline: 13 December 2026',
   ]);
   await page.keyboard.press('Escape');
+  const fee = page.locator('#finding-f2');
+  await fee.getByRole('button', { name: 'Compare source pages' }).click();
+  await expect(dialog.locator('.preview-quote')).toHaveText([
+    'Application fee: Rs. 500', 'Application fee: Rs. 350',
+  ]);
+  await page.keyboard.press('Escape');
+  const interview = page.locator('#finding-f3');
+  await expect(interview.locator('.value-outcome')).toHaveText('Date: Uncertain');
+  await expect(interview.locator('mark')).toHaveCount(0);
   await target.getByRole('checkbox').check();
   const downloadReady = page.waitForEvent('download');
   await page.getByRole('button', { name: /Export evidence report/ }).click();
@@ -37,6 +46,18 @@ test('static showcase opens the evidence and exports a labeled report without an
   expect(report.automatic_ocr).toBe(false);
   expect(report.review).toEqual(['f1']);
   expect(report.documents).toHaveLength(2);
+  expect(report.findings).toEqual(expect.arrayContaining([
+    expect.objectContaining({ id: 'f2', field_changes: [expect.objectContaining({
+      kind: 'amount', outcome: 'changed',
+      original: expect.objectContaining({ canonical: 'INR 500.00' }),
+      revised: expect.objectContaining({ canonical: 'INR 350.00' }),
+    })] }),
+    expect.objectContaining({ id: 'f3', field_changes: [expect.objectContaining({
+      kind: 'date', outcome: 'uncertain',
+      original: expect.objectContaining({ canonical: null, confidence: 'ambiguous' }),
+      revised: expect.objectContaining({ canonical: null, confidence: 'ambiguous' }),
+    })] }),
+  ]));
   expect(apiCalls).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
 });
