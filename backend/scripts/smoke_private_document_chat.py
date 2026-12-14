@@ -13,7 +13,7 @@ from urllib.request import urlopen
 import pymupdf
 from playwright.sync_api import expect, sync_playwright
 
-ORIGIN = "http://127.0.0.1:8000"
+ORIGIN = "http://127.0.0.1:8189"
 
 
 def pdf(text):
@@ -35,7 +35,7 @@ def smoke():
         with log.open("wb") as output:
             process = subprocess.Popen(
                 [sys.executable, "-B", "-m", "uvicorn", "noticebridge.corpus_upload_api:app",
-                 "--host", "127.0.0.1", "--port", "8000", "--no-proxy-headers"],
+                 "--host", "127.0.0.1", "--port", "8189", "--no-proxy-headers"],
                 env=env, stdout=output, stderr=subprocess.STDOUT,
             )
         try:

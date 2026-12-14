@@ -12,7 +12,7 @@ from starlette.datastructures import UploadFile
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.responses import FileResponse, JSONResponse
 
-from .body_limit import SECURITY_RESPONSE_HEADERS, CompareBodyLimit
+from .body_limit import SECURITY_RESPONSE_HEADERS, CompareBodyLimit, _permitted_browser_context
 from .corpus_pdf import MAX_PDF_DOCUMENTS, PdfWorkerUnavailable, search_pdf_corpus
 from .corpus_search_cli import (
     MAX_CORPUS_BYTES,
@@ -50,6 +50,9 @@ class CorpusBodyLimit(CompareBodyLimit):
 class LocalDocumentChatLimit(CorpusBodyLimit):
     path = "/api/experimental/document-chat"
 
+    def permitted_browser_context(self, scope: dict) -> bool:
+        return _permitted_browser_context(scope, LOCAL_CHAT_ORIGINS)
+
     async def __call__(self, scope, receive, send):
         if scope.get("type") == "http" and scope.get("path") == self.path:
             headers = scope.get("headers", [])
@@ -68,7 +71,12 @@ class LocalDocumentChatLimit(CorpusBodyLimit):
         await super().__call__(scope, receive, send)
 
 
-LOCAL_CHAT_HOSTS = {b"127.0.0.1:8000", b"localhost:8000"}
+LOCAL_CHAT_HOSTS = {
+    f"{name}:{port}".encode("ascii") for name in ("127.0.0.1", "localhost")
+    for port in (8000, 8189)
+}
+LOCAL_CHAT_ORIGINS = frozenset(b"http://" + host for host in LOCAL_CHAT_HOSTS)
+LOCAL_CHAT_ASSET_HOSTS = {host.decode("ascii") for host in LOCAL_CHAT_HOSTS}
 
 
 def _trusted_pdf_preview() -> bool:
@@ -95,10 +103,12 @@ DEMO_CSP = (
 )
 
 
-def _demo_asset(request: Request, name: str, kind: str) -> FileResponse:
+def _demo_asset(
+    request: Request, name: str, kind: str, *, allowed_hosts=DEMO_HOSTS,
+) -> FileResponse:
     host = request.headers.get("host")
     client = request.client
-    if host not in DEMO_HOSTS or client is None or client.host not in {"127.0.0.1", "::1"}:
+    if host not in allowed_hosts or client is None or client.host not in {"127.0.0.1", "::1"}:
         raise HTTPException(404, "Not found.")
     return FileResponse(
         DEMO_ROOT / name, media_type=kind, headers={"Content-Security-Policy": DEMO_CSP}
@@ -190,23 +200,29 @@ async def corpus_search(request: Request):
 
 @app.get("/experimental/document-chat")
 async def document_chat_page(request: Request):
-    return _demo_asset(request, "document-chat.html", "text/html")
+    return _demo_asset(
+        request, "document-chat.html", "text/html", allowed_hosts=LOCAL_CHAT_ASSET_HOSTS,
+    )
 
 
 @app.get("/experimental/document-chat.js")
 async def document_chat_script(request: Request):
-    return _demo_asset(request, "document-chat.js", "text/javascript")
+    return _demo_asset(
+        request, "document-chat.js", "text/javascript", allowed_hosts=LOCAL_CHAT_ASSET_HOSTS,
+    )
 
 
 @app.get("/experimental/document-chat.css")
 async def document_chat_styles(request: Request):
-    return _demo_asset(request, "document-chat.css", "text/css")
+    return _demo_asset(
+        request, "document-chat.css", "text/css", allowed_hosts=LOCAL_CHAT_ASSET_HOSTS,
+    )
 
 
 @app.get("/experimental/document-chat/config")
 async def document_chat_config(request: Request):
     if (
-        request.headers.get("host") not in DEMO_HOSTS
+        request.headers.get("host") not in LOCAL_CHAT_ASSET_HOSTS
         or request.client is None or request.client.host not in {"127.0.0.1", "::1"}
     ):
         raise HTTPException(404, "Not found.")

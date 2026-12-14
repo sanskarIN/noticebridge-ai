@@ -11,10 +11,10 @@ use temporary server storage; this is not a secure-deletion guarantee.
 From `backend` with the repository dependencies installed:
 
 ```sh
-python -m uvicorn noticebridge.corpus_upload_api:app --host 127.0.0.1 --port 8000 --no-proxy-headers
+python -m uvicorn noticebridge.corpus_upload_api:app --host 127.0.0.1 --port 8189 --no-proxy-headers
 ```
 
-Open `http://127.0.0.1:8000/experimental/document-chat`. The default supports
+Open `http://127.0.0.1:8189/experimental/document-chat`. The default supports
 TXT, Markdown, and CSV excerpts (up to eight sources, each at most 2 MiB and
 at most 4 MiB total). No model is called. A quote with a source fingerprint
 does not prove factual correctness or the issuer's authority.

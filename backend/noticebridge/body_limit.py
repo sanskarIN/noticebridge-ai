@@ -43,7 +43,9 @@ COMPARE_BROWSER_ORIGINS = frozenset(
 SAME_SITE_FETCH_CONTEXTS = frozenset({b"same-origin", b"same-site", b"none"})
 
 
-def _permitted_browser_context(scope: dict) -> bool:
+def _permitted_browser_context(
+    scope: dict, allowed_origins: frozenset[bytes] = COMPARE_BROWSER_ORIGINS,
+) -> bool:
     """Reject untrusted browser-originated uploads before spooling any bytes.
 
     A missing Origin remains valid for curl and other native clients. Modern
@@ -59,7 +61,7 @@ def _permitted_browser_context(scope: dict) -> bool:
     if origins:
         # Exact canonical browser origins only. Do not trust suffix matching,
         # wildcards, opaque/null origins, credentials, or arbitrary loopback ports.
-        return origins[0] in COMPARE_BROWSER_ORIGINS
+        return origins[0] in allowed_origins
     return not sites or sites[0].lower() in SAME_SITE_FETCH_CONTEXTS
 
 
@@ -78,6 +80,9 @@ class CompareBodyLimit:
     @staticmethod
     def active_limit() -> int:
         return MAX_ACTIVE_COMPARE_REQUESTS
+
+    def permitted_browser_context(self, scope: dict) -> bool:
+        return _permitted_browser_context(scope)
 
     def __init__(self, app):
         self.app = app
@@ -104,7 +109,7 @@ class CompareBodyLimit:
 
         # This check precedes Content-Length checks, temporary-file spooling,
         # request-slot reservation and any native PDF/OCR parsing work.
-        if not _permitted_browser_context(scope):
+        if not self.permitted_browser_context(scope):
             await self._reject(
                 scope,
                 receive,
