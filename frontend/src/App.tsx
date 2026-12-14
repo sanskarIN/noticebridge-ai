@@ -1,3 +1,4 @@
+import { useWorkspaceTheme } from './workspaceTheme';
 import CoverageReview, { type CoveragePage, type SelectedOcrPages } from './CoverageReview';
 import ChatWorkbench from './ChatWorkbench';
 import ReviewFindings from './ReviewFindings';
@@ -384,8 +385,9 @@ export default function App() {
   const reviewableCount = report?.checklist.length ?? 0;
   const reviewedCount = report?.checklist.filter(item => checked.has(item.finding_id)).length ?? 0;
 
-  const shellClass = `app-shell${SHOWCASE_ONLY ? ' showcase-shell' : ''}${SHOWCASE_ONLY && !report ? ' showcase-intro-shell' : ''}`;
-  return <div className={shellClass}>
+  const shellClass = `app-shell paper-workspace${SHOWCASE_ONLY ? ' showcase-shell' : ''}`;
+  const theme = useWorkspaceTheme();
+  return <div className={shellClass} style={theme.style}>
     <a className="skip-link" href="#main-content">Skip to main content</a>
     <header className="topbar" inert={Boolean(activePreview)}>
       <div className="brand"><span className="brand-mark">N<span>↗</span></span><span>NoticeBridge <b>AI</b></span></div>
@@ -393,6 +395,7 @@ export default function App() {
         <a href={SHOWCASE_ONLY ? '#try-example' : '#upload-notices'} aria-current="page">Compare PDFs</a>
         <a href="?view=batch">Batch review</a>
         <a className="repo-link" href="https://github.com/sanskarIN/noticebridge-ai">View source code</a>
+        {theme.control}
       </nav>
     </header>
     <main id="main-content" tabIndex={-1} inert={Boolean(activePreview)}>
@@ -539,7 +542,7 @@ export default function App() {
         </form>
       </section>}
       {report && <section className="results" aria-labelledby="results-heading">
-        <div className="section-heading"><div><h2 id="results-heading" ref={resultsHeadingRef} tabIndex={-1}>{t.findings}</h2></div><div className="export-actions"><button type="button" className="export-button" onClick={exportReport}>{t.export} ↓</button><button type="button" className="export-button" onClick={exportReviewCsv}>{t.exportCsv} ↓</button></div></div>
+        <div className="section-heading results-masthead"><div><p className="review-stage">02 / Comparison report</p><h2 id="results-heading" ref={resultsHeadingRef} tabIndex={-1}>{t.findings}</h2></div><div className="export-actions"><button type="button" className="export-button" onClick={exportReport}>{t.export} ↓</button><button type="button" className="export-button" onClick={exportReviewCsv}>{t.exportCsv} ↓</button></div></div>
         {comparisonSource !== 'live_upload' && <p className="showcase-provenance">
           {comparisonSource === 'showcase'
             ? 'Saved comparison from the NoticeBridge engine · Fictional notices'
@@ -569,6 +572,7 @@ export default function App() {
           <nav className="review-next-links" aria-label="Review workspace shortcuts">
             {report.findings.length > 0 &&
               <a href="#review-heading">Review findings</a>}
+            <a href="#review-source-coverage">Source coverage</a>
             <a href="#chat-heading">Ask about this comparison</a>
           </nav>
         </section>
@@ -593,17 +597,19 @@ export default function App() {
             report.semantic_assistance === 'unavailable' ? t.semanticUnavailable :
             t.semanticRejected}
         </p>}
-        <CoverageReview key={`coverage-${coverageKey}`} report={report} busy={pending} error={error}
-          localAi={enableSemantic} onOpen={openSource} onSettings={openSelectedPageOcr}
-          onRetry={SHOWCASE_ONLY ? undefined : retryWithOcr} />
-        {report.fuzzy_matching_limited && <p className="coverage-report partial" role="status">{t.fuzzyLimited}</p>}
-        {report.findings.length === 0 && <p className="no-findings" role="status">{report.documents.some(d => !d.has_extractable_text) ? t.insufficient : t.noFindings}</p>}
-        {report.checklist.length > 0 && <ReviewRestore key={`restore-${coverageKey}`} report={report}
-          onRestore={ids => setChecked(previous => new Set([...previous, ...ids]))} />}
         {report.findings.length > 0 && <ReviewFindings
           report={report} checked={checked} onCheck={setReviewed} onOpen={openSource}
           onCompareSources={openSource}
         />}
+        <div id="review-source-coverage" className="review-source-coverage">
+          <CoverageReview key={`coverage-${coverageKey}`} report={report} busy={pending} error={error}
+            localAi={enableSemantic} onOpen={openSource} onSettings={openSelectedPageOcr}
+            onRetry={SHOWCASE_ONLY ? undefined : retryWithOcr} />
+        </div>
+        {report.fuzzy_matching_limited && <p className="coverage-report partial" role="status">{t.fuzzyLimited}</p>}
+        {report.findings.length === 0 && <p className="no-findings" role="status">{report.documents.some(d => !d.has_extractable_text) ? t.insufficient : t.noFindings}</p>}
+        {report.checklist.length > 0 && <ReviewRestore key={`restore-${coverageKey}`} report={report}
+          onRestore={ids => setChecked(previous => new Set([...previous, ...ids]))} />}
         <ChatWorkbench key={`chat-${report.documents.map(doc => doc.sha256).join('-')}-${coverageKey}`}
           report={report} checked={checked} onOpen={openSource} sourceFilesAvailable={Boolean(original && revised)}
           original={original} revised={revised}

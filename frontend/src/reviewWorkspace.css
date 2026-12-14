@@ -1,0 +1,195 @@
+/* The report and batch reviewer share these paper-workspace tokens. */
+.app-shell.paper-workspace {
+  --paper: #f6f4ed;
+  --sheet: #fffefb;
+  --panel: #ecefe7;
+  --ink: #222c25;
+  --muted: #46564b;
+  --line: #b8c3b8;
+  --control-line: #728579;
+  --accent: #24493b;
+  --accent-hover: #15372a;
+  --issue: #813d22;
+  --issue-bg: #f8ead5;
+  --danger: #8a2a30;
+  --danger-bg: #fae9e9;
+  background: var(--paper);
+  color: var(--ink);
+  color-scheme: light;
+}
+.paper-workspace :is(.topbar, footer, .batch-footer) {
+  background: var(--sheet);
+  color: var(--muted);
+  border-color: var(--line);
+}
+.paper-workspace .brand { color: var(--ink); }
+.paper-workspace .brand b { color: var(--accent); }
+.paper-workspace .brand-mark { background: var(--accent); color: #fff; border-radius: .2rem; }
+.paper-workspace :is(.top-links a, .repo-link, .showcase-actions a, .preview-dialog a, .batch-footer a) {
+  color: var(--accent);
+}
+.paper-workspace .top-links a[aria-current="page"] { border-bottom-color: var(--accent); }
+.paper-workspace :is(a, button, input, select, textarea, summary):focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+.paper-workspace .hero { padding-block: clamp(2.25rem, 5vw, 4rem); }
+.paper-workspace :is(.hero h1, .batch-intro h1, .results-masthead h2, .review-findings h3, .chat-header h3) {
+  font: 500 clamp(1.8rem, 3.7vw, 3rem)/1.12 Georgia, serif;
+  letter-spacing: -.022em;
+  color: var(--ink);
+}
+.paper-workspace :is(.hero-eyebrow, .batch-eyebrow, .review-stage, .review-next-kicker, .evidence-label) {
+  color: var(--accent);
+  font: 700 .75rem/1.45 ui-monospace, Consolas, monospace;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.paper-workspace .hero-eyebrow-dot { background: var(--accent); }
+.showcase-return {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: .75rem 1.5rem; padding: 1.2rem 0; margin: 1rem 0 0;
+  border-bottom: 1px solid var(--line);
+}
+.showcase-return h1 { font: 500 clamp(1.25rem, 2.8vw, 1.8rem)/1.15 Georgia, serif; margin: 0; }
+.showcase-return .showcase-kicker { margin: 0 0 .25em; }
+.showcase-return .showcase-entry-actions { margin: 0; }
+.paper-workspace .results { border-color: var(--line); padding-block-start: 1.6rem; }
+.paper-workspace .showcase-return + .results { border-top: 0; }
+.results-masthead { align-items: center; flex-wrap: wrap; }
+.results-masthead .review-stage { margin: 0 0 .35rem; }
+.results-masthead h2 { margin: 0; }
+.paper-workspace .metrics { gap: 0; margin-block: 1rem; }
+.paper-workspace .metrics > div {
+  background: transparent;
+  border-color: var(--line);
+  border-radius: 0;
+  min-width: 0; padding-block: .7rem;
+}
+.paper-workspace .metrics dd { color: var(--ink); font: 500 1.65rem Georgia, serif; }
+.paper-workspace .metrics dt { color: var(--muted); }
+.paper-workspace :is(.showcase-provenance, .review-next, .review-priorities, .coverage-report, .table-review-panel,
+  .ocr-option, .ocr-recovery, .comparison-pending, .chat-boundary, .chat-fulltext, .citation-audit,
+  .batch-note, .batch-guide-steps li, .batch-source-slot, .batch-page-panel, .value-changes, .impact-summary,
+  .workflow-step.current, .workflow-step.complete, .upload-card.has-file) {
+  color: var(--ink); background: var(--panel); border-color: var(--line); border-radius: .25rem;
+}
+.paper-workspace :is(.finding, .coverage-documents, .review-filters, .review-restore, .upload-card,
+  .chat-workbench, .chat-exchange, .chat-citation, .chat-fulltext-quotes li, .citation-audit-item,
+  .chat-restore, .batch-panel, .batch-finding, .batch-quote, .batch-metrics div,
+  .batch-table tbody tr, .preview-dialog, .paired-preview .preview-source, .workflow-step) {
+  color: var(--ink); background: var(--sheet); border-color: var(--line); border-radius: .25rem;
+}
+.paper-workspace :is(.review-next p, .review-priorities p, .coverage-report p, .coverage-documents summary,
+  .review-progress, .review-count, .review-restore p, .category, .match-score, .page-ref, .muted,
+  .batch-muted, .batch-metrics dt, .batch-details dt, .batch-filter-count, .batch-table caption,
+  .chat-header p, .chat-restore p, .chat-fulltext > p, .chat-citation-head span, .chat-controls span,
+  .chat-limitation, .preview-help, .hero-copy, .showcase-intro, .workspace-guide, .upload-detail,
+  .upload-footer p, .workflow-copy small, .workflow-step.current .workflow-copy small) {
+  color: var(--muted);
+}
+.paper-workspace :is(.finding-summary, .preview-quote, .chat-answer, .chat-answer p, .chat-answer li,
+  .evidence-card blockquote, .batch-quote blockquote, .chat-citation blockquote, .chat-fulltext-quotes blockquote,
+  .chat-user-question, .chat-source-file, .citation-audit-item blockquote, .paired-preview .preview-source h3,
+  .batch-table tbody th, .batch-hash, .workflow-copy strong) {
+  color: var(--ink);
+}
+.paper-workspace :is(.evidence-card, .chat-user-question, .preview-quote, .citation-audit-metrics p) {
+  background: var(--panel); border-color: var(--line); border-radius: .2rem;
+}
+.paper-workspace .evidence-grid { background: transparent; }
+.paper-workspace .evidence-card mark { background: #f4dfa2; color: var(--ink); }
+.paper-workspace :is(.primary-button, .showcase-open) { background: var(--accent); color: #fff; }
+.paper-workspace :is(.primary-button, .showcase-open):hover:not(:disabled) {
+  background: var(--accent-hover); color: #fff;
+}
+.paper-workspace :is(.source-button, .export-button, .review-button, .review-next-links a, .batch-secondary,
+  .preview-top button, .chat-suggestion, .upload-remove, .cancel-button, .swap-sources-button, .upload-icon,
+  .workflow-number, .workflow-step.current .workflow-number, .workflow-step.complete .workflow-number) {
+  background: var(--sheet); color: var(--accent); border-color: var(--control-line); border-radius: .25rem;
+}
+.paper-workspace :is(.source-button, .export-button, .review-button, .review-next-links a, .batch-secondary,
+  .preview-top button, .chat-suggestion, .upload-remove, .cancel-button, .swap-sources-button):hover:not(:disabled),
+.paper-workspace .batch-secondary[aria-pressed="true"] {
+  background: var(--panel); color: var(--accent-hover); border-color: var(--accent);
+}
+.paper-workspace :is(.review-filters input, .review-filters select, .batch-file-control input,
+  .batch-toolbar select, .chat-input-form textarea, .ocr-recovery-fields input) {
+  background: var(--sheet); color: var(--ink); border-color: var(--control-line);
+}
+.paper-workspace .chat-input-form textarea::placeholder { color: var(--muted); }
+.paper-workspace :is(.review-filters label, .batch-file-control, .batch-toolbar label, .upload-action,
+  .upload-file-ready, .ai-feedback, .coverage-ocr-action, .value-outcome) { color: var(--accent); }
+.paper-workspace .batch-file-control input::file-selector-button {
+  background: var(--panel); color: var(--accent);
+}
+.paper-workspace :is(.status.confirmed_change, .chat-local-label) {
+  color: var(--accent); background: #dfebdd; border-color: var(--line);
+}
+.paper-workspace :is(.caution, .status.possible_change, .status.missing_information, .chat-index-warning,
+  .coverage-report.partial, .coverage-report.inconclusive, .ocr-source, .chat-warning) {
+  color: var(--issue); background: var(--issue-bg); border-color: #c39471;
+}
+.paper-workspace :is(.caution > span, .batch-guide-steps li span) { background: var(--accent); color: #fff; }
+.paper-workspace :is(.status.contradiction, .error-banner, .batch-error, .coverage-report .error-banner) {
+  color: var(--danger); background: var(--danger-bg); border-color: #c98989;
+}
+.paper-workspace :is(.no-findings, .warnings, .checklist, .chat-source-coverage, .batch-review-select) {
+  background: var(--panel); color: var(--ink); border-color: var(--line);
+}
+.paper-workspace :is(.preview-top, .finding-header, .checklist-item, .batch-table th, .batch-table td) {
+  border-color: var(--line);
+}
+.paper-workspace :is(.batch-table tbody tr:hover, .batch-table tbody tr:focus-within) {
+  color: var(--ink); background: var(--panel);
+}
+.paper-workspace .pdf-stage { background: var(--panel); }
+.paper-workspace .preview-backdrop { background: #17231e9c; }
+.paper-workspace :is(.finding, .results-masthead h2):focus { outline: 2px solid var(--accent); outline-offset: 4px; }
+.paper-workspace .review-source-coverage { margin-block: 1.75rem; scroll-margin-top: 1rem; }
+.paper-workspace .review-progress-meter { accent-color: var(--accent); }
+.paper-workspace .review-progress-meter::-webkit-progress-bar { background: var(--line); }
+.paper-workspace .review-progress-meter::-webkit-progress-value { background: var(--accent); }
+.paper-workspace .review-progress-meter::-moz-progress-bar { background: var(--accent); }
+@media (max-width: 560px) {
+  .paper-workspace .results-masthead { align-items: flex-start; }
+  .paper-workspace .showcase-return { align-items: flex-start; }
+  .paper-workspace .review-next-links { width: 100%; }
+}
+.paper-workspace {
+  --on-accent: #ffffff;
+}
+.paper-workspace :is(.brand-mark, .primary-button, .showcase-open, .batch-guide-steps li span) {
+  color: var(--on-accent);
+}
+.paper-workspace :is(.primary-button, .showcase-open):hover:not(:disabled) { color: var(--on-accent); }
+.app-shell.paper-workspace :is(.topbar, footer) { background: var(--sheet); border-color: var(--line); }
+.app-shell.paper-workspace .brand-mark { background: var(--accent); color: var(--on-accent); }
+.app-shell.paper-workspace .brand b,
+.app-shell.paper-workspace .top-links a { color: var(--accent); }
+.app-shell.paper-workspace .top-links a[aria-current="page"] { border-bottom-color: var(--accent); }
+.app-shell.paper-workspace .top-links a:focus-visible { outline-color: var(--accent); }
+.paper-workspace .showcase-opening {
+  background: var(--sheet);
+  color: inherit;
+}
+.paper-workspace .showcase-record { background: var(--panel); }
+.workspace-theme { position: relative; color: var(--ink); }
+.workspace-theme > summary {
+  cursor: pointer; padding: .55rem .6rem; font-size: .88rem; font-weight: 700;
+}
+.workspace-theme-panel {
+  position: absolute; z-index: 3; inset-inline-end: 0; width: min(16rem, 80vw);
+  background: var(--sheet); color: var(--ink); border: 1px solid var(--control-line);
+  padding: .75rem; border-radius: .25rem;
+}
+.workspace-theme-panel label {
+  display: flex; gap: .5rem; justify-content: space-between; align-items: center;
+  font-size: .88rem; margin-block: .4rem;
+}
+.workspace-theme-panel fieldset { margin: .5rem 0; border: 1px solid var(--line); }
+.workspace-theme-panel select { max-width: 55%; color: var(--ink); background: var(--sheet); }
+.workspace-theme-panel p { font-size: .83rem; line-height: 1.35; }
+@media (max-width: 560px) {
+  .workspace-theme-panel { position: static; width: 100%; }
+}
