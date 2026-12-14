@@ -10,6 +10,9 @@ test('static showcase opens the evidence and exports a labeled report without an
   });
   await page.goto('./');
   await expect(page.getByRole('button', { name: /Compare documents/ })).toHaveCount(0);
+  const example = page.getByRole('article', { name: 'Application deadline' });
+  await expect(example).toContainText('Moved 6 days earlier');
+  await expect(example.locator('time')).toHaveText(['19 December 2026', '13 December 2026']);
   await page.getByRole('button', { name: 'Try a fictional notice' }).click();
   await expect(page.getByText('Saved comparison from the NoticeBridge engine · Fictional notices')).toBeVisible();
   await page.getByRole('button', { name: /Inspect finding: Deadline moved 6 days earlier/ }).click();
@@ -74,6 +77,19 @@ test('static GitHub Pages-style batch inspector reads a local partial index with
     .toBeLessThanOrEqual(321);
 
   await page.getByRole('link', { name: 'Return to comparison' }).click();
-  await expect(page.getByRole('heading', { name: 'Know when a notice changes.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Compare two versions of a notice.' })).toBeVisible();
   expect(apiCalls).toEqual([]);
+});
+
+test('desktop demo presents the sample and comparison action without scrolling', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('./');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Compare two versions of a notice.');
+  await expect(page.getByRole('article', { name: 'Application deadline' })).toBeInViewport({ ratio: 1 });
+  const open = page.getByRole('button', { name: 'Try a fictional notice' });
+  await expect(open).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: testInfo.outputPath('noticebridge-desktop.png') });
+  await open.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Findings', exact: true })).toBeFocused();
 });
