@@ -2,14 +2,14 @@
 from __future__ import annotations
 
 import argparse
-from collections import Counter
-from dataclasses import dataclass
 import http.client
 import json
 import math
-from pathlib import Path
 import re
 import sys
+from collections import Counter
+from dataclasses import dataclass
+from pathlib import Path
 from time import perf_counter
 
 HOST = "127.0.0.1"
@@ -131,7 +131,10 @@ def lexical(case: Case) -> tuple[str, dict]:
         return set(re.findall(r"[a-z0-9]+", text.lower()))
 
     q = words(case.question)
-    ranks = [(len(q & words(line)), key) for key, line in zip(source_ids(case), case.evidence)]
+    ranks = [
+        (len(q & words(line)), key)
+        for key, line in zip(source_ids(case), case.evidence, strict=True)
+    ]
     score, best = max(ranks, key=lambda pair: pair[0])
     return json.dumps({"verdict": "answer" if score >= 2 else "abstain",
                        "evidence_ids": [best] if score >= 2 else []}), {}
@@ -174,7 +177,9 @@ class LoopbackModel:
         payload = self.request("POST", "/api/generate", {
             "model": self.model, "system": SYSTEM, "stream": False, "format": output_schema,
             "prompt": json.dumps({"question": case.question, "schema": output_schema,
-                                  "quoted_evidence": dict(zip(source_ids(case), case.evidence))}),
+                                  "quoted_evidence": dict(
+                                      zip(source_ids(case), case.evidence, strict=True)
+                                  )}),
             "options": {"temperature": 0, "seed": 417, "num_predict": 128, "num_ctx": 2048},
         })
         if (payload.get("done") is not True or payload.get("done_reason") != "stop"
@@ -229,9 +234,13 @@ def evaluate(select, *, max_p95_ms: float | None):
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--model", help="explicit installed loopback Ollama name:tag; no model downloaded")
-    parser.add_argument("--confirm-offline-server", action="store_true",
-                        help="operator confirms cloud-disabled local Ollama and installed local weights")
+    parser.add_argument(
+        "--model", help="explicit installed loopback Ollama name:tag; no model downloaded"
+    )
+    parser.add_argument(
+        "--confirm-offline-server", action="store_true",
+        help="operator confirms cloud-disabled local Ollama and installed local weights",
+    )
     parser.add_argument("--timeout", type=float, default=15)
     parser.add_argument("--max-p95-ms", type=float)
     parser.add_argument("--output", type=Path, help="new JSON report only; never overwrites")
@@ -257,7 +266,9 @@ def main() -> int:
             with args.output.open("x", encoding="utf-8", newline="\n") as stream:
                 stream.write(body)
         except OSError:
-            print("Could not create a new JSON report; no existing file overwritten.", file=sys.stderr)
+            print(
+                "Could not create a new JSON report; no existing file overwritten.", file=sys.stderr
+            )
             return 2
     else:
         print(body, end="")
