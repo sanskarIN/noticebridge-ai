@@ -2,6 +2,8 @@ import CoverageReview, { type CoveragePage, type SelectedOcrPages } from './Cove
 import ChatWorkbench from './ChatWorkbench';
 import ReviewFindings from './ReviewFindings';
 import ReviewRestore from './ReviewRestore';
+import ShowcaseOpening from './ShowcaseOpening';
+import './showcase/opening.css';
 import type { DocumentRole, Evidence, Report } from './comparison';
 import { serializeReviewCsv } from './exportCsv';
 import { carryReviewSelections } from './restoreReview';
@@ -382,7 +384,8 @@ export default function App() {
   const reviewableCount = report?.checklist.length ?? 0;
   const reviewedCount = report?.checklist.filter(item => checked.has(item.finding_id)).length ?? 0;
 
-  return <div className="app-shell">
+  const shellClass = `app-shell${SHOWCASE_ONLY ? ' showcase-shell' : ''}${SHOWCASE_ONLY && !report ? ' showcase-intro-shell' : ''}`;
+  return <div className={shellClass}>
     <a className="skip-link" href="#main-content">Skip to main content</a>
     <header className="topbar" inert={Boolean(activePreview)}>
       <div className="brand"><span className="brand-mark">N<span>↗</span></span><span>NoticeBridge <b>AI</b></span></div>
@@ -393,7 +396,10 @@ export default function App() {
       </nav>
     </header>
     <main id="main-content" tabIndex={-1} inert={Boolean(activePreview)}>
-      <section className="hero" id="try-example">
+      {SHOWCASE_ONLY
+        ? <ShowcaseOpening pending={pending} hasReport={Boolean(report)} error={error}
+            onOpen={startDemo} onCancel={cancelComparison} />
+        : <section className="hero" id="try-example">
         <p className="hero-eyebrow"><span aria-hidden="true" className="hero-eyebrow-dot" />Evidence-first document review</p>
         <h1>{t.title}</h1>
         <p className="hero-copy">{t.detail}</p>
@@ -402,7 +408,7 @@ export default function App() {
             {pending && !report && comparisonSource !== 'live_upload' ? 'Loading example…' : 'Try a fictional notice'}
             <span aria-hidden="true">→</span>
           </button>
-          {!SHOWCASE_ONLY && <a href="#upload-notices">Compare your own PDFs</a>}
+          <a href="#upload-notices">Compare your own PDFs</a>
           <a href="?view=batch">Inspect saved batch</a>
           {pending && comparisonSource !== 'live_upload' &&
             <button type="button" className="cancel-button" onClick={cancelComparison}>
@@ -410,14 +416,11 @@ export default function App() {
             </button>}
         </div>
         <p className="showcase-intro">
-          {SHOWCASE_ONLY
-            ? 'Explore a saved comparison of two fictional notices, including the source PDFs.'
-            : 'See how a moved deadline, a changed fee, and an ambiguous date appear in a live comparison.'}
+          See how a moved deadline, a changed fee, and an ambiguous date appear in a live comparison.
         </p>
-        {(SHOWCASE_ONLY || comparisonSource === 'live_demo') && pending && !report &&
+        {comparisonSource === 'live_demo' && pending && !report &&
           <p role="status" className="showcase-intro">Loading the fictional notices and evidence…</p>}
-        {SHOWCASE_ONLY && error && <p role="alert" className="error-banner">{error}</p>}
-      </section>
+      </section>}
       {!SHOWCASE_ONLY && <section id="upload-notices" className="workspace" aria-label="PDF comparison workspace">
         <div className="section-heading"><h2>{t.comparisonHeading}</h2></div>
         <p className="workspace-guide">Start with the original and revised PDFs. Each change of
