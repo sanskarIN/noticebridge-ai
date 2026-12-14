@@ -93,3 +93,61 @@ test('desktop demo presents the sample and comparison action without scrolling',
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Findings', exact: true })).toBeFocused();
 });
+
+test('paper workspace carries the design through findings, PDF evidence, and report Q&A', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const apiCalls: string[] = [];
+  await page.route('**/api/**', route => {
+    apiCalls.push(route.request().url());
+    return route.abort();
+  });
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Try a fictional notice' }).click();
+  const findings = page.getByRole('heading', { name: 'Findings', exact: true });
+  await expect(findings).toBeFocused();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Fictional notice comparison');
+  await expect(page.locator('.showcase-opening')).toHaveCount(0);
+  await expect(page.locator('.paper-workspace')).toHaveCSS('background-color', 'rgb(246, 244, 237)');
+  const review = page.getByRole('link', { name: 'Review findings' });
+  await expect(review).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('noticebridge-review.png') });
+  await page.getByRole('button', { name: /Inspect finding: Deadline moved 6 days earlier/ }).click();
+  const finding = page.locator('#finding-f1');
+  await expect(finding).toHaveCSS('background-color', 'rgb(255, 254, 251)');
+  const sourceButton = finding.getByRole('button', { name: 'Compare source pages' });
+  await sourceButton.click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toHaveCSS('background-color', 'rgb(255, 254, 251)');
+  await expect(dialog.locator('.evidence-highlight')).toHaveCount(2);
+  await page.keyboard.press('Escape');
+  await expect(sourceButton).toBeFocused();
+  await page.getByLabel('Your question').fill('Which deadlines changed?');
+  await page.getByRole('button', { name: 'Ask', exact: true }).click();
+  await expect(page.getByRole('log')).toContainText('Which deadlines changed?');
+  await expect(page.locator('.chat-workbench')).toHaveCSS('background-color', 'rgb(255, 254, 251)');
+  expect(apiCalls).toEqual([]);
+});
+
+test('theme controls persist across comparison and batch and reject low contrast', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.goto('./');
+  await page.getByText('Appearance', { exact: true }).click();
+  await page.getByLabel('Workspace theme').selectOption('contrast');
+  await expect(page.locator('.paper-workspace')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await page.getByLabel('Text', { exact: true }).fill('#f6f4ed');
+  await expect(page.getByRole('button', { name: 'Apply custom theme' })).toBeDisabled();
+  await expect(page.getByText('Text and accent need more contrast', { exact: false })).toBeVisible();
+  await page.getByLabel('Background', { exact: true }).fill('#faf4e8');
+  await page.getByLabel('Text', { exact: true }).fill('#172018');
+  await page.getByLabel('Accent', { exact: true }).fill('#293e77');
+  await page.getByRole('button', { name: 'Apply custom theme' }).click();
+  await expect(page.locator('.paper-workspace')).toHaveCSS('background-color', 'rgb(250, 244, 232)');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
+  await page.getByRole('link', { name: 'Batch review', exact: true }).click();
+  await expect(page.locator('.batch-panel').first()).toHaveCSS('background-color', 'rgb(250, 244, 232)');
+  await page.reload();
+  await expect(page.locator('.paper-workspace')).toHaveCSS('background-color', 'rgb(250, 244, 232)');
+  await page.getByText('Appearance', { exact: true }).click();
+  await page.getByLabel('Workspace theme').selectOption('paper');
+  await expect(page.locator('.paper-workspace')).toHaveCSS('background-color', 'rgb(246, 244, 237)');
+});

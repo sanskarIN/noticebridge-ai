@@ -323,7 +323,7 @@ test('refuses a source marker when reported PDF page geometry is inconsistent', 
 });
 
 
-test('dark theme displays readable text extraction and local AI status panels', async ({ page }) => {
+test('paper workspace displays readable text extraction and local AI status panels', async ({ page }) => {
   await addSources(page);
   await page.getByLabel(/Suggest matches with local AI/).check();
   await page.getByRole('button', { name: /Compare documents/ }).click();

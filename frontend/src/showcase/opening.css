@@ -1,10 +1,4 @@
 .showcase-opening {
-  --paper: #fbfaf5;
-  --ink: #212822;
-  --muted: #4c594f;
-  --line: #b9c0b6;
-  --accent: #24493b;
-  color-scheme: light;
   color: var(--ink);
   background: var(--paper);
   padding: clamp(1rem, 4vw, 3.6rem);

@@ -1,3 +1,4 @@
+import { useWorkspaceTheme } from './workspaceTheme';
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import {
   BatchReadError, checkManifest, coverageNames, inspectReport, readIndex,
@@ -222,7 +223,8 @@ export default function BatchReview() {
   const hasCaseFilters = coverageFilter !== 'all' || reviewFilter !== 'all';
   const selectedRowVisible = visibleRows?.some(row => row.number === selected) ?? false;
 
-  return <div className="app-shell batch-shell">
+  const theme = useWorkspaceTheme();
+  return <div className="app-shell batch-shell paper-workspace" style={theme.style}>
     <a className="skip-link" href="#batch-main">Skip to main content</a>
     <header className="topbar">
       <div className="brand"><span className="brand-mark">N<span>↗</span></span><span>NoticeBridge <b>AI</b></span></div>
@@ -230,6 +232,7 @@ export default function BatchReview() {
         <a href="?">Return to comparison</a>
         <a href="?view=batch" aria-current="page">Batch review</a>
         <a className="repo-link" href="https://github.com/sanskarIN/noticebridge-ai">View source code</a>
+        {theme.control}
       </nav>
     </header>
     <main id="batch-main" tabIndex={-1} className="batch-main">
