@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Local document evidence · NoticeBridge</title>
+  <link rel="stylesheet" href="/experimental/corpus.css">
+  <script src="/experimental/corpus.js" defer></script>
+</head>
+<body>
+  <main>
+    <p class="eyebrow">NoticeBridge · experimental local demo</p>
+    <h1>Find a source passage</h1>
+    <p>Search the files you select. See exact excerpts or a clear no-evidence response,
+      not an AI-generated answer.</p>
+    <form id="search">
+      <label for="files">Source files</label>
+      <input type="file" id="files" name="files" multiple required
+        accept=".txt,.md,.markdown,.csv" aria-describedby="formats">
+      <p id="formats" class="hint">TXT, Markdown or CSV. Up to 8 files, 2 MiB each and
+        4 MiB total. Use fictional files in this demo.</p>
+      <label for="question">Question or search terms</label>
+      <input id="question" name="question" type="text" required maxlength="512"
+        placeholder="When do applications close?">
+      <p class="hint">Use words that appear in the source. Results are lexical matches only.</p>
+      <button type="submit">Find evidence</button>
+    </form>
+    <section aria-labelledby="results-heading">
+      <h2 id="results-heading">Evidence</h2>
+      <p id="status" role="status" aria-live="polite">Select files and enter a question.</p>
+      <ol id="results"></ol>
+    </section>
+    <footer>Not official guidance. Conflicting excerpts are not reconciled.
+      No model or external service is called by this demo.</footer>
+  </main>
+</body>
+</html>

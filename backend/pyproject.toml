@@ -16,6 +16,9 @@ dev = ["pytest>=8,<10", "httpx>=0.27,<1", "ruff>=0.8,<1"]
 where = ["."]
 include = ["noticebridge*"]
 
+[tool.setuptools.package-data]
+noticebridge = ["demo/*.html", "demo/*.js", "demo/*.css"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 

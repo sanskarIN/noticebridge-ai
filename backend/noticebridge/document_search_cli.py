@@ -164,6 +164,8 @@ def _private_payload(
     answers: list[SearchAnswer],
     original: bytes,
     revised: bytes,
+    *,
+    local_model: bool = False,
 ) -> bytes:
     output = {
         "schema_version": 1,
@@ -176,6 +178,10 @@ def _private_payload(
         },
         "questions": [answer.to_dict(with_quotes=True) for answer in answers],
     }
+    if local_model:
+        from .grounded_answer import add_grounded_answer
+
+        output["local_model_answer"] = add_grounded_answer(answers[0], output["source_sha256"])
     return (json.dumps(output, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode("utf-8")
 
 
@@ -202,9 +208,12 @@ def execute(
     *,
     output: Path | None = None,
     json_stdout: bool = False,
+    local_model: bool = False,
 ) -> list[SearchAnswer]:
     """Compare saved hashes, run isolated native search and print quote-free results."""
     questions = _check_questions(questions)
+    if local_model and (output is None or len(questions) != 1):
+        raise DocumentSearchCliError("Local model selection requires one question and --output.")
     first, second = report.documents
     if [first.id, second.id] != ["original", "revised"]:
         raise DocumentSearchCliError("The report does not contain the expected two PDF roles.")
@@ -228,7 +237,10 @@ def execute(
         raise DocumentSearchCliError("The isolated PDF text search timed out.") from exc
     except SearchWorkerError as exc:
         raise DocumentSearchCliError("The isolated PDF text search could not finish.") from exc
-    private = _private_payload(answers, original, revised) if output is not None else None
+    private = (
+        _private_payload(answers, original, revised, local_model=local_model)
+        if output is not None else None
+    )
     if output is not None and private is not None:
         _save_no_replace(output, private)
     summary = _quote_free_summary(answers, original, revised, exported=private)
@@ -270,6 +282,10 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Print quote-free JSON counters",
     )
+    parser.add_argument(
+        "--local-model-excerpts", action="store_true",
+        help="Allow one question and selected excerpts to reach trusted cloud-disabled Ollama",
+    )
     args = parser.parse_args(argv)
     try:
         report = _read_report(args.report)
@@ -284,6 +300,7 @@ def main(argv: list[str] | None = None) -> int:
             questions,
             output=args.output,
             json_stdout=args.summary_json,
+            local_model=args.local_model_excerpts,
         )
     except DocumentSearchCliError as exc:
         print(f"PDF source search failed: {exc}", file=sys.stderr)

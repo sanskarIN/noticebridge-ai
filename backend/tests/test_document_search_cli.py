@@ -490,3 +490,54 @@ def test_end_to_end_cli_refuses_overwrite_even_on_later_repeated_invocation(
     assert output.out == ""
     assert "without overwriting" in output.err
     assert output_path.read_bytes() == first
+
+
+def test_local_model_mode_gates_and_preserves_real_cli_export(monkeypatch, source_paths, tmp_path):
+    from noticebridge import grounded_answer
+    from noticebridge.compare_cli import main as compare
+    from noticebridge.grounded_answer import GroundedAnswerUnavailable
+
+    original, revised = source_paths
+    report_path = tmp_path / "generated-report.json"
+    assert compare([str(original), str(revised), "--output", str(report_path)]) == 0
+    argv = [
+        str(report_path), str(original), str(revised),
+        "--question", "What is the revised registration deadline?",
+    ]
+    observed = []
+
+    async def select(question, evidence):
+        observed.append((question, evidence))
+        return grounded_answer.ModelSelection({"selected": ["e1"]}, "example:local", "a" * 64)
+
+    monkeypatch.setattr(grounded_answer, "_ollama_select", select)
+    default = tmp_path / "default.json"
+    assert main([*argv, "--output", str(default)]) == 0
+    assert not observed
+    assert "local_model_answer" not in json.loads(default.read_bytes())
+    assert main([*argv, "--local-model-excerpts"]) == 1
+    assert not observed
+
+    new = tmp_path / "model.json"
+    assert main([*argv, "--local-model-excerpts", "--output", str(new)]) == 0
+    assert len(observed) == 1
+    answer = json.loads(new.read_bytes())
+    deterministic = json.loads(default.read_bytes())
+    assert answer["questions"] == deterministic["questions"]
+    assert answer["local_model_answer"]["status"] == "model_selected_source_excerpts"
+    citation = answer["local_model_answer"]["citations"][0]
+    assert citation["sha256"] == digest(revised.read_bytes())
+    assert citation["page"] == 1 and "20 June" in citation["quote"]
+
+    async def unavailable(*_):
+        raise GroundedAnswerUnavailable("test provider unavailable")
+
+    monkeypatch.setattr(grounded_answer, "_ollama_select", unavailable)
+    fallback = tmp_path / "fallback.json"
+    assert main([*argv, "--local-model-excerpts", "--output", str(fallback)]) == 0
+    result = json.loads(fallback.read_bytes())
+    assert result["questions"] == deterministic["questions"]
+    assert result["local_model_answer"]["citations"] == []
+    assert result["local_model_answer"]["status"] == (
+        "deterministic_fallback_model_unavailable_or_invalid"
+    )

@@ -66,6 +66,19 @@ def _permitted_browser_context(scope: dict) -> bool:
 class CompareBodyLimit:
     """Pure ASGI guard for POST /api/compare, per application process."""
 
+    path = "/api/compare"
+    upload_kind = "comparison uploads"
+    upload_label = "Comparison upload"
+    origin_description = "PDF comparison"
+
+    @staticmethod
+    def body_bytes_limit() -> int:
+        return MAX_COMPARE_BODY_BYTES
+
+    @staticmethod
+    def active_limit() -> int:
+        return MAX_ACTIVE_COMPARE_REQUESTS
+
     def __init__(self, app):
         self.app = app
         self._active = 0
@@ -83,7 +96,7 @@ class CompareBodyLimit:
     async def __call__(self, scope, receive, send) -> None:
         if (
             scope["type"] != "http"
-            or scope.get("path") != "/api/compare"
+            or scope.get("path") != self.path
             or scope.get("method", "").upper() != "POST"
         ):
             await self.app(scope, receive, send)
@@ -97,7 +110,7 @@ class CompareBodyLimit:
                 receive,
                 send,
                 status=403,
-                detail="Browser origin is not permitted for PDF comparison",
+                detail=f"Browser origin is not permitted for {self.origin_description}",
             )
             return
 
@@ -108,9 +121,9 @@ class CompareBodyLimit:
             await self._reject(scope, receive, send, status=400, detail="Invalid Content-Length")
             return
         declared_length = int(lengths[0]) if lengths else None
-        if declared_length is not None and declared_length > MAX_COMPARE_BODY_BYTES:
+        if declared_length is not None and declared_length > self.body_bytes_limit():
             await self._reject(
-                scope, receive, send, status=413, detail="Comparison upload is too large"
+                scope, receive, send, status=413, detail=f"{self.upload_label} is too large"
             )
             return
 
@@ -118,7 +131,7 @@ class CompareBodyLimit:
         # Requests above the per-process budget are rejected immediately,
         # rather than retaining another unbounded set of waiting upload bodies.
         with self._active_lock:
-            accepted = self._active < MAX_ACTIVE_COMPARE_REQUESTS
+            accepted = self._active < self.active_limit()
             if accepted:
                 self._active += 1
         if not accepted:
@@ -127,7 +140,7 @@ class CompareBodyLimit:
                 receive,
                 send,
                 status=503,
-                detail="Too many simultaneous comparison uploads",
+                detail=f"Too many simultaneous {self.upload_kind}",
             )
             return
         try:
@@ -173,7 +186,7 @@ class CompareBodyLimit:
                         receive,
                         send,
                         status=408,
-                        detail="Comparison upload took too long",
+                        detail=f"{self.upload_label} took too long",
                     )
                     return
                 try:
@@ -184,7 +197,7 @@ class CompareBodyLimit:
                         receive,
                         send,
                         status=408,
-                        detail="Comparison upload took too long",
+                        detail=f"{self.upload_label} took too long",
                     )
                     return
                 if message["type"] == "http.disconnect":
@@ -200,13 +213,13 @@ class CompareBodyLimit:
                     return
                 body = message.get("body", b"")
                 total += len(body)
-                if total > MAX_COMPARE_BODY_BYTES:
+                if total > self.body_bytes_limit():
                     await self._reject(
                         scope,
                         receive,
                         send,
                         status=413,
-                        detail="Comparison upload is too large",
+                        detail=f"{self.upload_label} is too large",
                     )
                     return
                 try:
