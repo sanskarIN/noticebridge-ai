@@ -71,7 +71,7 @@
 .paper-workspace :is(.showcase-provenance, .review-next, .review-priorities, .coverage-report, .table-review-panel,
   .ocr-option, .ocr-recovery, .comparison-pending, .chat-boundary, .chat-fulltext, .citation-audit,
   .batch-note, .batch-guide-steps li, .batch-source-slot, .batch-page-panel, .value-changes, .impact-summary,
-  .workflow-step.current, .workflow-step.complete, .upload-card.has-file) {
+  .workflow-step.current, .workflow-step.complete, .upload-card.has-file, .ai-feedback) {
   color: var(--ink); background: var(--panel); border-color: var(--line); border-radius: .25rem;
 }
 .paper-workspace :is(.finding, .coverage-documents, .review-filters, .review-restore, .upload-card,
