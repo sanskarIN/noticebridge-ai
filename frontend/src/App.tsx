@@ -1,5 +1,7 @@
 import CoverageReview, { type CoveragePage, type SelectedOcrPages } from './CoverageReview';
 import ChatWorkbench from './ChatWorkbench';
+import './comparison-workspace.css';
+import { useWorkspaceAppearance } from './ThemeMenu';
 import ReviewFindings from './ReviewFindings';
 import ReviewRestore from './ReviewRestore';
 import type { DocumentRole, Evidence, Report } from './comparison';
@@ -29,8 +31,8 @@ const WORKFLOW_STEPS = [
   { name: 'Review', detail: 'Check source pages before acting.' },
 ] as const;
 const t = {
-  title: 'Know when a notice changes.',
-  detail: 'Compare two PDFs, see which deadlines and requirements changed, and open the exact source passages before you act.',
+  title: 'Compare two notices',
+  detail: 'See what changed in deadlines, fees, and requirements. Check each finding against the original PDF page.',
   original: 'Original notice', revised: 'Updated notice', drop: 'Select a PDF (up to 10 MiB)',
   comparisonHeading: 'Document comparison', replaceFile: '↻ Replace', browseFile: '+ Browse file',
   button: 'Compare documents', comparing: 'Comparing source passages…',
@@ -124,6 +126,7 @@ async function requestComparison(
 }
 
 export default function App() {
+  const appearance = useWorkspaceAppearance();
   const [original, setOriginal] = useState<File | null>(null);
   const [revised, setRevised] = useState<File | null>(null);
   const [report, setReport] = useState<Report | null>(null);
@@ -382,7 +385,7 @@ export default function App() {
   const reviewableCount = report?.checklist.length ?? 0;
   const reviewedCount = report?.checklist.filter(item => checked.has(item.finding_id)).length ?? 0;
 
-  return <div className="app-shell">
+  return <div className="app-shell comparison-shell" data-theme={appearance.mode} style={appearance.style}>
     <a className="skip-link" href="#main-content">Skip to main content</a>
     <header className="topbar" inert={Boolean(activePreview)}>
       <div className="brand"><span className="brand-mark">N<span>↗</span></span><span>NoticeBridge <b>AI</b></span></div>
@@ -391,37 +394,54 @@ export default function App() {
         <a href="?view=batch">Batch review</a>
         <a className="repo-link" href="https://github.com/sanskarIN/noticebridge-ai">View source code</a>
       </nav>
+      {appearance.controls}
     </header>
     <main id="main-content" tabIndex={-1} inert={Boolean(activePreview)}>
-      <section className="hero" id="try-example">
-        <p className="hero-eyebrow"><span aria-hidden="true" className="hero-eyebrow-dot" />Evidence-first document review</p>
-        <h1>{t.title}</h1>
-        <p className="hero-copy">{t.detail}</p>
-        <div className="showcase-actions">
-          <button type="button" className="primary-button" disabled={pending} onClick={startDemo}>
-            {pending && !report && comparisonSource !== 'live_upload' ? 'Loading example…' : 'Try a fictional notice'}
-            <span aria-hidden="true">→</span>
-          </button>
-          {!SHOWCASE_ONLY && <a href="#upload-notices">Compare your own PDFs</a>}
-          <a href="?view=batch">Inspect saved batch</a>
-          {pending && comparisonSource !== 'live_upload' &&
-            <button type="button" className="cancel-button" onClick={cancelComparison}>
-              Cancel example
-            </button>}
+      {appearance.editor}
+      <section className="comparison-intro" id="try-example" aria-labelledby="comparison-title">
+        <div className="comparison-intro-copy">
+          <p className="comparison-mode">{SHOWCASE_ONLY ? 'Fictional showcase' : 'Document workspace'}</p>
+          <h1 id="comparison-title">{t.title}</h1>
+          <p>{t.detail}</p>
+          <div className="comparison-demo">
+            <button type="button" className="comparison-sample" disabled={pending} onClick={startDemo}>
+              {pending && !report && comparisonSource !== 'live_upload' ? 'Loading example…' : 'Try a fictional notice'}
+            </button>
+            <p>{SHOWCASE_ONLY ? 'No uploads in this showcase.' : 'No files needed for the example.'}</p>
+            {pending && comparisonSource !== 'live_upload' &&
+              <button type="button" className="cancel-button" onClick={cancelComparison}>
+                Cancel example
+              </button>}
+          </div>
         </div>
-        <p className="showcase-intro">
-          {SHOWCASE_ONLY
-            ? 'Explore a saved comparison of two fictional notices, including the source PDFs.'
-            : 'See how a moved deadline, a changed fee, and an ambiguous date appear in a live comparison.'}
-        </p>
+        <figure className="evidence-glimpse">
+          <figcaption>
+            <span className="glimpse-index" aria-hidden="true">↳</span>
+            <strong>The evidence trail</strong>
+            <span>Fictional example</span>
+          </figcaption>
+          <div className="glimpse-pair">
+            <div className="glimpse-sheet">
+              <span>Original · page 1</span>
+              <span>Application deadline</span>
+              <del>13 December 2026</del>
+            </div>
+            <span className="glimpse-arrow" aria-hidden="true">→</span>
+            <div className="glimpse-sheet glimpse-update">
+              <span>Updated · page 1</span>
+              <span>Application deadline</span>
+              <ins>19 December 2026</ins>
+            </div>
+          </div>
+          <p>Every finding links back to its source.</p>
+        </figure>
         {(SHOWCASE_ONLY || comparisonSource === 'live_demo') && pending && !report &&
-          <p role="status" className="showcase-intro">Loading the fictional notices and evidence…</p>}
+          <p role="status" className="comparison-intro-status">Loading the fictional notices and evidence…</p>}
         {SHOWCASE_ONLY && error && <p role="alert" className="error-banner">{error}</p>}
       </section>
       {!SHOWCASE_ONLY && <section id="upload-notices" className="workspace" aria-label="PDF comparison workspace">
         <div className="section-heading"><h2>{t.comparisonHeading}</h2></div>
-        <p className="workspace-guide">Start with the original and revised PDFs. Each change of
-          source or processing options clears earlier evidence so you never export stale findings.</p>
+        <p className="workspace-guide">Add the original notice first and the updated notice second.</p>
         <ol className="workflow-steps" aria-label="Comparison workflow">
           {WORKFLOW_STEPS.map((step, index) => {
             const number = index + 1;
@@ -500,24 +520,6 @@ export default function App() {
             </button>
             <p>Changes are always described from the original notice to the updated notice.</p>
           </div>}
-          <label className="ocr-option"><input type="checkbox" checked={enableOcr} onChange={(e) => { clearComparison(); setEnableOcr(e.target.checked); }} /><span><strong>{t.ocr}</strong><small>{t.ocrNote}</small></span></label>
-          <details className="ocr-recovery" ref={ocrRecoveryRef}>
-            <summary>{t.ocrRecovery}</summary>
-            <p id="ocr-recovery-help">{t.ocrRecoveryHelp}</p>
-            <div className="ocr-recovery-fields">
-              {([['original', t.ocrOriginalPages], ['revised', t.ocrRevisedPages]] as const).map(([role, label]) =>
-                <label key={role}>
-                  {label}
-                  <input id={`ocr-${role}-pages`} type="text" value={ocrPages[role]} maxLength={160}
-                    aria-describedby="ocr-recovery-help" autoComplete="off" spellCheck={false}
-                    onChange={event => {
-                      clearComparison();
-                      setOcrPages({ ...ocrPages, [role]: event.target.value });
-                    }} />
-                </label>)}
-            </div>
-          </details>
-          <label className="ocr-option"><input type="checkbox" checked={enableSemantic} onChange={(e) => { clearComparison(); setEnableSemantic(e.target.checked); }} /><span><strong>{t.semantic}</strong><small>{t.semanticNote}</small></span></label>
           <div className="upload-footer">
             <p>{t.note}</p>
             <div className="upload-cta">
@@ -533,6 +535,27 @@ export default function App() {
             Processing the selected documents. You can cancel without clearing the files.
           </p>}
           {error && !report && <p role="alert" className="error-banner">{error}</p>}
+          <section className="comparison-options" aria-labelledby="processing-options">
+            <h3 id="processing-options">Processing options</h3>
+            <label className="ocr-option"><input type="checkbox" checked={enableOcr} onChange={(e) => { clearComparison(); setEnableOcr(e.target.checked); }} /><span><strong>{t.ocr}</strong><small>{t.ocrNote}</small></span></label>
+            <details className="ocr-recovery" ref={ocrRecoveryRef}>
+              <summary>{t.ocrRecovery}</summary>
+              <p id="ocr-recovery-help">{t.ocrRecoveryHelp}</p>
+              <div className="ocr-recovery-fields">
+                {([['original', t.ocrOriginalPages], ['revised', t.ocrRevisedPages]] as const).map(([role, label]) =>
+                  <label key={role}>
+                    {label}
+                    <input id={`ocr-${role}-pages`} type="text" value={ocrPages[role]} maxLength={160}
+                      aria-describedby="ocr-recovery-help" autoComplete="off" spellCheck={false}
+                      onChange={event => {
+                        clearComparison();
+                        setOcrPages({ ...ocrPages, [role]: event.target.value });
+                      }} />
+                  </label>)}
+              </div>
+            </details>
+            <label className="ocr-option"><input type="checkbox" checked={enableSemantic} onChange={(e) => { clearComparison(); setEnableSemantic(e.target.checked); }} /><span><strong>{t.semantic}</strong><small>{t.semanticNote}</small></span></label>
+          </section>
         </form>
       </section>}
       {report && <section className="results" aria-labelledby="results-heading">
@@ -646,6 +669,13 @@ export default function App() {
         </div>
       </section>
     </div>}
-    <footer inert={Boolean(activePreview)}><span>NoticeBridge AI · Open-source / Apache-2.0</span><span>Understand change. Verify evidence.</span></footer>
+    <footer inert={Boolean(activePreview)}>
+      <span>NoticeBridge AI · Open-source / Apache-2.0</span>
+      <nav className="trust-footer-links" aria-label="Site information">
+        <a href="./about.html">About</a>
+        <a href="./privacy.html">Privacy &amp; Data Handling</a>
+      </nav>
+      <span>Understand change. Verify evidence.</span>
+    </footer>
   </div>;
 }

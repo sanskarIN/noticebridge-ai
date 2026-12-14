@@ -415,3 +415,13 @@
 @media (min-width: 721px) and (max-width: 980px) {
   .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+.trust-footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem 1rem;
+}
+.trust-footer-links a {
+  color: #acd9ff;
+  text-underline-offset: .18em;
+}

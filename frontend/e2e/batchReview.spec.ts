@@ -94,7 +94,7 @@ test('navigation opens a local workspace and returns to the comparison', async (
   await page.getByRole('link', { name: 'Inspect saved batch' }).click();
   await expect(page.getByRole('heading', { name: 'Inspect a saved batch' })).toBeVisible();
   await page.getByRole('link', { name: 'Return to comparison' }).click();
-  await expect(page.getByRole('heading', { name: 'Know when a notice changes.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Compare two notices' })).toBeVisible();
 });
 
 test('loads a complete index and checks local manifest and report without API', async ({ page }) => {

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="description" content="What NoticeBridge AI helps people review, and what it cannot verify." />
+    <meta http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'" />
+    <title>About | NoticeBridge AI</title>
+    <link rel="stylesheet" href="./src/trust-pages.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#content">Skip to content</a>
+    <header class="site-header">
+      <a href="./index.html">NoticeBridge AI</a>
+      <nav aria-label="Site information">
+        <a href="./about.html" aria-current="page">About</a>
+        <a href="./privacy.html">Privacy &amp; Data Handling</a>
+      </nav>
+    </header>
+    <main id="content" tabindex="-1">
+      <h1>About NoticeBridge AI</h1>
+      <p>NoticeBridge AI is an open-source prototype for comparing two versions of a notice.
+        It helps reviewers find changes and check the source text behind them.</p>
+      <h2>What you can do</h2>
+      <p>Use the fictional showcase to inspect sample notices, review flagged differences, and trace
+        evidence to source pages. In the local development interface, you can compare supported PDFs
+        using the local service. Some browser tools let you inspect and export existing reports
+        without running a comparison.</p>
+      <h2>What it cannot verify</h2>
+      <p class="callout">NoticeBridge is not an issuing authority. It cannot establish which version
+        is official, confirm personal eligibility, or guarantee that every change was detected.
+        Check consequential dates, fees and requirements with the issuing organization.</p>
+      <p>Look over the extracted text and source highlights before relying on a finding. A missing
+        result does not prove that a notice lacks a requirement. OCR errors and incomplete extraction
+        can hide or distort text.</p>
+      <h2>Project source</h2>
+      <p>The application source is available under the Apache License 2.0 in the
+        <a href="https://github.com/sanskarIN/noticebridge-ai">NoticeBridge AI repository</a>.
+        Do not include documents or personal information in public issue reports.</p>
+    </main>
+    <footer class="site-footer"><a href="./index.html">Back to NoticeBridge</a></footer>
+  </body>
+</html>

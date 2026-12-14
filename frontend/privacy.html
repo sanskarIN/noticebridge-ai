@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="description" content="How NoticeBridge handles documents and reports in each mode." />
+    <meta http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'" />
+    <title>Privacy &amp; Data Handling | NoticeBridge AI</title>
+    <link rel="stylesheet" href="./src/trust-pages.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#content">Skip to content</a>
+    <header class="site-header">
+      <a href="./index.html">NoticeBridge AI</a>
+      <nav aria-label="Site information">
+        <a href="./about.html">About</a>
+        <a href="./privacy.html" aria-current="page">Privacy &amp; Data Handling</a>
+      </nav>
+    </header>
+    <main id="content" tabindex="-1">
+      <h1>Privacy &amp; Data Handling</h1>
+      <p class="callout">The way your files are handled depends on the mode you use.
+        Do not send confidential documents to an unfamiliar or publicly hosted comparison service.</p>
+      <h2>Fictional showcase</h2>
+      <p>This static build loads bundled fictional PDFs and a precomputed report. It does not offer
+        live PDF upload or send a comparison request to the NoticeBridge backend. Loading the page
+        and its assets still contacts the web host. If hosted on GitHub Pages, GitHub says it logs
+        visitor IP addresses for security. See
+        <a href="https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages">GitHub Pages documentation</a>
+        and the
+        <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub Privacy Statement</a>.</p>
+      <h2>Local browser review tools</h2>
+      <p>PDF preview reads the selected file in the browser. Tools that open an existing review
+        or a chat-evidence export use the selected local file; opening a preview is not the same
+        as clicking Compare. The review journal and comparison-drift tools hold working data
+        in the page session; save an export explicitly if you need to keep it after leaving.</p>
+      <h2>Local development service</h2>
+      <p>When you click Compare in the development workspace, the browser sends both PDFs and
+        selected options to its configured API. In the standard local setup, the backend runs
+        on this computer. The application does not include durable storage for these API
+        uploads, but multipart processing can temporarily write files to the operating system's
+        temporary directory. This is not a guarantee about logs, temporary-file retention,
+        backups, browser history, or another operator's deployment.</p>
+      <h2>Optional local model</h2>
+      <p>If you enable semantic assistance, the backend can send extracted candidate passages to a
+        separately configured Ollama process on this computer. It does not send the PDFs to that
+        model endpoint. The model process is a separate service and its configuration matters.
+        Leave semantic assistance off if you do not want it to receive extracted text.</p>
+      <h2>Appearance preference</h2>
+      <p>The comparison workspace can remember your selected theme and custom colors in browser
+        local storage. It stores color values and the theme name only, not document contents or
+        questions, and does not send this preference to the comparison API.</p>
+      <h2>Downloaded reports and copies</h2>
+      <p>Exports can contain filenames, quoted notice text, reviewer notes, or details from your
+        review. Downloads and imported files remain wherever you save them; clearing browser
+        data does not remove those copies. Review the contents before sharing and manage the
+        saved files separately.</p>
+    </main>
+    <footer class="site-footer"><a href="./index.html">Back to NoticeBridge</a></footer>
+  </body>
+</html>

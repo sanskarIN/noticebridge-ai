@@ -74,6 +74,6 @@ test('static GitHub Pages-style batch inspector reads a local partial index with
     .toBeLessThanOrEqual(321);
 
   await page.getByRole('link', { name: 'Return to comparison' }).click();
-  await expect(page.getByRole('heading', { name: 'Know when a notice changes.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Compare two notices' })).toBeVisible();
   expect(apiCalls).toEqual([]);
 });
