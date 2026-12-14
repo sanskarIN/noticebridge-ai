@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Document chat · NoticeBridge</title>
+  <link rel="stylesheet" href="/experimental/document-chat.css">
+  <script src="/experimental/document-chat.js" defer></script>
+</head>
+<body>
+  <header>NoticeBridge <span>Private test workspace</span></header>
+  <main>
+    <aside aria-labelledby="sources-title">
+      <p class="eyebrow">01 / Sources</p>
+      <h1 id="sources-title">Document chat</h1>
+      <p>Select documents for this session. Use fictional or trusted files in this local preview.</p>
+      <label for="files">Choose source files</label>
+      <input type="file" id="files" multiple accept=".txt,.md,.markdown,.csv" aria-describedby="formats">
+      <p id="formats">TXT, Markdown and CSV. Up to 8 files, 2 MiB each and 4 MiB in total.</p>
+      <ol id="source-list"></ol>
+      <button type="button" id="clear" class="secondary">Clear documents and chat</button>
+    </aside>
+    <section class="conversation" aria-labelledby="chat-title">
+      <div class="top"><p class="eyebrow">02 / Questions and evidence</p><h2 id="chat-title">Ask your documents</h2>
+      <p>Answers cite an explicit closing time when supported. Other questions retrieve exact excerpts, not generated answers. Prior turns are not used to guess what you mean.</p></div>
+      <p id="status" role="status">Choose source files before asking.</p>
+      <ol id="thread" role="log" aria-label="Document questions and source results"></ol>
+      <form id="ask">
+        <label for="question">Your question</label>
+        <textarea id="question" rows="2" required maxlength="512"
+          placeholder="What time do applications close?"></textarea>
+        <div class="actions">
+          <small>Evidence may be incomplete. Verify against the original.</small>
+          <button id="send" type="submit">Send question</button>
+        </div>
+      </form>
+    </section>
+  </main>
+</body>
+</html>

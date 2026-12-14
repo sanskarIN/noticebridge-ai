@@ -1,5 +1,7 @@
 """Opt-in local ASGI app for request-only lexical evidence over uploaded text."""
 
+import os
+import re
 import unicodedata
 from pathlib import Path
 
@@ -11,14 +13,17 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.responses import FileResponse, JSONResponse
 
 from .body_limit import SECURITY_RESPONSE_HEADERS, CompareBodyLimit
+from .corpus_pdf import MAX_PDF_DOCUMENTS, PdfWorkerUnavailable, search_pdf_corpus
 from .corpus_search_cli import (
     MAX_CORPUS_BYTES,
     MAX_DOCUMENTS,
     CorpusSource,
     SearchError,
+    _query_terms,
     search_corpus,
 )
 from .document_ingestion import MAX_SOURCE_BYTES, IngestionError
+from .pdf_closing_time import inspect_closing_time
 
 SUPPORTED_SUFFIXES = frozenset({"txt", "md", "markdown", "csv"})
 BIDI_FORMAT = frozenset({"LRE", "RLE", "LRO", "RLO", "PDF", "LRI", "RLI", "FSI", "PDI"})
@@ -42,8 +47,37 @@ class CorpusBodyLimit(CompareBodyLimit):
         return MAX_ACTIVE_UPLOADS
 
 
+class LocalDocumentChatLimit(CorpusBodyLimit):
+    path = "/api/experimental/document-chat"
+
+    async def __call__(self, scope, receive, send):
+        if scope.get("type") == "http" and scope.get("path") == self.path:
+            headers = scope.get("headers", [])
+            hosts = [v for k, v in headers if k.lower() == b"host"]
+            origins = [v for k, v in headers if k.lower() == b"origin"]
+            client = scope.get("client")
+            if (
+                len(hosts) != 1 or hosts[0] not in LOCAL_CHAT_HOSTS
+                or not client or client[0] not in {"127.0.0.1", "::1"}
+                or (origins and origins != [b"http://" + hosts[0]])
+            ):
+                await self._reject(
+                    scope, receive, send, status=403, detail="Local document chat only.",
+                )
+                return
+        await super().__call__(scope, receive, send)
+
+
+LOCAL_CHAT_HOSTS = {b"127.0.0.1:8000", b"localhost:8000"}
+
+
+def _trusted_pdf_preview() -> bool:
+    return os.environ.get("NOTICEBRIDGE_TRUSTED_PDF_PREVIEW") == "1"
+
+
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(CorpusBodyLimit)
+app.add_middleware(LocalDocumentChatLimit)
 
 
 @app.middleware("http")
@@ -86,7 +120,7 @@ async def demo_styles(request: Request):
     return _demo_asset(request, "corpus.css", "text/css")
 
 
-def _source_name(name: str | None) -> str:
+def _source_name(name: str | None, *, allow_pdf: bool = False) -> str:
     if (
         not name
         or len(name) > 200
@@ -95,12 +129,15 @@ def _source_name(name: str | None) -> str:
     ):
         raise HTTPException(422, "Invalid upload display name.")
     stem, dot, suffix = name.rpartition(".")
-    if not dot or not stem.strip() or suffix.lower() not in SUPPORTED_SUFFIXES:
+    allowed = SUPPORTED_SUFFIXES | {"pdf"} if allow_pdf else SUPPORTED_SUFFIXES
+    if not dot or not stem.strip() or suffix.lower() not in allowed:
         raise HTTPException(415, "Only TXT, Markdown and CSV uploads are supported.")
     return name
 
 
-async def _read_uploads(request: Request) -> tuple[str, tuple[CorpusSource, ...]]:
+async def _read_uploads(
+    request: Request, *, allow_pdf: bool = False,
+) -> tuple[str, tuple[CorpusSource, ...]]:
     if request.headers.get("content-type", "").split(";", 1)[0].strip().lower() != (
         "multipart/form-data"
     ):
@@ -120,7 +157,10 @@ async def _read_uploads(request: Request) -> tuple[str, tuple[CorpusSource, ...]
             or not all(isinstance(upload, UploadFile) for upload in files)
         ):
             raise HTTPException(422, BAD_FORM)
-        names = [_source_name(upload.filename) for upload in files]
+        names = [_source_name(upload.filename, allow_pdf=allow_pdf) for upload in files]
+        pdf_count = sum(name.lower().endswith(".pdf") for name in names)
+        if pdf_count and (pdf_count != len(names) or pdf_count > MAX_PDF_DOCUMENTS):
+            raise HTTPException(415, "Select one or two PDFs without mixing formats.")
         sources = []
         remaining = MAX_CORPUS_BYTES
         for name, upload in zip(names, files, strict=True):
@@ -145,4 +185,54 @@ async def corpus_search(request: Request):
         raise HTTPException(code, "Unsupported or invalid document content.") from None
     except SearchError:
         raise HTTPException(422, "Invalid or over-limit corpus or question.") from None
+    return JSONResponse(result)
+
+
+@app.get("/experimental/document-chat")
+async def document_chat_page(request: Request):
+    return _demo_asset(request, "document-chat.html", "text/html")
+
+
+@app.get("/experimental/document-chat.js")
+async def document_chat_script(request: Request):
+    return _demo_asset(request, "document-chat.js", "text/javascript")
+
+
+@app.get("/experimental/document-chat.css")
+async def document_chat_styles(request: Request):
+    return _demo_asset(request, "document-chat.css", "text/css")
+
+
+@app.get("/experimental/document-chat/config")
+async def document_chat_config(request: Request):
+    if (
+        request.headers.get("host") not in DEMO_HOSTS
+        or request.client is None or request.client.host not in {"127.0.0.1", "::1"}
+    ):
+        raise HTTPException(404, "Not found.")
+    return {"trusted_pdf_preview": _trusted_pdf_preview()}
+
+
+@app.post(LocalDocumentChatLimit.path)
+async def document_chat_turn(request: Request):
+    question, sources = await _read_uploads(request, allow_pdf=_trusted_pdf_preview())
+    # Recognize only the verified time-of-day question. Do not treat a date-only
+    # question, an inferred follow-up, or an applicant-specific question as equal.
+    requested_time = re.fullmatch(
+        r"(?:what time do applications close|what is the application closing time)[?.]?",
+        question.strip(), re.IGNORECASE | re.ASCII,
+    )
+    try:
+        _query_terms(question)  # Apply the same bounds to every chat mode.
+        if sources[0].filename.lower().endswith(".pdf"):
+            result = await (
+                run_in_threadpool(inspect_closing_time, sources) if requested_time
+                else run_in_threadpool(search_pdf_corpus, sources, question)
+            )
+        else:
+            result = await run_in_threadpool(search_corpus, sources, question)
+    except (IngestionError, SearchError):
+        raise HTTPException(422, "Invalid or over-limit document or question.") from None
+    except PdfWorkerUnavailable:
+        raise HTTPException(503, "The local PDF reader could not complete this request.") from None
     return JSONResponse(result)
