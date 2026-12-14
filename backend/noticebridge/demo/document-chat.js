@@ -79,7 +79,9 @@ function show(parent, result, sources) {
     append(parent, "h3", "No supported answer");
     append(parent, "p", result.reason === "pdf_text_incomplete"
       ? "The PDF text was incomplete. This preview cannot read scanned or unavailable pages."
-      : "The selected files do not provide a supported answer for this query.");
+      : result.reason === "source_marked_inactive"
+        ? "A selected file marks itself withdrawn, superseded or cancelled. This preview cannot choose the current notice."
+        : "The selected files do not provide a supported answer for this query.");
     return true;
   }
   if (!citations.length) return false;
@@ -88,13 +90,18 @@ function show(parent, result, sources) {
     append(parent, "p", "Related wording is not proof of an answer. Check the source and context.");
   } else if (explicit && result.status === "conflicting_excerpts" && citations.length >= 2) {
     append(parent, "h3", "The sources disagree");
-    append(parent, "p", "No closing time selected. Inspect both cited passages.");
+    append(parent, "p", result.reason === "different_explicit_closing_dates"
+      ? "The passages give different closing dates even though the clock time matches."
+      : "No closing time selected. Inspect both cited passages.");
   } else if (explicit && result.status === "explicit_excerpt") {
     const { clock, zone_as_printed: zone } = result.reported_time ?? {};
     if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(clock) ||
         (zone !== null && !/^(IST|GMT|UTC)$/.test(zone))) return false;
     append(parent, "h3", "Closing time stated in the selected files");
     append(parent, "p", `${clock}${zone ? " " + zone : " (time zone not stated)"}`);
+    if (result.reason === "clock_only_missing_date") {
+      append(parent, "p", "The clock times match, but at least one passage gives no closing date.");
+    }
     append(parent, "p", "This does not establish the issuing authority or who the time applies to.");
   } else return false;
 

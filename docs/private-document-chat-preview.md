@@ -24,7 +24,13 @@ For **trusted or synthetic PDFs only**, set
 accepted, not mixed formats. Try “What time do applications close?” with a
 plain text-layer PDF containing a supported explicit line, such as
 “Applications close at 17:00 UTC.” The prototype returns the stated time,
-contrasting quotes, or a reason for abstention. Other queries only retrieve
+contrasting quotes, or a reason for abstention. A standalone source statement
+such as "This notice has been withdrawn." blocks this closing-time decision.
+Known different closing dates are shown as a disagreement even when the clock
+times match. If one passage leaves the date out, the preview only reports the
+shared clock time and flags the missing date.
+The rule does not infer notice status from other wording or confirm that any
+unmarked file is authoritative or current. Other queries only retrieve
 lexical excerpts. Scans and incomplete pages are not read; no OCR is invoked.
 The native PDF worker is bounded but is **not an OS sandbox** and does not
 make untrusted PDF uploads safe. Do not bind publicly or reverse proxy this

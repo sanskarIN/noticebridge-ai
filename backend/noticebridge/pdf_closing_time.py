@@ -31,16 +31,27 @@ _RELATED = re.compile(
     r"|\b(?:clos\w*|deadline|cutoff)\b.*\b(?:applications?|submissions?)\b",
     re.I | re.ASCII,
 )
+# Deliberately accept only standalone, self-referential status statements.
+# Relevance or retrieval scores cannot override a marked inactive source.
+_INACTIVE = re.compile(
+    r"this (?:notice|document) (?:is|has been) "
+    r"(?:withdrawn|superseded|cancelled|canceled)\.?",
+    re.ASCII | re.I,
+)
 
 
-def _explicit_time(text: str) -> tuple[int, int, str | None] | None:
+Clock = tuple[int, int, str | None]
+
+
+def _explicit_time(text: str) -> tuple[Clock, date | None] | None:
     match = _LABEL.fullmatch(text) or _SENTENCE.fullmatch(text)
     if not match:
         return None
     part = match.groupdict()
+    stated_date = None
     if part.get("year"):
         try:
-            date(int(part["year"]), _MONTHS[part["month"].lower()], int(part["day"]))
+            stated_date = date(int(part["year"]), _MONTHS[part["month"].lower()], int(part["day"]))
         except (KeyError, ValueError):
             return None
     hour = int(part["hour"])
@@ -51,7 +62,8 @@ def _explicit_time(text: str) -> tuple[int, int, str | None] | None:
         hour = hour % 12 + (12 if meridiem.lower() == "pm" else 0)
     elif len(part["hour"]) != 2 or hour > 23:
         return None
-    return hour, int(part["minute"]), part["zone"].upper() if part["zone"] else None
+    clock = hour, int(part["minute"]), part["zone"].upper() if part["zone"] else None
+    return clock, stated_date
 
 
 def inspect_closing_time(sources: tuple[CorpusSource, ...]) -> dict:
@@ -68,7 +80,12 @@ def inspect_closing_time(sources: tuple[CorpusSource, ...]) -> dict:
     if any(doc.unindexed_pages for doc in docs):
         return {**out, "reason": "pdf_text_incomplete"}
 
-    choices: dict[tuple[int, int, str | None], list[dict]] = {}
+    if any(_INACTIVE.fullmatch(line.text) for doc in docs for line in doc.lines):
+        return {**out, "reason": "source_marked_inactive"}
+
+    choices: dict[Clock, list[dict]] = {}
+    dated_evidence: dict[date, dict] = {}
+    has_undated_time = False
     uncertain = False
     for slot, (source, doc) in enumerate(zip(sources, docs, strict=True), 1):
         seen_on_source = set()
@@ -78,7 +95,13 @@ def inspect_closing_time(sources: tuple[CorpusSource, ...]) -> dict:
                 uncertain |= bool(_RELATED.search(line.text))
                 continue
             if value not in seen_on_source:
-                choices.setdefault(value, []).append(_citation(slot, source, doc, line))
+                clock, stated_date = value
+                citation = _citation(slot, source, doc, line)
+                choices.setdefault(clock, []).append(citation)
+                if stated_date is None:
+                    has_undated_time = True
+                else:
+                    dated_evidence.setdefault(stated_date, citation)
                 seen_on_source.add(value)
         uncertain |= not seen_on_source
     if len(choices) > 1:
@@ -87,11 +110,17 @@ def inspect_closing_time(sources: tuple[CorpusSource, ...]) -> dict:
             **out, "status": "conflicting_excerpts", "reason": "different_explicit_closing_times",
             "citations": [distinct[0][0], distinct[1][0]],
         }
+    if len(dated_evidence) > 1:
+        return {
+            **out, "status": "conflicting_excerpts", "reason": "different_explicit_closing_dates",
+            "citations": list(dated_evidence.values())[:2],
+        }
     if len(choices) != 1 or uncertain:
         return {**out, "reason": "no_unambiguous_explicit_time_in_every_source"}
     (hour, minute, zone), citations = next(iter(choices.items()))
     return {
         **out, "status": "explicit_excerpt",
+        "reason": "clock_only_missing_date" if dated_evidence and has_undated_time else None,
         "reported_time": {"clock": f"{hour:02d}:{minute:02d}", "zone_as_printed": zone},
         "citations": citations,
     }
