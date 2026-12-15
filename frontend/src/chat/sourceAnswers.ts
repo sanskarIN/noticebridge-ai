@@ -1,7 +1,7 @@
 /** Local full-text PDF questions, distinct from comparison-report findings. */
 import type { DocumentRole } from '../comparison';
 import { parseIntent } from './intent.ts';
-import { canonicalTokens, importantTokens, plural, quotedExcerpt, splitTokens } from './language.ts';
+import { canonicalTokens, importantTokens, normalizeText, plural, quotedExcerpt, splitTokens } from './language.ts';
 import type { BrowserSourceIndex, PagePassage } from './pdfText.ts';
 import { tokensForPassage } from './pdfText.ts';
 import type { QueryIntent } from './types';
@@ -40,6 +40,31 @@ const COMMON_QUERY = new Set([
   'change', 'revised', 'original', 'find', 'where', 'which',
 ]);
 
+type FeeScope = 'application' | 'exam' | 'admission' | 'late' | 'late application';
+
+// Match a contiguous fee label, not a pair of words found independently.
+// Longest alternatives keep a late application fee separate from the base fee.
+const FEE_LABEL = /\b(late (?:application|registration)|application|registration|exam(?:ination)?|admission|late) (?:processing )?(?:fees?|charges?)\b/gu;
+
+function feeScopes(text: string): Set<FeeScope> {
+  const scopes = new Set<FeeScope>();
+  for (const match of text.matchAll(FEE_LABEL)) {
+    const label = match[1];
+    if (label === 'registration') scopes.add('application');
+    else if (label === 'examination') scopes.add('exam');
+    else if (label === 'late registration') scopes.add('late application');
+    else if (label === 'application' || label === 'exam' || label === 'admission' ||
+        label === 'late' || label === 'late application') scopes.add(label);
+  }
+  return scopes;
+}
+
+function comparisonFeeScope(intent: QueryIntent): FeeScope | null {
+  if (!intent.comparisonRequested || intent.requestedRole) return null;
+  const scopes = feeScopes(intent.normalized);
+  return scopes.size === 1 ? (scopes.values().next().value ?? null) : null;
+}
+
 export function buildFullTextIndex(source: BrowserSourceIndex): FullTextIndex {
   const entries: PassageEntry[] = [];
   const frequency = new Map<string, number>();
@@ -62,13 +87,16 @@ function tokenWeights(index: FullTextIndex, intent: QueryIntent): Array<[string,
   ]);
 }
 
-function findBestPassages(index: FullTextIndex, intent: QueryIntent, count: number): PagePassage[] {
+function findBestPassages(index: FullTextIndex, intent: QueryIntent, count: number,
+  feeScope: FeeScope | null): PagePassage[] {
   const weights = tokenWeights(index, intent);
   const specific = weights.filter(([token]) => !COMMON_QUERY.has(token));
   const candidates: Array<{ entry: PassageEntry; score: number }> = [];
   for (const entry of index.entries) {
     if (intent.requestedRole && !intent.comparisonRequested &&
         entry.passage.role !== intent.requestedRole) continue;
+    if (feeScope && (!entry.tokens.has('fee') ||
+        !feeScopes(normalizeText(entry.passage.text)).has(feeScope))) continue;
     let score = 0;
     let specificMatches = 0;
     for (const [token, weight] of weights) {
@@ -143,7 +171,8 @@ export function answerFromFullText(index: FullTextIndex, question: string, count
       citations: [], status: 'incomplete', warning: DISCLAIMER,
     };
   }
-  const sourcePassages = findBestPassages(index, intent, Math.max(1, Math.min(10, count)));
+  const feeScope = comparisonFeeScope(intent);
+  const sourcePassages = findBestPassages(index, intent, Math.max(1, Math.min(10, count)), feeScope);
   if (!sourcePassages.length) {
     return {
       heading: 'No matching source passage',
@@ -162,6 +191,9 @@ export function answerFromFullText(index: FullTextIndex, question: string, count
   ];
   if (oneSided) {
     sentences.push('Matching excerpts are shown from only one document. Do not assume the other document lacks this rule or that the rule changed.');
+  }
+  if (feeScope && !oneSided) {
+    sentences.push('Matching fee excerpts do not establish which amount applies. Verify applicant category, dates, and the controlling notice.');
   }
   if (limited) sentences.push('Some source text is unavailable or indexing was limited. This search is not exhaustive.');
   return {
