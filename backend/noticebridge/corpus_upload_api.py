@@ -24,6 +24,7 @@ from .corpus_search_cli import (
 )
 from .document_ingestion import MAX_SOURCE_BYTES, IngestionError
 from .pdf_closing_time import inspect_closing_time
+from .trained_pdf_qa import inspect_trained_pdf
 
 SUPPORTED_SUFFIXES = frozenset({"txt", "md", "markdown", "csv"})
 BIDI_FORMAT = frozenset({"LRE", "RLE", "LRO", "RLO", "PDF", "LRI", "RLI", "FSI", "PDI"})
@@ -73,7 +74,7 @@ class LocalDocumentChatLimit(CorpusBodyLimit):
 
 LOCAL_CHAT_HOSTS = {
     f"{name}:{port}".encode("ascii") for name in ("127.0.0.1", "localhost")
-    for port in (8000, 8189)
+    for port in (8000, 8189, 8190, 8191)
 }
 LOCAL_CHAT_ORIGINS = frozenset(b"http://" + host for host in LOCAL_CHAT_HOSTS)
 LOCAL_CHAT_ASSET_HOSTS = {host.decode("ascii") for host in LOCAL_CHAT_HOSTS}
@@ -226,7 +227,10 @@ async def document_chat_config(request: Request):
         or request.client is None or request.client.host not in {"127.0.0.1", "::1"}
     ):
         raise HTTPException(404, "Not found.")
-    return {"trusted_pdf_preview": _trusted_pdf_preview()}
+    state = {"trusted_pdf_preview": _trusted_pdf_preview()}
+    if os.environ.get("NOTICEBRIDGE_EXPERIMENTAL_OVERVIEW") == "1":
+        state["trained_overview"] = True
+    return state
 
 
 @app.post(LocalDocumentChatLimit.path)
@@ -241,10 +245,12 @@ async def document_chat_turn(request: Request):
     try:
         _query_terms(question)  # Apply the same bounds to every chat mode.
         if sources[0].filename.lower().endswith(".pdf"):
-            result = await (
-                run_in_threadpool(inspect_closing_time, sources) if requested_time
-                else run_in_threadpool(search_pdf_corpus, sources, question)
-            )
+            if requested_time:
+                result = await run_in_threadpool(inspect_closing_time, sources)
+            elif os.environ.get("NOTICEBRIDGE_EXPERIMENTAL_TRAINED_PDF_QA") == "1":
+                result = await run_in_threadpool(inspect_trained_pdf, sources, question)
+            else:
+                result = await run_in_threadpool(search_pdf_corpus, sources, question)
         else:
             result = await run_in_threadpool(search_corpus, sources, question)
     except (IngestionError, SearchError):

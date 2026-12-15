@@ -22,13 +22,14 @@
     </aside>
     <section class="conversation" aria-labelledby="chat-title">
       <div class="top"><p class="eyebrow">02 / Questions and evidence</p><h2 id="chat-title">Ask your documents</h2>
-      <p>Answers cite an explicit closing time when supported. Other questions retrieve exact excerpts, not generated answers. Prior turns are not used to guess what you mean.</p></div>
+      <p id="answer-scope">Answers cite an explicit closing time when supported. Other questions retrieve exact excerpts, not generated answers. Prior turns are not used to guess what you mean.</p></div>
       <p id="status" role="status">Choose source files before asking.</p>
       <ol id="thread" role="log" aria-label="Document questions and source results"></ol>
       <form id="ask">
         <label for="question">Your question</label>
         <textarea id="question" rows="2" required maxlength="512"
           placeholder="What time do applications close?"></textarea>
+        <button type="button" id="overview-example" class="secondary" hidden>Use an overview question</button>
         <div class="actions">
           <small>Evidence may be incomplete. Verify against the original.</small>
           <button id="send" type="submit">Send question</button>

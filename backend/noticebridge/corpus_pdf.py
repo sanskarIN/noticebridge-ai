@@ -37,7 +37,9 @@ MAX_PDF_TEXT_BYTES = 64 * 1024
 MAX_PDF_WORKER_OUTPUT = 256 * 1024
 PDF_WORKER_SECONDS = 10
 PDF_CITATION_SCHEMA = "noticebridge-pdf-line-citation-v1"
-WORKER_SCHEMA = "noticebridge-native-pdf-lines-v1"
+WORKER_SCHEMA = "noticebridge-native-pdf-lines-v2"
+LAYOUT_UNITS_PER_POINT = 8
+_MAX_LAYOUT_POINT = 100_000
 
 
 class PdfWorkerUnavailable(RuntimeError):
@@ -49,6 +51,7 @@ class PdfLine:
     page: int
     line: int
     text: str
+    origin: tuple[int, int] | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -69,6 +72,21 @@ def _checked_source(source: bytes) -> None:
         raise IngestionError("source_size", "PDF must be nonempty and at most 2 MiB.")
     if not source.lstrip().startswith(b"%PDF-"):
         raise IngestionError("format", "The file is not a recognized PDF.")
+
+
+def _layout_origin(x: float, y: float) -> tuple[int, int] | None:
+    # Fixed-point coordinates keep the worker protocol compact and bounded.
+    if (x, y) == (0, 0) or not all(abs(v) <= _MAX_LAYOUT_POINT for v in (x, y)):
+        return None
+    return round(x * LAYOUT_UNITS_PER_POINT), round(y * LAYOUT_UNITS_PER_POINT)
+
+
+def _valid_layout_origin(value: object) -> bool:
+    return value is None or (
+        type(value) is list and len(value) == 2
+        and all(type(n) is int and abs(n) <= _MAX_LAYOUT_POINT * LAYOUT_UNITS_PER_POINT
+                for n in value)
+    )
 
 
 def _native_lines(source: bytes) -> dict:
@@ -100,7 +118,10 @@ def _native_lines(source: bytes) -> dict:
                 page_status.append("no_native_text")
             else:
                 page_status.append("native_text")
-                lines.extend((page.number + 1, line.order + 1, line.text) for line in content)
+                lines.extend(
+                    (page.number + 1, line.order + 1, line.text, _layout_origin(line.x, line.y))
+                    for line in content
+                )
                 text_size += page_size
                 continue
             page_status.extend(["not_examined"] * (pages - len(page_status)))
@@ -172,21 +193,22 @@ def _decode_worker(raw: bytes, expected_hash: str) -> PdfLines:
     prior_page = prior_line = text_size = 0
     for row in rows:
         if (
-            type(row) is not list or len(row) != 3
+            type(row) is not list or len(row) != 4
             or type(row[0]) is not int or not 1 <= row[0] <= pages
             or type(row[1]) is not int or not 1 <= row[1] <= MAX_PDF_LINES
             or type(row[2]) is not str or not 0 < len(row[2]) <= MAX_PDF_LINE_CHARS
             or row[2] != row[2].strip()
+            or not _valid_layout_origin(row[3])
             or any(ord(ch) < 32 or 0xD800 <= ord(ch) <= 0xDFFF for ch in row[2])
         ):
             raise invalid
-        page, line, value = row
+        page, line, value, origin = row
         if (page, line) not in ((prior_page, prior_line + 1), (prior_page + 1, 1)):
             raise invalid
         text_size += len(value.encode("utf-8"))
         if text_size > MAX_PDF_TEXT_BYTES:
             raise invalid
-        lines.append(PdfLine(page, line, value))
+        lines.append(PdfLine(page, line, value, None if origin is None else (origin[0], origin[1])))
         prior_page, prior_line = page, line
     if prior_page != pages:
         raise invalid

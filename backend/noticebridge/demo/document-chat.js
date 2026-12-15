@@ -8,6 +8,21 @@ const send = document.querySelector("#send");
 const thread = document.querySelector("#thread");
 const status = document.querySelector("#status");
 const clear = document.querySelector("#clear");
+const overviewExample = document.querySelector("#overview-example");
+function enableOverviewExample() {
+  if (!overviewExample) return;
+  document.querySelector("#answer-scope").textContent =
+    "Ask a specific fact or request an overview of one text-based PDF. " +
+    "The local model quotes the source and page. It does not generate a general summary.";
+  overviewExample.hidden = false;
+  overviewExample.addEventListener("click", () => {
+    if (active) return;
+    question.value = "What is in this PDF file?";
+    question.focus();
+    update();
+  });
+}
+
 const MiB = 1024 ** 2;
 const maxTurns = 12;
 let allowPdf = false;
@@ -36,6 +51,7 @@ function update() {
     thread.children.length >= maxTurns;
   files.disabled = active !== null;
   question.disabled = active !== null;
+  if (overviewExample) overviewExample.disabled = active !== null;
 }
 
 function reset() {
@@ -70,7 +86,8 @@ function citation(c, sources) {
 function show(parent, result, sources) {
   const lexical = result?.schema === "noticebridge-lexical-evidence-v1";
   const explicit = result?.schema === "noticebridge-explicit-closing-time-v1";
-  if ((!lexical && !explicit) || !Array.isArray(result.citations) ||
+  const trained = result?.schema === "noticebridge-trained-pdf-evidence-v1";
+  if ((!lexical && !explicit && !trained) || !Array.isArray(result.citations) ||
       result.citations.length > 8) return false;
   const citations = result.citations.map(c => citation(c, sources));
   if (citations.some(c => !c)) return false;
@@ -81,13 +98,36 @@ function show(parent, result, sources) {
       ? "The PDF text was incomplete. This preview cannot read scanned or unavailable pages."
       : result.reason === "source_marked_inactive"
         ? "A selected file marks itself withdrawn, superseded or cancelled. This preview cannot choose the current notice."
-        : "The selected files do not provide a supported answer for this query.");
+        : result.reason === "overview_requires_one_pdf"
+        ? "Select one PDF for a document overview."
+        : result.reason === "overview_unavailable"
+          ? "This preview does not have the trained document overview enabled."
+          : "The selected files do not provide a supported answer for this query.");
     return true;
   }
   if (!citations.length) return false;
   if (lexical && result.status === "excerpts") {
     append(parent, "h3", "Matching excerpts");
     append(parent, "p", "Related wording is not proof of an answer. Check the source and context.");
+  } else if (trained && result.status === "overview") {
+    if (citations.length > 3 || !Array.isArray(result.answers) ||
+        result.answers.length !== citations.length ||
+        result.answers.some((answer, i) => typeof answer !== "string" ||
+          !answer.trim() || !citations[i][1].includes(answer))) return false;
+    append(parent, "h3", "Document overview: quoted passages");
+    const bullets = append(parent, "ul");
+    for (const answer of result.answers) append(bullets, "li", answer);
+    append(parent, "p", "These are model-selected passages, not a complete summary.");
+  } else if (trained && result.status === "answer") {
+    if (citations.length !== 1 || !Array.isArray(result.answers) ||
+        result.answers.length !== 1 || typeof result.answers[0] !== "string" ||
+        !result.answers[0].trim() || !citations[0][1].includes(result.answers[0])) return false;
+    append(parent, "h3", "Excerpt selected by the local model");
+    append(parent, "p", result.answers[0]);
+    append(parent, "p", "Verify the quoted source. This is not authority or applicability verification.");
+  } else if (trained && result.status === "possible_conflict" && citations.length === 2) {
+    append(parent, "h3", "Possible disagreement between sources");
+    append(parent, "p", "No single answer selected. Inspect both passages.");
   } else if (explicit && result.status === "conflicting_excerpts" && citations.length >= 2) {
     append(parent, "h3", "The sources disagree");
     append(parent, "p", result.reason === "different_explicit_closing_dates"
@@ -141,19 +181,40 @@ form.addEventListener("submit", async event => {
   const payload = new FormData();
   payload.set("question", value);
   for (const file of selected) payload.append("files", file);
+  let failed = false;
+  let rejectedStatus = 0;
   try {
     const response = await fetch("/api/experimental/document-chat", {
       method: "POST", body: payload, credentials: "omit", cache: "no-store",
       redirect: "error", signal: controller.signal,
     });
-    if (!response.ok || !show(answer, await response.json(), selected)) {
+    if (active !== controller) return;
+    if (!response.ok) {
+      rejectedStatus = response.status;
+      throw new Error("Request failed");
+    }
+    const result = await response.json();
+    if (active !== controller) return;
+    if (controller.signal.aborted || !show(answer, result, selected)) {
       throw new Error("No valid response");
     }
   } catch {
     if (active === controller) {
+      failed = true;
+      question.value = value;
       answer.replaceChildren();
       append(answer, "h3", "Could not inspect these documents");
-      append(answer, "p", "Check the file type and size or try again with fewer files.");
+      const pdf = selected.some(file => /\.pdf$/i.test(file.name));
+      const detail = controller.signal.aborted
+        ? "The preview timed out while inspecting the selected files."
+        : rejectedStatus === 422 && pdf
+          ? "Check that the PDF opens without a password, has selectable text, and is no more than 12 pages and 2 MiB."
+          : rejectedStatus === 413
+            ? "The selected files exceed the preview's upload limit."
+            : rejectedStatus === 503
+              ? "The local file reader could not finish. Try again with one small document."
+              : "The preview did not return usable evidence. No answer was shown.";
+      append(answer, "p", detail);
     }
   } finally {
     clearTimeout(deadline);
@@ -161,7 +222,8 @@ form.addEventListener("submit", async event => {
       active = null;
       status.textContent = thread.children.length >= maxTurns
         ? "Session limit reached. Clear the conversation to ask more."
-        : "Done. Ask another question or inspect the evidence.";
+        : failed ? "Your question is ready to retry."
+          : "Done. Ask another question or inspect the evidence.";
       update();
       if (!question.disabled) question.focus();
     }
@@ -173,6 +235,7 @@ fetch("/experimental/document-chat/config", {cache:"no-store", credentials:"omit
   .then(config => {
     if (config?.trusted_pdf_preview !== true) return;
     allowPdf = true;
+    if (config.trained_overview === true) enableOverviewExample();
     files.accept += ",.pdf";
     document.querySelector("#formats").textContent +=
       " Trusted PDF preview is enabled: one or two PDFs, without mixing formats.";

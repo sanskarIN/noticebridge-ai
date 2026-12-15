@@ -8,7 +8,14 @@ import re
 from datetime import date
 from pathlib import Path
 
-from .corpus_pdf import MAX_PDF_DOCUMENTS, PdfWorkerUnavailable, _citation, _read_pdf_corpus
+from .corpus_pdf import (
+    LAYOUT_UNITS_PER_POINT,
+    MAX_PDF_DOCUMENTS,
+    PdfLine,
+    PdfWorkerUnavailable,
+    _citation,
+    _read_pdf_corpus,
+)
 from .corpus_search_cli import CorpusSource, SearchError, _read_sources
 from .document_ingestion import IngestionError
 
@@ -34,10 +41,40 @@ _RELATED = re.compile(
 # Deliberately accept only standalone, self-referential status statements.
 # Relevance or retrieval scores cannot override a marked inactive source.
 _INACTIVE = re.compile(
-    r"this (?:notice|document) (?:is|has been) "
-    r"(?:withdrawn|superseded|cancelled|canceled)\.?",
+    r"this (?:notice|document) (?:"
+    r"(?:is|was|has been) (?:withdrawn|superseded|cancelled|canceled|revoked|rescinded)"
+    r"|is no longer (?:valid|in effect))\.?",
     re.ASCII | re.I,
 )
+
+
+def _looks_like_wrap(first: PdfLine, second: PdfLine) -> bool:
+    if (
+        first.page != second.page or first.line + 1 != second.line
+        or first.origin is None or second.origin is None
+    ):
+        return False
+    x, y = first.origin
+    next_x, next_y = second.origin
+    unit = LAYOUT_UNITS_PER_POINT
+    # Conservative text-layout heuristic, not a reading-order reconstruction:
+    # require a similar left edge and a nearby, lower line, not a peer column.
+    return abs(next_x - x) <= 12 * unit and 7 * unit <= next_y - y <= 24 * unit
+
+
+def _marked_inactive(lines: tuple[PdfLine, ...]) -> bool:
+    previous: PdfLine | None = None
+    for current in lines:
+        if _INACTIVE.fullmatch(current.text):
+            return True
+        if (
+            previous is not None
+            and _looks_like_wrap(previous, current)
+            and _INACTIVE.fullmatch(f"{previous.text} {current.text}")
+        ):
+            return True
+        previous = current
+    return False
 
 
 Clock = tuple[int, int, str | None]
@@ -80,7 +117,7 @@ def inspect_closing_time(sources: tuple[CorpusSource, ...]) -> dict:
     if any(doc.unindexed_pages for doc in docs):
         return {**out, "reason": "pdf_text_incomplete"}
 
-    if any(_INACTIVE.fullmatch(line.text) for doc in docs for line in doc.lines):
+    if any(_marked_inactive(doc.lines) for doc in docs):
         return {**out, "reason": "source_marked_inactive"}
 
     choices: dict[Clock, list[dict]] = {}
