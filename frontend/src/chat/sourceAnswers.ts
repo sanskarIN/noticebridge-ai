@@ -85,32 +85,44 @@ function findBestPassages(index: FullTextIndex, intent: QueryIntent, count: numb
   if (!candidates.length) return [];
   const bestScore = candidates[0].score;
   const minScore = Math.max(0.5, bestScore * (specific.length ? .3 : .15));
-  const selected = candidates.filter(item => item.score >= minScore);
-  // Comparisons need representation from both documents if possible. A high
-  // score in only one role does not imply that other-side text was absent.
-  if (intent.comparisonRequested && !intent.requestedRole) {
-    const original = selected.filter(item => item.entry.passage.role === 'original').slice(0, 3);
-    const revised = selected.filter(item => item.entry.passage.role === 'revised').slice(0, 3);
-    return [...original, ...revised].sort((a, b) => b.score - a.score || a.entry.order - b.entry.order)
-      .slice(0, count).map(item => item.entry.passage);
+  const seen = new Set<string>();
+  const needsBoth = intent.comparisonRequested && !intent.requestedRole;
+  const roleCounts = { original: 0, revised: 0 };
+  const selected: typeof candidates = [];
+  for (const item of candidates) {
+    if (item.score < minScore) break;
+    const passage = item.entry.passage;
+    if (needsBoth && roleCounts[passage.role] >= 3) continue;
+    const { role, page, text } = passageCitation(passage);
+    const key = `${role}:${page}:${text}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    selected.push(item);
+    roleCounts[role] += 1;
+    if (!needsBoth && selected.length >= count) break;
+    if (needsBoth && roleCounts.original === 3 && roleCounts.revised === 3) break;
+  }
+  if (needsBoth && count >= 2 && roleCounts.original && roleCounts.revised) {
+    // A tight citation limit must not let one role crowd out the other.
+    const required = new Set([
+      selected.find(item => item.entry.passage.role === 'original'),
+      selected.find(item => item.entry.passage.role === 'revised'),
+    ]);
+    for (const item of selected) {
+      if (required.size >= count) break;
+      required.add(item);
+    }
+    return selected.filter(item => required.has(item)).map(item => item.entry.passage);
   }
   return selected.slice(0, count).map(item => item.entry.passage);
 }
 
-function uniquePageCitations(passages: readonly PagePassage[]): FullTextCitation[] {
-  const seen = new Set<string>();
-  const result: FullTextCitation[] = [];
-  for (const passage of passages) {
-    const key = `${passage.role}:${passage.page}:${passage.text}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    result.push({
-      role: passage.role, filename: passage.filename,
-      page: passage.page, text: quotedExcerpt(passage.text, 400),
-      source: 'browser_text_layer',
-    });
-  }
-  return result;
+function passageCitation(passage: PagePassage): FullTextCitation {
+  return {
+    role: passage.role, filename: passage.filename,
+    page: passage.page, text: quotedExcerpt(passage.text, 400),
+    source: 'browser_text_layer',
+  };
 }
 
 const DISCLAIMER = 'Browser-extracted text is not a certified quotation or interpretation. Text order in multi-column tables may be ambiguous. Check the original PDF page and issuer; scanned images need OCR or visual review.';
@@ -139,21 +151,22 @@ export function answerFromFullText(index: FullTextIndex, question: string, count
       citations: [], status: 'not_found', warning: DISCLAIMER,
     };
   }
-  const citations = uniquePageCitations(sourcePassages);
+  const citations = sourcePassages.map(passageCitation);
   const usedRoles = new Set(citations.map(citation => citation.role));
   const bothNeeded = intent.comparisonRequested && !intent.requestedRole;
+  const oneSided = bothNeeded && usedRoles.size < 2;
   const limited = index.source.limited || index.source.documents.some(document =>
     document.pagesWithoutText.length > 0);
   const sentences = [
     `Found ${plural(citations.length, 'matching passage')} in the local PDF text layers. The quotations below are source excerpts, not a generated interpretation or official answer.`,
   ];
-  if (bothNeeded && usedRoles.size < 2) {
-    sentences.push('Only one document produced matching excerpts. Do not assume the other document lacks this rule or that the rule changed.');
+  if (oneSided) {
+    sentences.push('Matching excerpts are shown from only one document. Do not assume the other document lacks this rule or that the rule changed.');
   }
   if (limited) sentences.push('Some source text is unavailable or indexing was limited. This search is not exhaustive.');
   return {
     heading: 'Matching PDF text passages', sentences, citations,
-    status: limited ? 'incomplete' : 'sources_found', warning: DISCLAIMER,
+    status: limited || oneSided ? 'incomplete' : 'sources_found', warning: DISCLAIMER,
   };
 }
 
