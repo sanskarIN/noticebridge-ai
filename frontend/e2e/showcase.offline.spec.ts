@@ -153,3 +153,54 @@ test('theme controls persist across comparison and batch and reject low contrast
   await page.getByLabel('Workspace theme').selectOption('paper');
   await expect(page.locator('.paper-workspace')).toHaveCSS('background-color', 'rgb(246, 244, 237)');
 });
+
+
+test('notice-review status badges stay readable on paper, high contrast and admitted dark custom palettes', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 760 });
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Try a fictional notice' }).click();
+  const badges = [
+    page.locator('.results .status.confirmed_change').first(),
+    page.locator('.results .chat-local-label'),
+    page.locator('.results .caution > span').first(),
+  ];
+
+  async function assertContrast(theme: string) {
+    for (const badge of badges) {
+      await expect(badge).toBeVisible();
+      const ratio = await badge.evaluate(element => {
+        const style = getComputedStyle(element);
+        function luminance(color: string) {
+          const rgb = color.match(/[\d.]+/gu)?.map(Number) ?? [];
+          if (rgb.length < 3 || (rgb.length > 3 && rgb[3] !== 1)) {
+            throw new Error(`Unexpected badge color: ${color}`);
+          }
+          const weights = [.2126, .7152, .0722];
+          return rgb.slice(0, 3).reduce((sum, channel, i) => {
+            const value = channel / 255;
+            const linear = value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4;
+            return sum + linear * weights[i];
+          }, 0);
+        }
+        const light = luminance(style.color);
+        const dark = luminance(style.backgroundColor);
+        return (Math.max(light, dark) + .05) / (Math.min(light, dark) + .05);
+      });
+      expect(ratio, theme + ': badge foreground/background contrast').toBeGreaterThanOrEqual(4.5);
+    }
+  }
+
+  await assertContrast('Paper');
+  await page.getByText('Appearance', { exact: true }).click();
+  await page.getByLabel('Workspace theme').selectOption('contrast');
+  await assertContrast('High contrast');
+  await page.getByLabel('Background', { exact: true }).fill('#14212a');
+  await page.getByLabel('Text', { exact: true }).fill('#edf4ef');
+  await page.getByLabel('Accent', { exact: true }).fill('#8fe7c5');
+  const apply = page.getByRole('button', { name: 'Apply custom theme' });
+  await expect(apply).toBeEnabled();
+  await apply.click();
+  await expect(page.locator('.paper-workspace')).toHaveCSS('background-color', 'rgb(20, 33, 42)');
+  await assertContrast('Dark custom');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
+});

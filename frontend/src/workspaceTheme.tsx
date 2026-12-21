@@ -54,10 +54,13 @@ export function useWorkspaceTheme() {
   }, [current]);
   const selected = current.theme === 'custom' ? current.custom : CONTRAST;
   const canApply = validPalette(draft);
+  const panel = mix(selected.page, selected.text, .065);
   const style: CSSProperties | undefined = current.theme === 'paper' ? undefined : {
     '--paper': selected.page,
     '--sheet': selected.page,
-    '--panel': mix(selected.page, selected.text, .065),
+    '--panel': panel,
+    // The custom palette validator checks the accent against this panel.
+    ...(current.theme === 'custom' ? { '--positive-bg': panel } : {}),
     '--ink': selected.text,
     '--muted': selected.text,
     '--line': mix(selected.page, selected.text, .35),

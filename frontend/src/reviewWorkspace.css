@@ -9,6 +9,7 @@
   --control-line: #728579;
   --accent: #24493b;
   --accent-hover: #15372a;
+  --positive-bg: #dfebdd;
   --issue: #813d22;
   --issue-bg: #f8ead5;
   --danger: #8a2a30;
@@ -127,13 +128,13 @@
   background: var(--panel); color: var(--accent);
 }
 .paper-workspace :is(.status.confirmed_change, .chat-local-label) {
-  color: var(--accent); background: #dfebdd; border-color: var(--line);
+  color: var(--accent); background: var(--positive-bg); border-color: var(--line);
 }
 .paper-workspace :is(.caution, .status.possible_change, .status.missing_information, .chat-index-warning,
   .coverage-report.partial, .coverage-report.inconclusive, .ocr-source, .chat-warning) {
   color: var(--issue); background: var(--issue-bg); border-color: #c39471;
 }
-.paper-workspace :is(.caution > span, .batch-guide-steps li span) { background: var(--accent); color: #fff; }
+.paper-workspace :is(.caution > span, .batch-guide-steps li span) { background: var(--accent); color: var(--on-accent); }
 .paper-workspace :is(.status.contradiction, .error-banner, .batch-error, .coverage-report .error-banner) {
   color: var(--danger); background: var(--danger-bg); border-color: #c98989;
 }
