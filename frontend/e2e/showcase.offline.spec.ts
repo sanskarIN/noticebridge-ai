@@ -10,6 +10,8 @@ test('static showcase opens the evidence and exports a labeled report without an
   });
   await page.goto('./');
   await expect(page.getByRole('button', { name: /Compare documents/ })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'PDF comparison workspace' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Retry comparison' })).toHaveCount(0);
   const example = page.getByRole('article', { name: 'Application deadline' });
   await expect(example).toContainText('Moved 6 days earlier');
   await expect(example.locator('time')).toHaveText(['19 December 2026', '13 December 2026']);
