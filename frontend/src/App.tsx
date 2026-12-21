@@ -224,13 +224,22 @@ export default function App() {
   const resultsHeadingRef = useRef<HTMLHeadingElement>(null);
   const ocrRecoveryRef = useRef<HTMLDetailsElement>(null);
   const compareButtonRef = useRef<HTMLButtonElement | null>(null);
+  const liveUploadFocusOrigin = useRef<Element | null>(null);
+  const [announceComparisonReady, setAnnounceComparisonReady] = useState(false);
 
   useEffect(() => {
     return () => { activePreview?.forEach(item => URL.revokeObjectURL(item.url)); };
   }, [activePreview]);
   useEffect(() => () => controllerRef.current?.abort(), []);
   useEffect(() => {
-    if (report) resultsHeadingRef.current?.focus();
+    if (!report) return;
+    const origin = liveUploadFocusOrigin.current;
+    liveUploadFocusOrigin.current = null;
+    if (origin && (document.activeElement !== origin || !document.hasFocus())) {
+      setAnnounceComparisonReady(true);
+      return;
+    }
+    resultsHeadingRef.current?.focus();
   }, [report]);
 
   useEffect(() => {
@@ -292,6 +301,8 @@ export default function App() {
     setError('');
     setOcrRetryError('');
     setServiceFailure(null);
+    liveUploadFocusOrigin.current = null;
+    setAnnounceComparisonReady(false);
   }
 
   function cancelComparison() {
@@ -413,6 +424,9 @@ export default function App() {
       setError('');
       setOcrRetryError('');
     } else clearComparison();
+    if (source === 'live_upload' && !retry) {
+      liveUploadFocusOrigin.current = document.activeElement;
+    }
     const controller = new AbortController();
     controllerRef.current = controller;
     setComparisonSource(source);
@@ -495,6 +509,7 @@ export default function App() {
       : sourceProblems.revised ? 'Replace the updated PDF before comparing.'
         : pending ? 'Checking the selected PDFs.'
           : serviceFailure ? 'Both PDFs are still selected.'
+            : report && announceComparisonReady ? 'Comparison complete. Findings are available below.'
             : original && revised ? 'Both PDFs selected. Ready to compare.' : original
               ? 'Next: select the updated notice.' : revised
                 ? 'Next: select the original notice.' : 'Select both PDFs to start.';
