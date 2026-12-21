@@ -830,6 +830,28 @@ def _answer_found(
         candidates.sort(
             key=lambda item: not all(term in item[1] for term in query.specific)
         )
+        if finding.status == "contradiction":
+            if role_scoped and not candidates:
+                continue
+            conflict = [source for source, _ in candidates]
+            if (
+                len(conflict) != 2
+                or conflict[0].document_id != conflict[1].document_id
+                or len(answer.citations) + len(conflict) > max_sources
+            ):
+                return _unknown(
+                    "The report records conflicting dates but both source quotations "
+                    "cannot be shown. No date was selected.",
+                    limited=index.truncated,
+                )
+            role = conflict[0].document_id
+            answer.finding_ids.append(finding.id)
+            answer.lines.append(
+                f"{finding.id}: The {role} PDF records conflicting dates. No date was selected."
+            )
+            answer.bullets.append(f"{finding.id}: Read both date quotations together.")
+            answer.citations.extend(_citation(finding.id, source) for source in conflict)
+            continue
         required: list[Evidence] = []
         qualified_roles: list[Role] = []
         if finding.category == "deadline":
@@ -1034,5 +1056,8 @@ def ask_report(
     if not ranking:
         return _unknown("No report finding supports this question.", limited=index.truncated)
     threshold = max(0.7, ranking[0][0] * (0.25 if query.specific else 0.1))
-    selected = [entry for score, entry in ranking if score >= threshold][:max_findings]
-    return _answer_found(index, query, selected, max_sources)
+    selected = [entry for score, entry in ranking if score >= threshold]
+    # A supported conflict must not be lost to an earlier single-date result
+    # when there is only room for one finding or a short citation list.
+    selected.sort(key=lambda entry: entry.finding.status != "contradiction")
+    return _answer_found(index, query, selected[:max_findings], max_sources)

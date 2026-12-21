@@ -68,6 +68,9 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
         working-directory: frontend
+      - name: Test extracted PDF deadline and fee evidence
+        run: node --experimental-strip-types --test tests/application-deadline-pdf.test.mjs tests/fee-source-pdf.test.mjs
+        working-directory: frontend
       - name: Test independent review workbench core
         run: |
           node --check tools/review-workbench/core.js
