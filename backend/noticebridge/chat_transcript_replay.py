@@ -33,6 +33,12 @@ MAX_CITATIONS = 12
 MAX_IDS = 50
 MAX_REPORT_FINDINGS = 4000
 MAX_TEXT_BYTES = 9000
+MAX_BROWSER_DISPLAY_QUOTE = 800
+# ECMAScript \s, not Python \s (which includes additional control characters
+# and excludes the byte-order mark).
+_BROWSER_SPACE = re.compile(
+    r"[\x09-\x0d\x20\xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]+"
+)
 SUPPORTED_KINDS = frozenset(
     {
         "overview",
@@ -93,6 +99,7 @@ class CitationFinding:
     quote_sha256: str
     citation_result: Literal[
         "exact_report_citation",
+        "report_excerpt_citation",
         "unknown_report_finding",
         "citation_not_in_finding",
         "unsupported_citation",
@@ -109,6 +116,7 @@ class ExchangeFinding:
     certainty: str
     citation_count: int
     exact_citation_count: int
+    report_excerpt_citation_count: int
     unsupported_citation_count: int
     unrecognized_finding_ids: tuple[str, ...]
     answer_text_independently_validated: bool = False
@@ -195,14 +203,13 @@ def _fingerprint(documents: tuple[Any, Any]) -> str:
     return "|".join(f"{_field(doc, 'id')}:{_field(doc, 'sha256')}" for doc in documents)
 
 
-def _matching_citation(evidence: Any, citation: dict) -> bool:
+def _matching_source_location(evidence: Any, citation: dict) -> bool:
     if evidence is None:
         return False
     return (
         _field(evidence, "document_id") == citation["document_id"]
         and _field(evidence, "filename") == citation["filename"]
         and _field(evidence, "page") == citation["page"]
-        and _field(evidence, "text") == citation["text"]
         and _field(evidence, "extraction_method") == citation["extraction_method"]
         and isinstance(_field(evidence, "bbox"), (list, tuple))
         and list(_field(evidence, "bbox")) == citation["bbox"]
@@ -210,6 +217,15 @@ def _matching_citation(evidence: Any, citation: dict) -> bool:
         and _field(evidence, "page_height") == citation["page_height"]
         and _field(evidence, "page_rotation") == citation["page_rotation"]
     )
+
+
+def _browser_excerpt(text: str) -> str:
+    """Replay the version-one browser's exported display text, not arbitrary prefixes."""
+    flat = _BROWSER_SPACE.sub(" ", text).strip(" ")
+    utf16_length = len(flat) + sum(ord(char) > 0xFFFF for char in flat)
+    if utf16_length <= MAX_BROWSER_DISPLAY_QUOTE:
+        return flat
+    return flat[: MAX_BROWSER_DISPLAY_QUOTE - 1].rstrip(" ") + "."
 
 
 def _normalize_citation(value: object, documents: tuple[Any, Any]) -> dict:
@@ -297,6 +313,7 @@ def check_chat_transcript(
     rows: list[ExchangeFinding] = []
     totals = {
         "exact_report_citation": 0,
+        "report_excerpt_citation": 0,
         "unknown_report_finding": 0,
         "citation_not_in_finding": 0,
         "unsupported_citation": 0,
@@ -331,6 +348,7 @@ def check_chat_transcript(
         unsupported_ids = tuple(identity for identity in ids if identity not in findings)
         distinct_citations = set()
         exact_count = 0
+        excerpt_count = 0
         for number, raw in enumerate(citations, 1):
             citation = _normalize_citation(raw, docs)
             key = (
@@ -352,14 +370,22 @@ def check_chat_transcript(
                     _field(finding, "revised"),
                     *(_field(finding, "supporting_evidence", []) or []),
                 ]
-                status = (
-                    "exact_report_citation"
-                    if any(_matching_citation(item, citation) for item in evidence)
-                    else "citation_not_in_finding"
-                )
+                source_texts = [
+                    text for item in evidence
+                    if _matching_source_location(item, citation)
+                    and isinstance(text := _field(item, "text"), str)
+                ]
+                if citation["text"] in source_texts:
+                    status = "exact_report_citation"
+                elif any(_browser_excerpt(text) == citation["text"] for text in source_texts):
+                    status = "report_excerpt_citation"
+                else:
+                    status = "citation_not_in_finding"
             totals[status] += 1
             if status == "exact_report_citation":
                 exact_count += 1
+            elif status == "report_excerpt_citation":
+                excerpt_count += 1
             all_citations.append(
                 CitationFinding(
                     exchange_index=exchange_index,
@@ -379,11 +405,14 @@ def check_chat_transcript(
                 certainty=answer["certainty"],
                 citation_count=len(citations),
                 exact_citation_count=exact_count,
-                unsupported_citation_count=len(citations) - exact_count,
+                report_excerpt_citation_count=excerpt_count,
+                unsupported_citation_count=len(citations) - exact_count - excerpt_count,
                 unrecognized_finding_ids=unsupported_ids,
             )
         )
-    unsupported = sum(value for key, value in totals.items() if key != "exact_report_citation")
+    unsupported = (
+        len(all_citations) - totals["exact_report_citation"] - totals["report_excerpt_citation"]
+    )
     return {
         "kind": "noticebridge-private-chat-citation-audit",
         "schema_version": 1,
@@ -398,6 +427,7 @@ def check_chat_transcript(
         "exchange_count": len(rows),
         "citation_count": len(all_citations),
         "exact_report_citation_count": totals["exact_report_citation"],
+        "report_excerpt_citation_count": totals["report_excerpt_citation"],
         "unsupported_citation_count": unsupported,
         "unrecognized_finding_id_count": sum(len(row.unrecognized_finding_ids) for row in rows),
         "citation_status_counts": totals,
@@ -429,6 +459,7 @@ def transcript_summary(value: dict) -> dict:
         "exchange_count": value["exchange_count"],
         "citation_count": value["citation_count"],
         "exact_report_citations": value["exact_report_citation_count"],
+        "report_excerpt_citations": value.get("report_excerpt_citation_count", 0),
         "unsupported_citations": value["unsupported_citation_count"],
         "unrecognized_finding_ids": value["unrecognized_finding_id_count"],
         "answer_text_independently_validated": False,

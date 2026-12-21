@@ -465,3 +465,34 @@ def test_saved_report_with_null_evidence_coordinates_is_not_credited(scene):
     result = check_chat_transcript(transcript, copied)
     assert result["citation_status_counts"]["citation_not_in_finding"] == 1
     assert result["exact_report_citation_count"] == 0
+
+
+@pytest.mark.parametrize(
+    ("raw", "display"),
+    [
+        ("Application  deadline is 17 February 2027.", "Application deadline is 17 February 2027."),
+        ("A" * 850, "A" * 799 + "."),
+        ("\U0001f642" * 401, "\U0001f642" * 401 + "."),
+    ],
+)
+def test_browser_display_excerpt_is_not_mistaken_for_unsupported(scene, raw, display):
+    report, payload, _ = scene
+    report.findings[0].revised.text = raw
+    citation = payload["exchanges"][0]["answer"]["citations"][0]
+    citation["text"] = display
+    result = check_chat_transcript(payload, report)
+    assert result["exact_report_citation_count"] == 0
+    assert result["report_excerpt_citation_count"] == 1
+    assert result["unsupported_citation_count"] == 0
+    assert result["citations"][0]["citation_result"] == "report_excerpt_citation"
+    assert result["exchanges"][0]["report_excerpt_citation_count"] == 1
+    assert result["citation_matches_independent_pdf_bytes"] is False
+    assert transcript_summary(result)["report_excerpt_citations"] == 1
+
+    changed = copy.deepcopy(payload)
+    changed["exchanges"][0]["answer"]["citations"][0]["text"] = "X" + display[1:]
+    assert check_chat_transcript(changed, report)["unsupported_citation_count"] == 1
+
+    changed = copy.deepcopy(payload)
+    changed["exchanges"][0]["answer"]["citations"][0]["bbox"][0] += 1
+    assert check_chat_transcript(changed, report)["unsupported_citation_count"] == 1

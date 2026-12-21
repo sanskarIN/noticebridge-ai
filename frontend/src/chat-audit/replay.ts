@@ -6,6 +6,8 @@
  * or whether subsequent amendments exist. Imported answer prose is untrusted.
  */
 import {loadJsonFile,sha256} from '../independent-review/json.ts';
+import {quotedExcerpt} from '../chat/language.ts';
+import {MAX_CITATION_LENGTH} from '../chat/types.ts';
 
 export type Role='original'|'revised';
 export type Document={id:Role;filename:string;page_count:number;sha256:string};
@@ -26,7 +28,7 @@ export type Exchange={question:string;answer:ChatAnswer};
 export type Transcript={schema_version:1;source:'noticebridge-report-only-local-chat';
  report_fingerprint:string;documents:Array<{role:Role;sha256:string;filename:string}>;
  limitations:string[];exchanges:Exchange[]};
-export type CitationResult='exact_report_citation'|'unknown_report_finding'|
+export type CitationResult='exact_report_citation'|'report_excerpt_citation'|'unknown_report_finding'|
  'citation_not_in_finding'|'unsupported_citation';
 export type CheckedCitation={exchange_index:number;citation_index:number;
  finding_id:string;source_role:Role;page:number;quote_sha256:string;
@@ -34,11 +36,13 @@ export type CheckedCitation={exchange_index:number;citation_index:number;
  notice_issuer_verified:false};
 export type CheckedExchange={exchange_index:number;question_sha256:string;
  kind:string;certainty:string;citation_count:number;exact_citation_count:number;
+ report_excerpt_citation_count:number;
  unsupported_citation_count:number;unrecognized_finding_ids:string[];
  answer_text_independently_validated:false;notice_issuer_verified:false};
 export type Audit={kind:'noticebridge-private-chat-citation-audit';schema_version:1;
  source_fingerprints:Record<Role,string>;transcript_sha256:string;
  exchange_count:number;citation_count:number;exact_report_citation_count:number;
+ report_excerpt_citation_count:number;
  unsupported_citation_count:number;unrecognized_finding_id_count:number;
  citation_status_counts:Record<CitationResult,number>;exchanges:CheckedExchange[];
  citations:CheckedCitation[];citation_matches_independent_pdf_bytes:false;
@@ -252,9 +256,9 @@ export function validateTranscript(raw:unknown,report:Comparison):Transcript{
   documents:report.documents.map(doc=>({role:doc.id,sha256:doc.sha256,
    filename:doc.filename})),limitations:[...REQUIRED_LIMITATIONS],exchanges};
 }
-function matches(quoted:ExportCitation,e:Source){
+function matchesSourceLocation(quoted:ExportCitation,e:Source){
  return quoted.document_id===e.document_id&&quoted.filename===e.filename&&
-  quoted.page===e.page&&quoted.text===e.text&&
+  quoted.page===e.page&&
   quoted.extraction_method===e.extraction_method&&
   quoted.page_width===e.page_width&&quoted.page_height===e.page_height&&
   quoted.page_rotation===e.page_rotation&&
@@ -265,17 +269,23 @@ export async function auditTranscript(raw:unknown,report:Comparison,
  const transcript=validateTranscript(raw,report);
  const findings=new Map(report.findings.map(item=>[item.id,item]));
  const citations:CheckedCitation[]=[];const exchanges:CheckedExchange[]=[];
- const counts:Record<CitationResult,number>={exact_report_citation:0,
+ const counts:Record<CitationResult,number>={exact_report_citation:0,report_excerpt_citation:0,
   unknown_report_finding:0,citation_not_in_finding:0,unsupported_citation:0};
  for(let index=0;index<transcript.exchanges.length;index++){
-  const exchange=transcript.exchanges[index];let exact=0;
+  const exchange=transcript.exchanges[index];let exact=0;let excerpt=0;
   for(let j=0;j<exchange.answer.citations.length;j++){
    const entry=exchange.answer.citations[j];
    const finding=findings.get(entry.finding_id);
-   const status:CitationResult=finding===undefined?'unknown_report_finding':
-    [finding.original,finding.revised,...finding.supporting_evidence].some(e=>
-     e!==null&&matches(entry,e))?'exact_report_citation':'citation_not_in_finding';
+   const sources=finding===undefined?[]:
+    [finding.original,finding.revised,...finding.supporting_evidence].filter((e):e is Source=>
+     e!==null&&matchesSourceLocation(entry,e));
+   let status:CitationResult='citation_not_in_finding';
+   if(finding===undefined)status='unknown_report_finding';
+   else if(sources.some(e=>entry.text===e.text))status='exact_report_citation';
+   else if(sources.some(e=>entry.text===quotedExcerpt(e.text,MAX_CITATION_LENGTH)))
+    status='report_excerpt_citation';
    if(status==='exact_report_citation')exact++;
+   else if(status==='report_excerpt_citation')excerpt++;
    counts[status]++;
    citations.push({exchange_index:index+1,citation_index:j+1,
     finding_id:entry.finding_id,source_role:entry.document_id,page:entry.page,
@@ -287,7 +297,8 @@ export async function auditTranscript(raw:unknown,report:Comparison,
    question_sha256:await sha256(new TextEncoder().encode(exchange.question)),
    kind:exchange.answer.kind,certainty:exchange.answer.certainty,
    citation_count:exchange.answer.citations.length,exact_citation_count:exact,
-   unsupported_citation_count:exchange.answer.citations.length-exact,
+   report_excerpt_citation_count:excerpt,
+   unsupported_citation_count:exchange.answer.citations.length-exact-excerpt,
    unrecognized_finding_ids:exchange.answer.finding_ids.filter(id=>!findings.has(id)),
    answer_text_independently_validated:false,notice_issuer_verified:false});
  }
@@ -297,6 +308,7 @@ export async function auditTranscript(raw:unknown,report:Comparison,
   transcript_sha256:await sha256(transcriptBytes),
   exchange_count:exchanges.length,citation_count:citations.length,
   exact_report_citation_count:counts.exact_report_citation,
+  report_excerpt_citation_count:counts.report_excerpt_citation,
   unsupported_citation_count:counts.unknown_report_finding+
    counts.citation_not_in_finding+counts.unsupported_citation,
   unrecognized_finding_id_count:exchanges.reduce((sum,e)=>
@@ -319,6 +331,7 @@ export function safeChatSummary(audit:Audit){
   source_fingerprints:{...audit.source_fingerprints},
   exchange_count:audit.exchange_count,citation_count:audit.citation_count,
   exact_report_citations:audit.exact_report_citation_count,
+  report_excerpt_citations:audit.report_excerpt_citation_count,
   unsupported_citations:audit.unsupported_citation_count,
   unrecognized_finding_ids:audit.unrecognized_finding_id_count,
   answer_text_independently_validated:false,issuer_authenticated:false,

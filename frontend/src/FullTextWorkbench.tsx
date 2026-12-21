@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import type { DocumentRole, Report } from './comparison';
 import CitationAuditPanel from './CitationAuditPanel';
 import { buildBrowserSourceIndex, makeBrowserPdfLoader, type BrowserSourceIndex } from './chat/pdfText.ts';
@@ -22,6 +22,7 @@ export default function FullTextWorkbench({ report, original, revised, onOpenPag
   const nextId = useRef(1);
   const controller = useRef<AbortController | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const indexActionRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     controller.current?.abort();
@@ -36,9 +37,16 @@ export default function FullTextWorkbench({ report, original, revised, onOpenPag
     return () => controller.current?.abort();
   }, [report, original, revised]);
 
+  useLayoutEffect(() => {
+    // The action stays mounted while PDF.js works. If the user has already
+    // moved elsewhere, do not pull them back into this panel on completion.
+    if (index && document.activeElement === indexActionRef.current) {
+      inputRef.current?.focus();
+    }
+  }, [index]);
+
   async function indexFiles() {
-    if (!original || !revised || loading) return;
-    controller.current?.abort();
+    if (!original || !revised || loading || controller.current) return;
     const abort = new AbortController();
     controller.current = abort;
     setLoading(true);
@@ -73,6 +81,12 @@ export default function FullTextWorkbench({ report, original, revised, onOpenPag
     inputRef.current?.focus();
   }
 
+  function clearHistory() {
+    // This also removes the Clear button. Return to a meaningful next action.
+    setHistory([]);
+    inputRef.current?.focus();
+  }
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     ask(question);
@@ -102,13 +116,20 @@ export default function FullTextWorkbench({ report, original, revised, onOpenPag
     <h4 id="fulltext-qa-heading" tabIndex={-1}>Ask about the PDF text layers (optional)</h4>
     <p>Search printed text, including passages that did not change. This browser checks that both PDFs match the comparison before reading them. This step does not send the PDFs to a server or model.</p>
     <p>Scanned pages without embedded text still need OCR. Multi-column layouts can have misleading reading order. The results quote passages; they do not automatically determine the meaning of a policy.</p>
-    {!index && <button type="button" className="review-button" onClick={() => void indexFiles()}
-      disabled={!original || !revised || loading}>
-      {loading ? 'Reading PDFs locally…' : 'Index both PDF text layers'}
-    </button>}
+    <div className="local-search-entry">
+      <button type="button" className="review-button" ref={indexActionRef}
+        onClick={() => { if (index) inputRef.current?.focus(); else void indexFiles(); }}
+        disabled={!original || !revised} aria-disabled={loading || undefined}
+        aria-controls={index ? 'printed-pdf-search' : undefined}>
+        {index ? 'Go to PDF text search' : 'Index both PDF text layers'}
+      </button>
+      <p className="local-search-status" role="status">
+        {loading ? 'Reading both PDFs locally…' : index ? 'Ready to search the printed text.' : ''}
+      </p>
+    </div>
     {!original || !revised ? <p className="chat-warning">Both local PDF files must be attached to use this feature.</p> : null}
     {error && <p role="alert" className="chat-warning">{error}</p>}
-    {source && <div className="chat-source-coverage" role="status">
+    {source && <div className="chat-source-coverage">
       {source.documents.map(document => <p key={document.role}>
         <strong>{document.role === 'original' ? 'Original' : 'Revised'}:</strong>
         {' '}{document.pagesWithText}/{document.totalPages} pages with browser-extracted text;
@@ -118,7 +139,7 @@ export default function FullTextWorkbench({ report, original, revised, onOpenPag
     </div>}
     {index && source && <CitationAuditPanel report={report} source={source} onOpenPage={onOpenPage} />}
     {index && <>
-      <form className="chat-input-form" onSubmit={submit}>
+      <form id="printed-pdf-search" className="chat-input-form" onSubmit={submit}>
         <label htmlFor="noticebridge-fulltext-question">Question about printed PDF text</label>
         <textarea id="noticebridge-fulltext-question" ref={inputRef} rows={2}
           value={question} maxLength={500} onChange={event => setQuestion(event.target.value)}
@@ -131,7 +152,7 @@ export default function FullTextWorkbench({ report, original, revised, onOpenPag
         <div className="chat-controls"><span>Answers only quote extracted source text</span>
           <button type="submit" className="primary-button" disabled={!question.trim()}>Search text</button></div>
       </form>
-      {history.length > 0 && <div className="chat-history" role="log" aria-live="polite"
+      <div className="chat-history" role="log" aria-live="polite" aria-relevant="additions"
         aria-label="Local PDF text questions">
         {history.map(exchange => <article className="chat-exchange" key={exchange.id}>
           <p className="chat-user-question"><strong>Question:</strong> {exchange.question}</p>
@@ -155,10 +176,10 @@ export default function FullTextWorkbench({ report, original, revised, onOpenPag
             <p className="chat-limitation"><strong>Verify:</strong> {exchange.answer.warning}</p>
           </div>
         </article>)}
-      </div>}
+      </div>
       {history.length > 0 && <div className="chat-actions">
         <button type="button" className="review-button" onClick={exportHistory}>Export text Q&amp;A (JSON)</button>
-        <button type="button" className="review-button" onClick={() => setHistory([])}>Clear text Q&amp;A</button>
+        <button type="button" className="review-button" onClick={clearHistory}>Clear text Q&amp;A</button>
       </div>}
     </>}
   </section>;

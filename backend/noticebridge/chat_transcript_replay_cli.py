@@ -118,8 +118,9 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(summary, sort_keys=True, separators=(",", ":")))
     else:
         print(
-            f"Saved local chat citation audit: {summary['exact_report_citations']} "
-            f"of {summary['citation_count']} citation(s) match the comparison report."
+            f"Saved local chat citation audit: {summary['exact_report_citations']} exact and "
+            f"{summary['report_excerpt_citations']} display excerpts match the comparison report "
+            f"({summary['citation_count']} citation(s) total)."
         )
         print("Answer wording and official source authority are NOT verified.")
     if args.require_all_citations and (
