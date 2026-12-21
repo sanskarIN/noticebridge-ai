@@ -176,6 +176,233 @@ export const feeCases = [
   }
 ];
 
+// Fictional disclosures test quote selection, not the applicable fee or an
+// inferred currency. Tests also replay these fixtures through PDF.js.
+export const feeQualifierCases = [
+  {
+    "id": "fee-not-stated-before-label",
+    "title": "Fictional Rose Admission Circle",
+    "question": "Compare the application fee",
+    "original": [
+      "The notice does not disclose the application fee"
+    ],
+    "revised": [
+      "Application fee: INR 380"
+    ],
+    "matches": {
+      "original": [],
+      "revised": [
+        "Application fee: INR 380"
+      ]
+    }
+  },
+  {
+    "id": "fee-not-stated-does-not-remove-explicit-waiver",
+    "title": "Fictional Tamarind Admission Circle",
+    "question": "Compare the registration charge",
+    "original": [
+      "Application fee waived for returning members"
+    ],
+    "revised": [
+      "Registration charge details are not published"
+    ],
+    "matches": {
+      "original": [
+        "Application fee waived for returning members"
+      ],
+      "revised": []
+    }
+  },
+  {
+    "id": "named-us-dollars-keep-explicit-currency",
+    "title": "Fictional North Harbour Workshop",
+    "question": "Compare the application fee in US dollars",
+    "original": [
+      "Application fee: CAD 30",
+      "Application fee: US$ 20"
+    ],
+    "revised": [
+      "Application fee: USD 25",
+      "Application fee: AUD 52"
+    ],
+    "matches": {
+      "original": [
+        "Application fee: US$ 20"
+      ],
+      "revised": [
+        "Application fee: USD 25"
+      ]
+    }
+  },
+  {
+    "id": "currency-cannot-cross-explicit-fee-label",
+    "title": "Fictional Cedarmere Workshop",
+    "question": "Compare the application fee in USD",
+    "original": [
+      "Application fee: CAD 40; examination fee: USD 90"
+    ],
+    "revised": [
+      "Application fee: USD 30"
+    ],
+    "matches": {
+      "original": [],
+      "revised": [
+        "Application fee: USD 30"
+      ]
+    }
+  },
+  {
+    "id": "overseas-and-international-labels-match",
+    "title": "Fictional Spring Training Workshop",
+    "question": "Compare the application fee for overseas applicants",
+    "original": [
+      "Application fee for domestic applicants: INR 20",
+      "International applicants: Application fee: INR 70"
+    ],
+    "revised": [
+      "Application fee for overseas applicants: INR 80",
+      "Application fee for domestic applicants: INR 30"
+    ],
+    "matches": {
+      "original": [
+        "International applicants: Application fee: INR 70"
+      ],
+      "revised": [
+        "Application fee for overseas applicants: INR 80"
+      ]
+    }
+  },
+  {
+    "id": "group-cannot-cross-administrative-clause",
+    "title": "Fictional Valley Training Workshop",
+    "question": "Compare the application fee for domestic applicants",
+    "original": [
+      "Application fee: INR 45; domestic applicants need a separate form"
+    ],
+    "revised": [
+      "Application fee for domestic applicants: INR 90"
+    ],
+    "matches": {
+      "original": [],
+      "revised": [
+        "Application fee for domestic applicants: INR 90"
+      ]
+    }
+  },
+  {
+    "id": "currency-and-group-must-both-bind",
+    "title": "Fictional Coast Training Workshop",
+    "question": "Compare the application fee for international applicants in USD",
+    "original": [
+      "Application fee for overseas applicants: CAD 25",
+      "Application fee for domestic applicants: USD 10",
+      "Application fee for overseas applicants: USD 20"
+    ],
+    "revised": [
+      "Application fee for international applicants: USD 35",
+      "Application fee for domestic applicants: USD 15"
+    ],
+    "matches": {
+      "original": [
+        "Application fee for overseas applicants: USD 20"
+      ],
+      "revised": [
+        "Application fee for international applicants: USD 35"
+      ]
+    }
+  },
+  {
+    "id": "bare-dollar-does-not-establish-usd",
+    "title": "Fictional Green Training Workshop",
+    "question": "Compare the application fee in USD",
+    "original": [
+      "Application fee: $19"
+    ],
+    "revised": [
+      "Application fee: USD 22"
+    ],
+    "matches": {
+      "original": [],
+      "revised": [
+        "Application fee: USD 22"
+      ]
+    }
+  },
+  {
+    "id": "currency-cannot-be-borrowed-from-courier-cost",
+    "title": "Fictional Pacific Training Workshop",
+    "question": "Compare the application fee in USD",
+    "original": [
+      "Application fee: CAD 34 and courier cost: USD 4"
+    ],
+    "revised": [
+      "Application fee: USD 25"
+    ],
+    "matches": {
+      "original": [],
+      "revised": [
+        "Application fee: USD 25"
+      ]
+    }
+  },
+  {
+    "id": "explicit-currency-after-the-number",
+    "title": "Fictional Broadleaf Workshop",
+    "question": "Compare the registration fee in Canadian dollars",
+    "original": [
+      "Application fee: 31 CAD"
+    ],
+    "revised": [
+      "Registration charge: CAD 35"
+    ],
+    "matches": {
+      "original": [
+        "Application fee: 31 CAD"
+      ],
+      "revised": [
+        "Registration charge: CAD 35"
+      ]
+    }
+  }
+];
+feeQualifierCases.push(...[
+  {
+    "id": "group-cannot-be-borrowed-from-a-form-in-the-same-clause",
+    "title": "Fictional Ridge Training Workshop",
+    "question": "Compare the application fee for domestic applicants",
+    "original": [
+      "Application fee: INR 45 and a signed form for domestic applicants"
+    ],
+    "revised": [
+      "Application fee: INR 90 for domestic applicants"
+    ],
+    "matches": {
+      "original": [],
+      "revised": [
+        "Application fee: INR 90 for domestic applicants"
+      ]
+    }
+  },
+  {
+    "id": "no-stated-fee-is-not-no-fee-required",
+    "title": "Fictional Willow Training Workshop",
+    "question": "Compare the application fee",
+    "original": [
+      "No specific application fee is stated"
+    ],
+    "revised": [
+      "No application fee is required"
+    ],
+    "matches": {
+      "original": [],
+      "revised": [
+        "No application fee is required"
+      ]
+    }
+  }
+]);
+feeCases.push(...feeQualifierCases);
+
 export function feePdf(fixture, role) {
   const lines = [fixture.title, role === 'original' ? 'Circular A' : 'Circular B', ...fixture[role]];
   const quote = text => text.replace(/[\\()]/gu, ch => '\\' + ch);

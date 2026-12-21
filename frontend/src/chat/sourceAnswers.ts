@@ -48,17 +48,122 @@ type FeeScope = 'application' | 'exam' | 'admission' | 'late' | 'late applicatio
 // Longest alternatives keep a late application fee separate from the base fee.
 const FEE_LABEL = /\b(late (?:application|registration)|application|registration|exam(?:ination)?|admission|late) (?:processing )?(?:fees?|charges?)\b/gu;
 
+function feeScopeOf(label: string): FeeScope | null {
+  const scope = normalizeText(label);
+  if (scope === 'registration') return 'application';
+  if (scope === 'examination') return 'exam';
+  if (scope === 'late registration') return 'late application';
+  if (scope === 'application' || scope === 'exam' || scope === 'admission' ||
+      scope === 'late' || scope === 'late application') return scope;
+  return null;
+}
+
 function feeScopes(text: string): Set<FeeScope> {
   const scopes = new Set<FeeScope>();
   for (const match of text.matchAll(FEE_LABEL)) {
-    const label = match[1];
-    if (label === 'registration') scopes.add('application');
-    else if (label === 'examination') scopes.add('exam');
-    else if (label === 'late registration') scopes.add('late application');
-    else if (label === 'application' || label === 'exam' || label === 'admission' ||
-        label === 'late' || label === 'late application') scopes.add(label);
+    const scope = feeScopeOf(match[1]);
+    if (scope) scopes.add(scope);
   }
   return scopes;
+}
+
+// Keep raw spans for evidence bounds and currency marks. Named scope alone
+// isn't proof that an amount was disclosed or that it belongs to a cohort.
+const FEE_SOURCE_LABEL = /\b(late[ -]+(?:application|registration)|application|registration|exam(?:ination)?|admission|late)[ -]+(?:processing[ -]+)?(?:fees?|charges?)\b/giu;
+const FEE_NOT_STATED_BEFORE = /\b(?:(?:do|does|did) not|(?:don|doesn|didn) t) (?:state|list|specify|provide|publish|quote|mention|include|show|disclose)(?: (?:a|an|the|any|current|applicable|specific|separate|amount|of|for)){0,5}$/u;
+const FEE_NEGATED_DISCLOSURE = /\bno(?: (?:specific|applicable|current|separate)){0,2}$/u;
+const FEE_DISCLOSURE_VERB = /^(?:(?:amount|details) )?(?:(?:is|was|are|were|has been|have been) )?(?:stated|listed|specified|provided|published|quoted|mentioned|included|disclosed|known|available|set)\b/u;
+const FEE_NOT_STATED_AFTER = /^(?:(?:amount|details) )?(?:(?:is|was|are|were|has|have|had) )?(?:not (?:yet )?(?:been )?(?:stated|listed|specified|provided|published|quoted|mentioned|included|disclosed|known|available|set)|unknown|unavailable|to be announced|tbd)\b/u;
+
+type FeeCurrency = 'INR' | 'USD' | 'CAD' | 'AUD' | 'GBP' | 'EUR';
+const FEE_CURRENCY_NAMES: ReadonlyArray<readonly [FeeCurrency, RegExp]> = [
+  ['INR', /\b(?:inr|indian rupees?)\b/u],
+  ['USD', /\b(?:usd|u s dollars?|us dollars?|american dollars?)\b/u],
+  ['CAD', /\b(?:cad|canadian dollars?)\b/u],
+  ['AUD', /\b(?:aud|australian dollars?)\b/u],
+  ['GBP', /\b(?:gbp|british pounds?|pounds? sterling)\b/u],
+  ['EUR', /\b(?:eur|euros?)\b/u],
+];
+const CODE_CURRENCY_MARK: Readonly<Record<FeeCurrency, string>> = {
+  INR: '\u20b9', USD: '$', CAD: '$', AUD: '$', GBP: '\u00a3', EUR: '\u20ac',
+};
+const CURRENCY_QUALIFIER_TERMS = new Set(canonicalTokens(splitTokens(
+  'inr indian rupees usd us dollars american cad canadian aud australian gbp british pounds sterling eur euros',
+)));
+
+function requestedFeeCurrency(intent: QueryIntent): FeeCurrency | null {
+  const currencies = new Set(FEE_CURRENCY_NAMES.filter(([, name]) => name.test(intent.normalized))
+    .map(([currency]) => currency));
+  if (intent.raw.includes('\u20ac')) currencies.add('EUR');
+  if (intent.raw.includes('\u20b9')) currencies.add('INR');
+  return currencies.size === 1 ? (currencies.values().next().value ?? null) : null;
+}
+
+type ApplicantGroup = 'domestic' | 'overseas';
+const APPLICANT_GROUP = /\b(domestic|overseas|international) (?:applicants?|candidates?|students?|participants?)\b/gu;
+const LEADING_GROUP = /^(?:(?:for|payable by) )?(domestic|overseas|international) (?:applicants?|candidates?|students?|participants?)$/u;
+const FEE_GROUP_PREFIX = /^(?:(?:for|payable by)\s+)(domestic|overseas|international)\s+(?:applicants?|candidates?|students?|participants?)\b/iu;
+const FEE_GROUP_SUFFIX = /^(?:(?:is|was)\s+)?(?:(?:(?:INR|USD|CAD|AUD|GBP|EUR|Rs\.?|US\$|CA\$|AU\$|[$\u00a3\u20ac\u20b9])\s*)?\d[\d.,]*(?:\s*(?:INR|USD|CAD|AUD|GBP|EUR))?|waived|not required)\s+for\s+(domestic|overseas|international)\s+(?:applicants?|candidates?|students?|participants?)\b[.!]?$/iu;
+const GROUP_QUALIFIER_TERMS = new Set(canonicalTokens(splitTokens(
+  'domestic overseas international applicants candidates students participants',
+)));
+
+function groupOf(text: string): ApplicantGroup {
+  return text.toLowerCase() === 'domestic' ? 'domestic' : 'overseas';
+}
+
+function requestedApplicantGroup(text: string): ApplicantGroup | null {
+  const groups = new Set(Array.from(text.matchAll(APPLICANT_GROUP), match => groupOf(match[1])));
+  return groups.size === 1 ? (groups.values().next().value ?? null) : null;
+}
+
+function printedFeeCurrency(raw: string): FeeCurrency | null {
+  const tail = raw.normalize('NFKC').replace(/^[\s:=,]+/u, '')
+    .replace(/^(?:(?:is|was|will be)\s+)?(?:set at|payable at)\s+|^(?:is|was|will be|of)\s+/iu, '');
+  const codeFirst = /^(INR|USD|CAD|AUD|GBP|EUR)\b\s*([$\u00a3\u20ac\u20b9])?\s*(?=\d)/iu.exec(tail);
+  if (codeFirst) {
+    const code = codeFirst[1].toUpperCase() as FeeCurrency;
+    return !codeFirst[2] || codeFirst[2] === CODE_CURRENCY_MARK[code] ? code : null;
+  }
+  const explicitDollar = /^(US|CA|AU)\$\s*(?=\d)/iu.exec(tail);
+  if (explicitDollar) return (explicitDollar[1].toUpperCase() + 'D') as FeeCurrency;
+  const codeLast = /^\d[\d.,]*\s*(INR|USD|CAD|AUD|GBP|EUR)\b/iu.exec(tail);
+  if (codeLast) return codeLast[1].toUpperCase() as FeeCurrency;
+  if (/^\u20ac\s*\d|^\d[\d.,]*\s*\u20ac/u.test(tail)) return 'EUR';
+  if (/^\u20b9\s*\d|^\d[\d.,]*\s*\u20b9/u.test(tail)) return 'INR';
+  // A bare dollar or pound mark doesn't establish an ISO currency.
+  return null;
+}
+
+type FeeFilter = { scope: FeeScope; currency: FeeCurrency | null; group: ApplicantGroup | null };
+
+function supportsFeeComparison(text: string, filter: FeeFilter): boolean {
+  // A later sentence, a semicolon, or the next explicit fee label can't
+  // lend this fee its amount or cohort. Preserve the whole original quote
+  // for display; these spans are only used to decide whether it is relevant.
+  return text.split(/[;\r\n]+|(?<=[.!?])\s+(?=[A-Z])|\s+(?:but|however)\s+/iu).some(clause => {
+    const labels = Array.from(clause.matchAll(FEE_SOURCE_LABEL));
+    return labels.some((label, i) => {
+      if (feeScopeOf(label[1]) !== filter.scope) return false;
+      const before = normalizeText(clause.slice(i ? labels[i - 1].index + labels[i - 1][0].length : 0, label.index));
+      if (FEE_NOT_STATED_BEFORE.test(before)) return false;
+      let tail = clause.slice(label.index + label[0].length, labels[i + 1]?.index).replace(/^[\s:=,]+/u, '');
+      const leading = i === 0 ? LEADING_GROUP.exec(before) : null;
+      const afterLabel = FEE_GROUP_PREFIX.exec(tail);
+      const trailing = FEE_GROUP_SUFFIX.exec(tail.trim());
+      if (afterLabel) tail = tail.slice(afterLabel[0].length).replace(/^[\s:=,]+/u, '');
+      // Non-disclosure is not zero or a waiver. "No fee is required" and
+      // explicit waiver text stay printable when no currency is requested.
+      const feeText = normalizeText(tail);
+      if (FEE_NOT_STATED_AFTER.test(feeText) ||
+          (FEE_NEGATED_DISCLOSURE.test(before) && FEE_DISCLOSURE_VERB.test(feeText))) return false;
+      if (filter.group) {
+        const stated = new Set([leading, afterLabel, trailing].flatMap(match => match ? [groupOf(match[1])] : []));
+        if (stated.size !== 1 || !stated.has(filter.group)) return false;
+      }
+      return !filter.currency || printedFeeCurrency(tail) === filter.currency;
+    });
+  });
 }
 
 const APPLICATION_DEADLINE_TOPIC = /^(?:last (?:day|date) to (?:apply|register|submit applications?)|closing (?:date|day) for (?:applications?|registration)|(?:application|registration) (?:submission )?(?:deadline|cutoff|cut off|closing date))$/u;
@@ -238,17 +343,18 @@ function tokenWeights(index: FullTextIndex, intent: QueryIntent): Array<[string,
 }
 
 function findBestPassages(index: FullTextIndex, intent: QueryIntent, count: number,
-  feeScope: FeeScope | null,
+  feeFilter: FeeFilter | null,
   applicationDeadline: boolean): PassageEntry[] {
   const weights = tokenWeights(index, intent);
-  const specific = weights.filter(([token]) => !COMMON_QUERY.has(token));
+  const specific = weights.filter(([token]) => !COMMON_QUERY.has(token) &&
+    !(feeFilter?.currency && CURRENCY_QUALIFIER_TERMS.has(token)) &&
+    !(feeFilter?.group && GROUP_QUALIFIER_TERMS.has(token)));
   const candidates: Array<{ entry: PassageEntry; score: number }> = [];
   for (const entry of index.entries) {
     if (intent.requestedRole && !intent.comparisonRequested &&
         entry.passage.role !== intent.requestedRole) continue;
     if (applicationDeadline && !hasPrintedApplicationDeadline(entry.passage.text)) continue;
-    if (feeScope && (!entry.tokens.has('fee') ||
-        !feeScopes(normalizeText(entry.passage.text)).has(feeScope))) continue;
+    if (feeFilter && (!entry.tokens.has('fee') || !supportsFeeComparison(entry.passage.text, feeFilter))) continue;
     let score = 0;
     let specificMatches = 0;
     for (const [token, weight] of weights) {
@@ -269,7 +375,9 @@ function findBestPassages(index: FullTextIndex, intent: QueryIntent, count: numb
   candidates.sort((a, b) => b.score - a.score || a.entry.order - b.entry.order);
   if (!candidates.length) return [];
   const bestScore = candidates[0].score;
-  const minScore = applicationDeadline ? 0 : Math.max(0.5, bestScore * (specific.length ? .3 : .15));
+  // Structured narrow matches already passed their source guard; an IDF
+  // floor can otherwise drop valid short quotes from a two-page source.
+  const minScore = applicationDeadline || feeFilter ? 0 : Math.max(0.5, bestScore * (specific.length ? .3 : .15));
   const seen = new Set<string>();
   const needsBoth = intent.comparisonRequested && !intent.requestedRole;
   const roleCounts = { original: 0, revised: 0 };
@@ -329,9 +437,12 @@ export function answerFromFullText(index: FullTextIndex, question: string, count
     };
   }
   const feeScope = comparisonFeeScope(intent);
+  const feeFilter: FeeFilter | null = feeScope ? {
+    scope: feeScope, currency: requestedFeeCurrency(intent), group: requestedApplicantGroup(intent.normalized),
+  } : null;
   const applicationDeadline = applicationDeadlineQuestion(intent);
   const sourceEntries = findBestPassages(index, intent, Math.max(1, Math.min(10, count)),
-    feeScope, applicationDeadline);
+    feeFilter, applicationDeadline);
   if (!sourceEntries.length) {
     return {
       heading: 'No matching source passage',

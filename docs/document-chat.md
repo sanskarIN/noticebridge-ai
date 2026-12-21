@@ -120,6 +120,30 @@ python -m noticebridge.document_search_evaluation \
 
 The evaluator checks exact role/page precision, recall, abstention status and wrong-page citations. The separate `noticebridge.chat_evaluation` entry point evaluates finding-ID and finding-citation retrieval from frozen report labels. Synthetic passing tests do **not** establish accuracy on genuinely independent official notices. Do not create reference answers from the model being evaluated.
 
+### Optional model suggestions and offline evaluation
+
+Comparison Q&A and browser PDF text search do not call a model. When local
+semantic assistance is explicitly enabled for a comparison, the backend
+sends bounded unmatched excerpts to Ollama on the backend computer. Ollama
+suggests pairs of existing passage IDs; accepted suggestions are still marked
+unverified. This option is off by default and does not answer questions or
+verify an issuer. The experimental trained-answer model is not enabled.
+
+From the repository root of the
+[published fictional benchmark](https://github.com/sanskarIN/noticebridge-ai/tree/4c32a7ccdb2a699a302c3733a180fb452904663b):
+
+```powershell
+python -B backend/benchmarks/test_local_selector.py
+python -B backend/benchmarks/evaluate_local_selector.py --output lexical-control.json
+```
+
+The lexical control can exit 1 when it fails the safety checks. A separate
+[optional local-model run](https://github.com/sanskarIN/noticebridge-ai/blob/4c32a7ccdb2a699a302c3733a180fb452904663b/docs/local-model-qualification.md)
+uses only built-in fictional snippets and an already-installed model on a
+dedicated loopback Ollama server. The harness does not verify server egress.
+The results do not measure real-PDF or OCR accuracy, prove issuer authority,
+or qualify a trained answer model for release.
+
 ## 5. Security boundaries
 
 The browser index has no new backend API endpoint, no new authentication assumption, and no external retrieval or model call. PDF.js still parses lower-trust content locally; the browser's normal sandbox applies and is not a complete security guarantee. Host deployments still need HTTPS, content security policy, dependency auditing and appropriate backend authentication and rate limits.

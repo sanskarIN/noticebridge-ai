@@ -679,6 +679,13 @@ export default function App() {
         </div>
       </section>
     </div>}
-    <footer inert={Boolean(activePreview)}><span>NoticeBridge AI · Open-source / Apache-2.0</span><span>Understand change. Verify evidence.</span></footer>
+    <footer className="workspace-footer" inert={Boolean(activePreview)}>
+      <span>NoticeBridge AI · Open-source / Apache-2.0</span>
+      <nav className="workspace-footer-links" aria-label="Site information">
+        <a href="./about.html">About</a>
+        <a href="./privacy.html">Privacy &amp; Data Handling</a>
+      </nav>
+      <span>Understand change. Verify evidence.</span>
+    </footer>
   </div>;
 }
