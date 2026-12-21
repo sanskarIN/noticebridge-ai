@@ -52,3 +52,27 @@ test('clock and same-role qualification are atomic; previous date conflict branc
     fieldChanges: [valueChange('time', '17:00', '18:00', 'uncertain')],
   })).kind, 'no_evidence');
 });
+
+test('a returned clock warns the report can miss conditions elsewhere, but abstention does not suggest a time', () => {
+  const timed = clock({
+    original: 'Registration closes at 14:20 IST.',
+    revised: 'Registration closes at 16:35 IST.',
+    fieldChanges: [valueChange('time', '14:20', '16:35')],
+  });
+  const scope = /comparison findings, which may omit conditions printed elsewhere.*complete notice/iu;
+  const answer = ask('What is the revised closing time?', timed);
+  assert.equal(answer.kind, 'findings');
+  assert.deepEqual(roles(answer), ['revised']);
+  assert.deepEqual(answer.citations.map(citation => citation.text), ['Registration closes at 16:35 IST.']);
+  assert.match(answer.paragraphs.join(' '), scope);
+  assert.match(answer.bullets.join(' '), /no effective cutoff was selected/iu);
+
+  for (const miss of [
+    ask('What is the revised scholarship closing time?', timed),
+    ask('Compare the closing time', timed, { maxCitations: 1 }),
+  ]) {
+    assert.equal(miss.kind, 'no_evidence');
+    assert.deepEqual(miss.citations, []);
+    assert.doesNotMatch(miss.paragraphs.join(' '), scope);
+  }
+});

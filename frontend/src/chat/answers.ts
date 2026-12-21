@@ -505,6 +505,12 @@ export function answerQuestion(index: ChatIndex, question: string, options: Answ
     intent.closingClock ? intent : undefined,
   );
   if (!answer.citations.length) return failureAnswer(index, intent);
+  if (intent.closingClock) {
+    answer.paragraphs.push(
+      'These times come from the comparison findings, which may omit conditions printed elsewhere. ' +
+      'Check the complete notice before relying on a time.',
+    );
+  }
   const firstCitation = new Map<string, SourceCitation>();
   for (const citation of answer.citations) {
     if (!firstCitation.has(citation.findingId)) firstCitation.set(citation.findingId, citation);

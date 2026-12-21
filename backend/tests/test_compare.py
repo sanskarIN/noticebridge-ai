@@ -712,3 +712,32 @@ def test_report_deadline_conflict_never_selects_just_one_date(pdf_bytes, max_fin
                              **limits)
     assert unsupported.status == "no_evidence"
     assert not unsupported.citations
+
+
+def test_report_closing_time_names_scope_when_unchanged_condition_is_on_later_page(pdf_bytes):
+    from noticebridge.chat_queries import ask_report
+
+    original_line = "Registration closes at 14:20 IST."
+    revised_line = "Registration closes at 16:35 IST."
+    condition = "The registration closing time applies only after the atlas board approves it."
+    old = extract_pdf(
+        pdf_bytes([[original_line], [condition]]), document_id="original", filename="atlas-a.pdf"
+    )
+    revised = extract_pdf(
+        pdf_bytes([[revised_line], [condition]]), document_id="revised", filename="atlas-b.pdf"
+    )
+    assert any(line.evidence.page == 2 and line.text == condition for line in revised.lines)
+    report = compare_documents(old, revised)
+    warning = "comparison findings, which may omit conditions printed elsewhere"
+    for role, expected in (("original", original_line), ("revised", revised_line)):
+        question = f"What is the closing time in the {role} notice?"
+        answer = ask_report(report, question)
+        assert answer.status == "report_match"
+        assert [(c.role, c.page, c.quote) for c in answer.citations] == [(role, 1, expected)]
+        assert any(warning in line and "Check the complete notice" in line for line in answer.lines)
+        assert any("No effective cutoff was selected" in bullet for bullet in answer.bullets)
+
+    missed = ask_report(report, "What is the revised scholarship closing time?")
+    assert missed.status == "no_evidence"
+    assert not missed.citations
+    assert not any(warning in line for line in missed.lines)

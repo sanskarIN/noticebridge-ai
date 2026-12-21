@@ -1025,6 +1025,11 @@ def _answer_found(
         return _unknown(
             "No source quotation was recorded for the requested PDF role.", limited=index.truncated
         )
+    if query.closing_time:
+        answer.lines.append(
+            "These times come from the comparison findings, which may omit conditions "
+            "printed elsewhere. Check the complete notice before relying on a time."
+        )
     answer.limitations.append(VERIFY_NOTICE)
     return answer
 
