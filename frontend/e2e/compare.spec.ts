@@ -621,8 +621,10 @@ test('opens an uncovered PDF page for manual review without a fabricated highlig
     page, [['Application deadline: 13 December 2026'], []],
     [['Application deadline: 14 December 2026']],
   );
-  const coverage = page.locator('.coverage-report');
-  await expect(coverage).toContainText('1/2 pages yielded text');
+  const coverage = page.getByRole('region', { name: 'Pages with readable text' });
+  await expect(coverage.getByText('Original notice · original-review.pdf · 1/2 pages with readable text',
+    { exact: true })).toBeVisible();
+  await expect(coverage).toContainText('Changes on those pages may be missed.');
   await coverage.getByText('Open pages with no extracted text (1)').click();
   const open = coverage.getByRole('button', { name: 'Page 2' });
   await open.click();
@@ -750,7 +752,9 @@ test('discloses a fuzzy-search limit separately from page text coverage and expo
     ));
   }
   await compareReviewFixture(page, denseNotice('Alpha'), denseNotice('Bravo'));
-  await expect(page.getByText(/Every PDF page yielded some text/)).toBeVisible();
+  const coverage = page.getByRole('region', { name: 'Pages with readable text' });
+  await expect(coverage).toContainText('We found readable text on every page.');
+  await expect(coverage).toContainText('Images and other parts of a page may still be missed.');
   await expect(page.getByText(/matching limit was reached/)).toBeVisible();
   const downloadReady = page.waitForEvent('download');
   await page.getByRole('button', { name: /Export review CSV/ }).click();
@@ -924,9 +928,10 @@ test('page-specific OCR reports a coverage gap when a selected page exceeds the 
 
   await pages.fill('१');
   await compare.click();
-  const coverage = page.locator('.coverage-report');
+  const coverage = page.getByRole('region', { name: 'Pages with readable text' });
   await expect(coverage).toContainText('Selected for OCR · 1');
-  await expect(coverage).toContainText('0/1 pages yielded text');
+  await expect(coverage.getByText('Original notice · wide-original.pdf · 0/1 pages with readable text',
+    { exact: true })).toBeVisible();
   await expect(page.getByText(/page would exceed OCR pixel limit/)).toBeVisible();
   await expect(page.locator('.finding')).toHaveCount(1);
   await expect(page.locator('.finding')).not.toContainText('Deadline: 13 December 2026');
@@ -1313,9 +1318,14 @@ test('comparison workflow tracks selected PDFs and prevents exporting stale evid
   await page.getByRole('button', { name: /Compare documents/ }).click();
   await expect(page.locator('.finding')).toHaveCount(1);
   await expect(steps.locator('[aria-current="step"]')).toContainText('Review');
-  await expect(page.getByRole('heading', { name: 'Turn extracted changes into checked evidence' }))
+  await expect(page.getByRole('heading', { name: 'Check changes against the source PDFs', exact: true }))
     .toBeVisible();
-  await expect(page.getByRole('link', { name: 'Ask about this comparison' })).toBeVisible();
+  const askShortcut = page.getByRole('navigation', { name: 'Choose what to review' })
+    .getByRole('link', { name: /^Ask about changes\b/ });
+  await expect(askShortcut).toBeVisible();
+  await expect(askShortcut).toHaveAttribute('href', '#chat-heading');
+  await askShortcut.click();
+  await expect(page.getByRole('heading', { name: 'Ask about this comparison', exact: true })).toBeFocused();
 
   await page.getByRole('button', { name: 'Remove original notice' }).click();
   await expect(page.getByRole('heading', { name: 'Findings', exact: true })).toHaveCount(0);

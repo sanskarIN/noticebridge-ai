@@ -19,7 +19,8 @@ test.describe('Evidence-first document question answering', () => {
     const chat = page.locator('.chat-workbench');
     await expect(chat).toHaveCSS('background-color', 'rgb(255, 254, 251)');
     await expect(chat).toHaveCSS('color', 'rgb(34, 44, 37)');
-    await expect(page.getByText('Local · No model call')).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Ask about this comparison' })
+      .getByText('Runs on this device', { exact: true })).toBeVisible();
     await page.getByLabel('Your question').fill('Which deadlines changed?');
     await page.getByRole('button', { name: 'Ask', exact: true }).click();
     await expect(page.getByRole('log', { name: 'Questions and evidence-grounded answers' }))
@@ -28,9 +29,11 @@ test.describe('Evidence-first document question answering', () => {
   });
 
   test('report chat is available without opting into PDF text indexing', async ({ page }) => {
-    await expect(page.getByText('Local · No model call')).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Ask about this comparison' })
+      .getByText('Runs on this device', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Prepare both PDFs for search' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Ask about this comparison' })).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'Question about printed PDF text' })).toHaveCount(0);
+    await expect(page.getByRole('textbox', { name: 'Your question', exact: true })).toBeEnabled();
   });
 
   test('suggested summary explains report counts without pretending to authenticate notices', async ({ page }) => {
