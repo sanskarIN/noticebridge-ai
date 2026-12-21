@@ -134,10 +134,19 @@ export default function ChatWorkbench({ report, checked, onOpen, sourceFilesAvai
     </div>
     {history.length > 0 && <div className="chat-history" ref={answerRef} role="log"
       aria-label="Questions and evidence-grounded answers" aria-live="polite" aria-relevant="additions">
-      {history.map(exchange => <div className="chat-exchange" key={exchange.id}>
+      {history.map((exchange, index) => <div className="chat-exchange" key={exchange.id}>
         <p className="chat-user-question"><strong>Question:</strong> {exchange.question}</p>
         <AnswerCard answer={exchange.answer} onOpen={onOpen}
           sourceFilesAvailable={sourceFilesAvailable} />
+        {index === history.length - 1 && exchange.answer.kind === 'no_evidence' && (
+          <div className="chat-recovery">
+            {sourceFilesAvailable && original && revised ? <>
+              <p>Looking for a detail that did not change? PDF text search checks embedded
+                text in both documents. It cannot read images or run OCR.</p>
+              <a href="#fulltext-qa-heading">Go to local PDF text search</a>
+            </> : <p>Attach both source PDFs to look for unchanged embedded text locally.</p>}
+          </div>
+        )}
       </div>)}
     </div>}
     <form className="chat-input-form" onSubmit={onSubmit}>
