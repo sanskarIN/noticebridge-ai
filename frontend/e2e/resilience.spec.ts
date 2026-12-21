@@ -103,7 +103,7 @@ test('result metrics expose source-backed structured impact count', async ({ pag
 
   const metrics = page.locator('.metrics');
   await expect(metrics).toContainText('1Structured impacts');
-  await expect(metrics).toContainText('1Matched text changes');
+  await expect(metrics).toContainText('1Changes found in the text');
   await expect(page.getByText('Fee increased by INR 150.00.')).toBeVisible();
 
   await page.setViewportSize({ width: 900, height: 900 });

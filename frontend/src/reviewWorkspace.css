@@ -102,7 +102,12 @@
   background: var(--panel); border-color: var(--line); border-radius: .2rem;
 }
 .paper-workspace .evidence-grid { background: transparent; }
-.paper-workspace .evidence-card mark { background: #f4dfa2; color: var(--ink); }
+/* Keep this paired highlight independent of the selected workspace text color. */
+.paper-workspace .evidence-card mark { background: #f4dfa2; color: #30280d; }
+.paper-workspace .finding-details { padding: .75rem 1.25rem; color: var(--ink); }
+.paper-workspace .finding-details summary { cursor: pointer; text-decoration: underline; text-underline-offset: .2em; }
+.paper-workspace .finding-details p { margin: .5rem 0 0; overflow-wrap: anywhere; }
+.paper-workspace .chat-boundary a { color: var(--ink); text-decoration: underline; text-underline-offset: .2em; }
 .paper-workspace :is(.primary-button, .showcase-open) { background: var(--accent); color: #fff; }
 .paper-workspace :is(.primary-button, .showcase-open):hover:not(:disabled) {
   background: var(--accent-hover); color: #fff;

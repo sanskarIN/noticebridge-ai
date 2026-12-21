@@ -20,20 +20,20 @@ test('report miss hands off to opt-in embedded PDF text search for an unchanged 
   const ask = page.getByRole('button', { name: 'Ask', exact: true });
   await reportInput.fill('photograph');
   await ask.click();
-  await expect(findings.getByRole('heading', { name: 'No supporting finding located' })).toBeVisible();
+  await expect(findings.getByRole('heading', { name: 'This comparison does not answer that' })).toBeVisible();
   await expect(findings.getByRole('button', { name: 'Open cited PDF page' })).toHaveCount(0);
-  const handoff = findings.getByRole('link', { name: 'Go to local PDF text search' });
+  const handoff = findings.getByRole('link', { name: 'Search the PDFs' });
   await expect(handoff).toBeVisible();
-  await expect(findings).toContainText('It cannot read images or run OCR.');
+  await expect(findings).toContainText('This searches selectable text only, not images or scans.');
   const textInput = page.getByLabel('Question about printed PDF text');
   await expect(textInput).toHaveCount(0);
   await expect(reportInput).toBeFocused();
 
   await handoff.focus();
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('heading', { name: 'Ask about the PDF text layers (optional)' })).toBeFocused();
+  await expect(page.getByRole('heading', { name: 'Search inside the PDFs' })).toBeFocused();
   await expect(textInput).toHaveCount(0);
-  await page.getByRole('button', { name: 'Index both PDF text layers' }).click();
+  await page.getByRole('button', { name: 'Prepare both PDFs for search' }).click();
   await expect(textInput).toBeFocused();
   const textLog = page.getByRole('log', { name: 'Local PDF text questions' });
   await expect(textLog.getByRole('article')).toHaveCount(0);
@@ -54,7 +54,7 @@ test('an answered report question does not keep a recovery link from the prior m
   const findings = page.getByRole('log', { name: 'Questions and evidence-grounded answers' });
   await input.fill('photograph');
   await ask.click();
-  const handoff = findings.getByRole('link', { name: 'Go to local PDF text search' });
+  const handoff = findings.getByRole('link', { name: 'Search the PDFs' });
   await expect(handoff).toHaveCount(1);
 
   await input.fill('Which deadlines changed?');

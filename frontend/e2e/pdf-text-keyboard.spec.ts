@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 async function openExample(page: Page) {
   await page.goto('/');
   await page.getByRole('button', { name: 'Try a fictional notice' }).click();
-  const action = page.getByRole('button', { name: 'Index both PDF text layers' });
+  const action = page.getByRole('button', { name: 'Prepare both PDFs for search' });
   await expect(action).toBeEnabled();
   return action;
 }

@@ -654,7 +654,7 @@ test('retries selected OCR pages explicitly and preserves the previous report af
   ]);
   const deadline = page.getByRole('checkbox', { name: /Verify the deadline/ });
   await deadline.check();
-  const coverage = page.getByRole('region', { name: 'Text extraction coverage' });
+  const coverage = page.getByRole('region', { name: 'Pages with readable text' });
   await expect(coverage).toHaveCount(1);
   for (const group of await coverage.getByText('Open pages with no extracted text (1)').all()) {
     await group.click();
@@ -698,7 +698,7 @@ test('counts previous OCR choices against the page limit and preserves them in t
   await page.getByText('Recover text on selected pages with OCR', { exact: true }).click();
   await page.getByLabel('Original notice OCR pages').fill('2–12');
   await page.getByRole('button', { name: /Compare documents/ }).click();
-  const coverage = page.getByRole('region', { name: 'Text extraction coverage' });
+  const coverage = page.getByRole('region', { name: 'Pages with readable text' });
   await expect(coverage.getByText('11/12 selected OCR pages for this PDF')).toBeVisible();
   await coverage.getByText(/Open pages with no extracted text/).click();
   const page13 = coverage.getByRole('checkbox', { name: 'Select original notice page 13 for OCR' });
@@ -734,7 +734,7 @@ test('a successful OCR retry clears review marks for changed evidence at the sam
     await route.fulfill({ response, json: report });
   }, { times: 1 });
 
-  const coverage = page.getByRole('region', { name: 'Text extraction coverage' });
+  const coverage = page.getByRole('region', { name: 'Pages with readable text' });
   await coverage.getByText(/Open pages with no extracted text/).click();
   await coverage.getByRole('checkbox', { name: 'Select original notice page 2 for OCR' }).check();
   await coverage.getByRole('button', { name: 'Compare again with OCR on 1 more page' }).click();

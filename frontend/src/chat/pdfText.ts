@@ -67,6 +67,7 @@ const MAX_TOTAL_CHARACTERS = 1_000_000;
 const MAX_LINE_LENGTH = 800;
 const MAX_SEGMENT_LENGTH = 320;
 const MAX_SOURCES = 2;
+const OVERVIEW_OPENING_PAGES = 2;
 
 export class SourceIndexError extends Error {
   readonly role: DocumentRole | null;
@@ -195,6 +196,7 @@ function abortIfNeeded(signal?: AbortSignal): void {
 
 async function openAndExtract(
   input: LoadedPdf, report: Report, loader: BrowserPdfLoader, signal?: AbortSignal,
+  pageBudget = MAX_PAGES,
 ): Promise<{ passages: PagePassage[]; coverage: SourceTextCoverage; warnings: string[] }> {
   abortIfNeeded(signal);
   const { file, role } = input;
@@ -241,7 +243,7 @@ async function openAndExtract(
     let pagesWithText = 0;
     let truncatedPassages = 0;
     let limitsReached = false;
-    for (let pageNumber = 1; pageNumber <= reader.numPages; pageNumber += 1) {
+    for (let pageNumber = 1; pageNumber <= Math.min(reader.numPages, pageBudget); pageNumber += 1) {
       abortIfNeeded(signal);
       const page = await reader.getPage(pageNumber);
       const content = await page.getTextContent();
@@ -286,6 +288,14 @@ async function openAndExtract(
     // Always destroy the PDF.js document and its worker-side buffers.
     if (reader) await reader.destroy();
   }
+}
+
+/** Read up to two opening pages of one report-bound PDF, not the other file. */
+export async function extractBrowserPdfOpening(
+  input: LoadedPdf, report: Report, loader: BrowserPdfLoader, signal?: AbortSignal,
+) {
+  const result = await openAndExtract(input, report, loader, signal, OVERVIEW_OPENING_PAGES);
+  return { ...result, openingPages: Math.min(result.coverage.totalPages, OVERVIEW_OPENING_PAGES) };
 }
 
 /**

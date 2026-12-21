@@ -14,7 +14,7 @@ for (const fixture of feeCases) {
       result.request().method() === 'POST');
     await page.getByRole('button', { name: /Compare documents/ }).click();
     expect((await response).ok()).toBe(true);
-    await page.getByRole('button', { name: 'Index both PDF text layers' }).click();
+    await page.getByRole('button', { name: 'Prepare both PDFs for search' }).click();
     const input = page.getByLabel('Question about printed PDF text');
     await expect(input).toBeVisible();
     const requests: string[] = [];

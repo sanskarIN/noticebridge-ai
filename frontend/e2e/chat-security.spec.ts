@@ -155,7 +155,7 @@ test.describe('Local chat transcript integrity and source cross-checking', () =>
 
   test('a local question cannot automatically cause any PDF scan', async ({ page }) => {
     await ask(page, 'What is the fee?');
-    await expect(page.getByRole('button', { name: 'Index both PDF text layers' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Prepare both PDFs for search' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Cross-check report quotes against PDF text' })).toHaveCount(0);
   });
 
@@ -188,7 +188,7 @@ test.describe('Local chat transcript integrity and source cross-checking', () =>
 
   test('independent browser text check is opt-in and never authenticates source authority', async ({ page }) => {
     await expect(page.getByRole('heading', { name: 'Cross-check report quotes against PDF text' })).toHaveCount(0);
-    await page.getByRole('button', { name: 'Index both PDF text layers' }).click();
+    await page.getByRole('button', { name: 'Prepare both PDFs for search' }).click();
     await expect(page.getByRole('heading', { name: 'Cross-check report quotes against PDF text' })).toBeVisible();
     await page.getByRole('button', { name: 'Cross-check source quotations' }).click();
     const audit = page.locator('.citation-audit');
@@ -199,7 +199,7 @@ test.describe('Local chat transcript integrity and source cross-checking', () =>
   });
 
   test('audit JSON contains statuses and hashes, not PDF quotations', async ({ page }) => {
-    await page.getByRole('button', { name: 'Index both PDF text layers' }).click();
+    await page.getByRole('button', { name: 'Prepare both PDFs for search' }).click();
     await page.getByRole('button', { name: 'Cross-check source quotations' }).click();
     const downloadPromise = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Export metadata-only audit (JSON)' }).click();
@@ -215,7 +215,7 @@ test.describe('Local chat transcript integrity and source cross-checking', () =>
   });
 
   test('audit results can be filtered without re-parsing the source files', async ({ page }) => {
-    await page.getByRole('button', { name: 'Index both PDF text layers' }).click();
+    await page.getByRole('button', { name: 'Prepare both PDFs for search' }).click();
     await page.getByRole('button', { name: 'Cross-check source quotations' }).click();
     const filter = page.getByLabel('Review audit results');
     await filter.selectOption('all');
@@ -227,7 +227,7 @@ test.describe('Local chat transcript integrity and source cross-checking', () =>
   });
 
   test('cross-checking and result filters do not require an external API', async ({ page }) => {
-    await page.getByRole('button', { name: 'Index both PDF text layers' }).click();
+    await page.getByRole('button', { name: 'Prepare both PDFs for search' }).click();
     await expect(page.getByRole('button', { name: 'Cross-check source quotations' })).toBeVisible();
     const calls: string[] = [];
     page.on('request', request => { if (/\/api\//u.test(request.url())) calls.push(request.url()); });

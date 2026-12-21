@@ -29,7 +29,7 @@ test.describe('Evidence-first document question answering', () => {
 
   test('report chat is available without opting into PDF text indexing', async ({ page }) => {
     await expect(page.getByText('Local · No model call')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Index both PDF text layers' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Prepare both PDFs for search' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Ask about this comparison' })).toBeVisible();
   });
 
@@ -68,7 +68,7 @@ test.describe('Evidence-first document question answering', () => {
     await page.getByLabel('Your question').fill('How many nursing deadlines changed in 2027?');
     await page.getByRole('button', { name: 'Ask', exact: true }).click();
     const log = page.getByRole('log', { name: 'Questions and evidence-grounded answers' });
-    await expect(log.getByRole('heading', { name: 'No supporting finding located' })).toBeVisible();
+    await expect(log.getByRole('heading', { name: 'This comparison does not answer that' })).toBeVisible();
     await expect(log.getByRole('button', { name: 'Open cited PDF page' })).toHaveCount(0);
   });
 
@@ -76,7 +76,7 @@ test.describe('Evidence-first document question answering', () => {
     await page.getByLabel('Your question').fill('What is the intergalactic scholarship eligibility?');
     await page.getByRole('button', { name: 'Ask', exact: true }).click();
     const log = page.getByRole('log', { name: 'Questions and evidence-grounded answers' });
-    await expect(log.getByRole('heading', { name: 'No supporting finding located' })).toBeVisible();
+    await expect(log.getByRole('heading', { name: 'This comparison does not answer that' })).toBeVisible();
     await expect(log.getByRole('button', { name: 'Open cited PDF page' })).toHaveCount(0);
   });
 
@@ -131,7 +131,7 @@ test.describe('Evidence-first document question answering', () => {
   });
 
   test('source text-layer indexing is user-initiated and reports page coverage', async ({ page }) => {
-    await page.getByRole('button', { name: 'Index both PDF text layers' }).click();
+    await page.getByRole('button', { name: 'Prepare both PDFs for search' }).click();
     await expect(page.getByLabel('Question about printed PDF text')).toBeVisible();
     await expect(page.getByText(/pages with browser-extracted text/)).toHaveCount(2);
     await page.getByLabel('Question about printed PDF text').fill('Which deadline changed?');
@@ -142,7 +142,7 @@ test.describe('Evidence-first document question answering', () => {
   });
 
   test('fictional PDFs keep single-source comparison evidence incomplete', async ({ page }) => {
-    await page.getByRole('button', { name: 'Index both PDF text layers' }).click();
+    await page.getByRole('button', { name: 'Prepare both PDFs for search' }).click();
     const input = page.getByLabel('Question about printed PDF text');
     await expect(input).toBeVisible();
     const calls: string[] = [];
@@ -171,7 +171,7 @@ test.describe('Evidence-first document question answering', () => {
   });
 
   test('PDF full-text search can open page, then return keyboard focus', async ({ page }) => {
-    await page.getByRole('button', { name: 'Index both PDF text layers' }).click();
+    await page.getByRole('button', { name: 'Prepare both PDFs for search' }).click();
     const input = page.getByLabel('Question about printed PDF text');
     await expect(input).toBeVisible();
     await input.fill('deadline');
@@ -185,7 +185,7 @@ test.describe('Evidence-first document question answering', () => {
   });
 
   test('local source questions do not trigger chat HTTP calls', async ({ page }) => {
-    await page.getByRole('button', { name: 'Index both PDF text layers' }).click();
+    await page.getByRole('button', { name: 'Prepare both PDFs for search' }).click();
     await expect(page.getByLabel('Question about printed PDF text')).toBeVisible();
     const calls: string[] = [];
     page.on('request', request => { if (/\/api\//u.test(request.url())) calls.push(request.url()); });

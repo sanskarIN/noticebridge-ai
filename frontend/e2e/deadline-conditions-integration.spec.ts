@@ -60,7 +60,7 @@ test('comparison report and full PDF mode preserve the same local deadline condi
     await expect(exchange.locator('blockquote')).toHaveText(fixture[role]);
   }
 
-  await page.getByRole('button', { name: 'Index both PDF text layers' }).click();
+  await page.getByRole('button', { name: 'Prepare both PDFs for search' }).click();
   const question = page.getByLabel('Question about printed PDF text');
   await question.fill('Compare the application deadlines in the original and revised notices.');
   await question.press('Enter');

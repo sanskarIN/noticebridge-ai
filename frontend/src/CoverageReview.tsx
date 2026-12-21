@@ -9,9 +9,9 @@ export type SelectedOcrPages = Record<DocumentRole, number[]>;
 const MAX_OCR_PAGES = 12;
 const documentNames = { original: 'Original notice', revised: 'Updated notice' };
 const coverageMessages = {
-  all_pages_have_text: 'Every PDF page yielded some text, but this does not prove every statement was captured.',
-  partial: 'Some PDF pages yielded no text. Changes on those pages may be missed.',
-  inconclusive: 'One or both PDFs yielded no text. The comparison is inconclusive.',
+  all_pages_have_text: 'We found readable text on every page. Images and other parts of a page may still be missed.',
+  partial: 'Some pages had no readable text. Changes on those pages may be missed.',
+  inconclusive: 'We found no readable text in at least one PDF, so we cannot reliably compare the pair.',
 };
 
 export default function CoverageReview({ report, busy, error, localAi, onOpen, onSettings, onRetry }: {
@@ -50,7 +50,7 @@ export default function CoverageReview({ report, busy, error, localAi, onOpen, o
   }
 
   return <section className={`coverage-report ${report.text_coverage}`} aria-labelledby="coverage-heading">
-    <h3 id="coverage-heading">Text extraction coverage</h3>
+    <h3 id="coverage-heading">Pages with readable text</h3>
     <p>{coverageMessages[report.text_coverage]}</p>
     {canSelect && <p id="coverage-ocr-help">
       Selected pages use OCR in place of embedded text. Check the transcription against the PDF.
@@ -64,7 +64,7 @@ export default function CoverageReview({ report, busy, error, localAi, onOpen, o
       ];
       const hasCandidates = groups.some(group => group.pages.some(page => !previous.includes(page)));
       return <li key={doc.id}>
-        <span>{documentNames[doc.id]} · {doc.filename} · {doc.pages_with_text}/{doc.page_count} pages yielded text</span>
+        <span>{documentNames[doc.id]} · {doc.filename} · {doc.pages_with_text}/{doc.page_count} pages with readable text</span>
         {!!previous.length && <p>Selected for OCR · {previous.join(', ')}</p>}
         {!!doc.ocr_pages?.length && <p>Text extracted by OCR · {doc.ocr_pages.join(', ')}</p>}
         {onRetry && hasCandidates && <p className="coverage-ocr-count">

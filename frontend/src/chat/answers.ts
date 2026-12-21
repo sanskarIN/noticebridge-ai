@@ -30,7 +30,7 @@ const CATEGORY_LABEL: Record<FindingCategory, string> = {
 };
 
 const STATUS_LABEL: Record<Finding['status'], string> = {
-  confirmed_change: 'Matched text difference',
+  confirmed_change: 'Change found in the text',
   possible_change: 'Possible change requiring review',
   contradiction: 'Potentially conflicting information',
   missing_information: 'Unmatched statement',
@@ -229,9 +229,9 @@ function summarizeFieldChanges(finding: Finding, intent: QueryIntent): string[] 
       experience: 'experience requirement',
       modality: 'instruction modality',
     }[change.kind];
-    const outcome = change.outcome === 'changed' ? 'different recorded values' :
-      change.outcome === 'same_value' ? 'same parsed value' : 'uncertain interpretation';
-    return `${source}: original “${quotedExcerpt(change.original.raw, 75)}”; revised “${quotedExcerpt(change.revised.raw, 75)}” (${outcome}).`;
+    const outcome = change.outcome === 'changed' ? '' : change.outcome === 'same_value'
+      ? ' (same value as read from the text)' : ' (uncertain interpretation; check the format in the PDFs)';
+    return `${source}: “${quotedExcerpt(change.original.raw, 75)}” → “${quotedExcerpt(change.revised.raw, 75)}”${outcome}.`;
   });
 }
 
@@ -264,11 +264,12 @@ function entryDescription(finding: Finding, intent: QueryIntent): string {
   const topic = CATEGORY_LABEL[finding.category];
   const original = finding.original;
   const revised = finding.revised;
-  let description = `${languageForStatus(finding)} · ${topic} · finding ${finding.id}.`;
+  const label = `${languageForStatus(finding)} · finding ${finding.id}.`;
+  let description = `${topic}: ${label}`;
   if (original && revised) {
     const values = summarizeFieldChanges(finding, intent);
     if (values.length) {
-      description += ` ${values.join(' ')}`;
+      description = `${values.join(' ')} ${label}`;
     } else {
       description += ` Original: “${quotedExcerpt(original.text, 110)}”; revised: “${quotedExcerpt(revised.text, 110)}”.`;
     }
@@ -331,12 +332,12 @@ export function findingByIdAnswer(index: ChatIndex, query: QueryIntent, maxCitat
   return answer;
 }
 
-function failureAnswer(index: ChatIndex, query: QueryIntent): ChatAnswer {
-  const answer = base('no_evidence', 'No supporting finding located');
+function failureAnswer(index: ChatIndex, _query: QueryIntent): ChatAnswer {
+  const answer = base('no_evidence', 'This comparison does not answer that');
   answer.certainty = 'not_found';
   answer.paragraphs = [
-    `I could not locate a relevant recorded finding for “${quotedExcerpt(query.raw, 110)}”.`,
-    ABSENCE_NOTICE,
+    'No change or unmatched statement in this report supports an answer.',
+    'That does not mean the PDFs omit the information.',
   ];
   if (index.report.text_coverage !== 'all_pages_have_text') {
     answer.paragraphs.push('Some source pages were not fully readable; inspect coverage and consider targeted OCR.');
@@ -344,7 +345,7 @@ function failureAnswer(index: ChatIndex, query: QueryIntent): ChatAnswer {
   if (index.limited) {
     answer.paragraphs.push(`${plural(index.omittedFindings, 'finding')} were not searchable because the report exceeded the browser indexing budget.`);
   }
-  answer.limitation = 'No citation supports a factual answer to this question. This is an abstention, not a negative conclusion.';
+  answer.limitation = '';
   return answer;
 }
 
@@ -495,7 +496,6 @@ export function answerQuestion(index: ChatIndex, question: string, options: Answ
   answer.certainty = 'report_finding';
   answer.inspectedFindings = matches.length;
   const selected = matches.map(match => match.entry.finding);
-  answer.paragraphs.push(`I found ${plural(matches.length, 'matching finding')} in the comparison report. These are recorded source passages and comparison labels, not a fresh analysis of unchanged PDF text.`);
   const mode: CitationMode = intent.requestedRole && !intent.comparisonRequested
     ? intent.requestedRole : 'both';
   answer.citations = gatherCitations(

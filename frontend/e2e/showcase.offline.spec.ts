@@ -204,3 +204,43 @@ test('notice-review status badges stay readable on paper, high contrast and admi
   await assertContrast('Dark custom');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
 });
+
+
+test('typed topic question offers a PDF choice and opens an actual quoted page without API calls', async ({ page }) => {
+  const apiCalls: string[] = [];
+  await page.route('**/api/**', route => {
+    apiCalls.push(route.request().url());
+    return route.abort();
+  });
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Try a fictional notice' }).click();
+  const question = page.getByLabel('Your question', { exact: true });
+  const exact = 'Can you tell me that what topic about that PDF?';
+  await question.fill(exact);
+  await question.press('Enter');
+  const overview = page.getByRole('article', { name: 'What the PDF is about' });
+  await expect(overview).toContainText('Which PDF do you mean?');
+  await expect(overview.getByRole('list', { name: 'Quoted PDF text' })).toHaveCount(0);
+  await expect(overview.getByRole('heading')).toBeFocused();
+  await overview.getByRole('button', { name: 'Original PDF' }).click();
+  await expect(overview.locator('blockquote')).toHaveText('Riverton Student Grant');
+  await expect(overview).toContainText('original-fictional-notice.pdf');
+  await overview.getByRole('button', { name: 'Open PDF page 1' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('original-fictional-notice.pdf');
+  await page.keyboard.press('Escape');
+  await overview.getByRole('button', { name: 'Updated PDF' }).click();
+  await expect(overview.locator('blockquote')).toHaveText('Riverton Student Grant');
+  await expect(overview).toContainText('revised-fictional-notice.pdf');
+
+  await question.fill('Which deadlines changed?');
+  await question.press('Enter');
+  await expect(overview).toHaveCount(0);
+  await expect(page.getByRole('log')).toContainText('19 December 2026');
+  await expect(page.getByRole('log')).toContainText('13 December 2026');
+  await question.fill('What topic is discussed in section 4 of the PDF?');
+  await question.press('Enter');
+  await expect(overview).toHaveCount(0);
+  await expect(page.getByRole('log')).toContainText('What topic is discussed in section 4 of the PDF?');
+  expect(apiCalls).toEqual([]);
+});

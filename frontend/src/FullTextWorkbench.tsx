@@ -113,7 +113,7 @@ export default function FullTextWorkbench({ report, original, revised, onOpenPag
   }
 
   return <section className="chat-fulltext" aria-labelledby="fulltext-qa-heading">
-    <h4 id="fulltext-qa-heading" tabIndex={-1}>Ask about the PDF text layers (optional)</h4>
+    <h4 id="fulltext-qa-heading" tabIndex={-1}>Search inside the PDFs</h4>
     <p>Search printed text, including passages that did not change. This browser checks that both PDFs match the comparison before reading them. This step does not send the PDFs to a server or model.</p>
     <p>Scanned pages without embedded text still need OCR. Multi-column layouts can have misleading reading order. The results quote passages; they do not automatically determine the meaning of a policy.</p>
     <div className="local-search-entry">
@@ -121,7 +121,7 @@ export default function FullTextWorkbench({ report, original, revised, onOpenPag
         onClick={() => { if (index) inputRef.current?.focus(); else void indexFiles(); }}
         disabled={!original || !revised} aria-disabled={loading || undefined}
         aria-controls={index ? 'printed-pdf-search' : undefined}>
-        {index ? 'Go to PDF text search' : 'Index both PDF text layers'}
+        {index ? 'Go to PDF text search' : 'Prepare both PDFs for search'}
       </button>
       <p className="local-search-status" role="status">
         {loading ? 'Reading both PDFs locally…' : index ? 'Ready to search the printed text.' : ''}

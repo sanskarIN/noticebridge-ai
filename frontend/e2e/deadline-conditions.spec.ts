@@ -19,7 +19,7 @@ test('uploaded PDF deadlines keep applicable page context in the UI and export',
   const pendingCompare = page.waitForResponse(r => r.request().method() === 'POST' && r.url().endsWith('/api/compare'));
   await page.getByRole('button', { name: 'Compare documents' }).click();
   expect((await pendingCompare).ok()).toBe(true);
-  await page.getByRole('button', { name: 'Index both PDF text layers' }).click();
+  await page.getByRole('button', { name: 'Prepare both PDFs for search' }).click();
   const input = page.getByLabel('Question about printed PDF text');
   await expect(input).toBeVisible();
   const apiCalls: string[] = [];

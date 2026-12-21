@@ -40,7 +40,7 @@ const t = {
   button: 'Compare documents', comparing: 'Comparing source passages…',
   note: 'Your PDFs are sent to this backend. Uploads may use temporary OS storage while processing; the app does not intentionally retain them permanently.',
   findings: 'Findings', impacts: 'Structured impacts',
-  confirmed: 'Matched text changes', possible: 'Possible changes',
+  confirmed: 'Changes found in the text', possible: 'Possible changes',
   noFindings: 'No wording differences were identified in extractable text. This does not prove that the PDFs are equivalent.',
   insufficient: 'Comparison is inconclusive because one or both PDFs have no extractable text. Enable OCR for scanned pages or supply text-based PDFs.',
   page: 'Page', verify: 'Verify against the issuing organization before acting on a deadline or eligibility change.',
@@ -716,7 +716,7 @@ export default function App() {
         <section className="review-next" aria-labelledby="review-next-heading">
           <div>
             <p className="review-next-kicker">Your next step</p>
-            <h3 id="review-next-heading">Turn extracted changes into checked evidence</h3>
+            <h3 id="review-next-heading">Check changes against the source PDFs</h3>
             <p role="status">
               {reviewableCount
                 ? `${reviewedCount} of ${reviewableCount} review tasks marked by you.`
