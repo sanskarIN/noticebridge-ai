@@ -115,8 +115,8 @@ export default function ChatWorkbench({ report, checked, onOpen, sourceFilesAvai
   return <section className="chat-workbench" aria-labelledby="chat-heading">
     <div className="chat-header">
       <div>
-        <h3 id="chat-heading">Ask about this comparison</h3>
-        <p>Question answering from recorded findings and their PDF page references.</p>
+        <h3 id="chat-heading" tabIndex={-1}>Ask about this comparison</h3>
+        <p>Ask what changed. Answers use recorded findings and point back to PDF pages.</p>
       </div>
       <span className="chat-local-label">Local · No model call</span>
     </div>

@@ -99,8 +99,8 @@ export default function FullTextWorkbench({ report, original, revised, onOpenPag
   }
 
   return <section className="chat-fulltext" aria-labelledby="fulltext-qa-heading">
-    <h4 id="fulltext-qa-heading">Ask about the PDF text layers (optional)</h4>
-    <p>For questions about text that did not change, index your two attached PDF files locally in this browser. The app verifies both files against their report SHA-256 fingerprints before reading their text. No PDF content goes to a new server or model.</p>
+    <h4 id="fulltext-qa-heading" tabIndex={-1}>Ask about the PDF text layers (optional)</h4>
+    <p>Search printed text, including passages that did not change. This browser checks that both PDFs match the comparison before reading them. This step does not send the PDFs to a server or model.</p>
     <p>Scanned pages without embedded text still need OCR. Multi-column layouts can have misleading reading order. The results quote passages; they do not automatically determine the meaning of a policy.</p>
     {!index && <button type="button" className="review-button" onClick={() => void indexFiles()}
       disabled={!original || !revised || loading}>
@@ -142,6 +142,10 @@ export default function FullTextWorkbench({ report, original, revised, onOpenPag
               {exchange.answer.citations.map((citation, i) => <li key={`${citation.role}-${citation.page}-${i}`}>
                 <strong>{citation.role === 'original' ? 'Original' : 'Revised'} · Page {citation.page}</strong>
                 <blockquote>{citation.text}</blockquote>
+                {citation.conditionContext && <div className="chat-deadline-context">
+                  <strong>Nearby deadline wording on this page</strong>
+                  {citation.conditionContext.map(text => <blockquote key={text}>{text}</blockquote>)}
+                </div>}
                 <button type="button" className="source-button"
                   onClick={() => onOpenPage(citation.role, citation.page, citation.filename)}>
                   Open source PDF page

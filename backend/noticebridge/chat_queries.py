@@ -19,6 +19,8 @@ from collections import Counter
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Literal
 
+from .deadline_conditions import is_deadline_condition
+
 if TYPE_CHECKING:
     from .models import ComparisonReport, Evidence, Finding
 
@@ -766,11 +768,19 @@ def _value_summary(finding: Finding) -> list[str]:
     return lines
 
 
-def _render_finding(finding: Finding) -> str:
+def _render_finding(finding: Finding, selected: Evidence | None = None) -> str:
     prefix = (
         f"{finding.id}: {STATUS_NAMES.get(finding.status, 'Unverified finding')} "
         f"· {finding.category}."
     )
+    if selected is not None:
+        # A role-specific answer must not appear to assert a fact from the
+        # opposite PDF, whose quotation and qualifications are not cited.
+        role = selected.document_id.capitalize()
+        prefix += f" {role} passage: '{_safe_excerpt(selected.text, 190)}'."
+        if selected.extraction_method == "ocr":
+            prefix += " Machine OCR transcription must be checked visually."
+        return prefix
     details = _value_summary(finding)
     if details:
         prefix += " " + " ".join(details)
@@ -809,8 +819,7 @@ def _answer_found(
     )
     for entry in entries:
         finding = entry.finding
-        answer.finding_ids.append(finding.id)
-        answer.bullets.append(_render_finding(finding))
+        role_scoped = query.role is not None and not query.comparison
         # A narrow citation budget must cite the quotation that actually
         # contains the requested topic before generic counterpart passages.
         candidates = [
@@ -821,7 +830,45 @@ def _answer_found(
         candidates.sort(
             key=lambda item: not all(term in item[1] for term in query.specific)
         )
-        for source, _ in candidates:
+        required: list[Evidence] = []
+        qualified_roles: list[Role] = []
+        if finding.category == "deadline":
+            eligible = [source for source, _ in candidates]
+            for anchor in (finding.original, finding.revised):
+                if anchor is None or anchor not in eligible:
+                    continue
+                related = [
+                    source
+                    for source in finding.supporting_evidence
+                    if source in eligible and is_deadline_condition(anchor, source)
+                ]
+                if related:
+                    required.extend([anchor, *related])
+                    qualified_roles.append(anchor.document_id)
+            if required:
+                # In comparison mode preserve both date quotations as well as
+                # their qualifications; never cite only half the comparison.
+                for anchor in (finding.original, finding.revised):
+                    if query.comparison and anchor in eligible and anchor not in required:
+                        required.append(anchor)
+                if len(answer.citations) + len(required) > max_sources:
+                    return _unknown(
+                        "The citation limit cannot show the conditional deadline in full.",
+                        limited=index.truncated,
+                    )
+                labels = " and ".join(qualified_roles)
+                subject = "deadlines are" if len(qualified_roles) > 1 else "deadline is"
+                answer.lines.append(
+                    f"{finding.id}: The cited {labels} {subject} conditional. "
+                    "Read the quoted qualification before relying on the date."
+                )
+        order = required + [source for source, _ in candidates if source not in required]
+        if role_scoped and (not order or len(answer.citations) >= max_sources):
+            # Do not display source prose for a finding we cannot cite.
+            continue
+        answer.finding_ids.append(finding.id)
+        answer.bullets.append(_render_finding(finding, order[0] if role_scoped else None))
+        for source in order:
             if len(answer.citations) < max_sources:
                 answer.citations.append(_citation(finding.id, source))
     if any(

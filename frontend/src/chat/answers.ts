@@ -267,10 +267,6 @@ function entryDescription(finding: Finding, intent: QueryIntent): string {
     const values = summarizeFieldChanges(finding, intent);
     if (values.length) {
       description += ` ${values.join(' ')}`;
-    } else if (intent.requestedRole === 'original' && !intent.comparisonRequested) {
-      description += ` Original passage: “${quotedExcerpt(original.text, 130)}”.`;
-    } else if (intent.requestedRole === 'revised' && !intent.comparisonRequested) {
-      description += ` Revised passage: “${quotedExcerpt(revised.text, 130)}”.`;
     } else {
       description += ` Original: “${quotedExcerpt(original.text, 110)}”; revised: “${quotedExcerpt(revised.text, 110)}”.`;
     }
@@ -284,6 +280,13 @@ function entryDescription(finding: Finding, intent: QueryIntent): string {
     description += ' Machine OCR is present; confirm transcription on the PDF.';
   }
   return description;
+}
+
+function scopedEntryDescription(finding: Finding, citation: SourceCitation): string {
+  const role = citation.documentId === 'original' ? 'Original' : 'Revised';
+  const topic = CATEGORY_LABEL[finding.category];
+  const checkOcr = citation.method === 'ocr' ? ' Machine OCR must be checked visually on the PDF.' : '';
+  return `${languageForStatus(finding)} · ${topic} · finding ${finding.id}. ${role} passage: “${quotedExcerpt(citation.evidence.text, 190)}”.${checkOcr}`;
 }
 
 /** Exact ID lookup supports reviewers referencing the existing findings list. */
@@ -304,14 +307,16 @@ export function findingByIdAnswer(index: ChatIndex, query: QueryIntent, maxCitat
   answer.inspectedFindings = 1;
   answer.findingIds = [finding.id];
   answer.paragraphs.push(`${STATUS_LABEL[finding.status]} · ${CATEGORY_LABEL[finding.category]}. The recorded match method is “${finding.match_method}”; its label is not proof of official authority.`);
-  answer.bullets.push(entryDescription(finding, query));
-  const sources = sourcesFor(finding, index.report, query.requestedRole && !query.comparisonRequested
-    ? query.requestedRole : 'both');
+  const mode: CitationMode = query.requestedRole && !query.comparisonRequested ? query.requestedRole : 'both';
+  const sources = sourcesFor(finding, index.report, mode);
   answer.citations = sources.slice(0, Math.max(1, Math.min(16, maxCitations)))
     .map((source, order) => citationFor(finding.id, source, order + 1));
   if (!answer.citations.length) {
     answer.certainty = 'not_found';
     answer.paragraphs.push('That role has no recorded passage for this finding; absence of a match does not prove absence of a rule.');
+  } else {
+    answer.bullets.push(mode === 'both' ? entryDescription(finding, query) :
+      scopedEntryDescription(finding, answer.citations[0]));
   }
   if (!finding.original || !finding.revised) {
     answer.paragraphs.push('One side has no matched passage in this report; this does not establish cancellation or introduction.');
@@ -475,26 +480,35 @@ export function answerQuestion(index: ChatIndex, question: string, options: Answ
   answer.certainty = 'report_finding';
   answer.inspectedFindings = matches.length;
   const selected = matches.map(match => match.entry.finding);
-  answer.findingIds = deduplicate(selected.map(finding => finding.id));
   answer.paragraphs.push(`I found ${plural(matches.length, 'matching finding')} in the comparison report. These are recorded source passages and comparison labels, not a fresh analysis of unchanged PDF text.`);
-  answer.bullets = selected.map(finding => entryDescription(finding, intent));
   const mode: CitationMode = intent.requestedRole && !intent.comparisonRequested
     ? intent.requestedRole : 'both';
   answer.citations = gatherCitations(
     matches, index, maxCitations, mode,
     intent.important.filter(token => !genericQueryTerm(token)),
   );
-  const unverified = selected.some(finding =>
+  if (!answer.citations.length) return failureAnswer(index, intent);
+  const firstCitation = new Map<string, SourceCitation>();
+  for (const citation of answer.citations) {
+    if (!firstCitation.has(citation.findingId)) firstCitation.set(citation.findingId, citation);
+  }
+  const displayed = mode === 'both' ? selected : selected.filter(finding => firstCitation.has(finding.id));
+  answer.findingIds = deduplicate(displayed.map(finding => finding.id));
+  answer.bullets = displayed.flatMap(finding => {
+    if (mode === 'both') return [entryDescription(finding, intent)];
+    const cited = firstCitation.get(finding.id);
+    return cited ? [scopedEntryDescription(finding, cited)] : [];
+  });
+  const unverified = displayed.some(finding =>
     finding.status !== 'confirmed_change' || finding.match_method !== 'deterministic');
   if (unverified) answer.paragraphs.push('Some results are proposed, unmatched, or uncertain; do not interpret them as confirmed official changes.');
-  if (selected.some(finding => finding.original === null || finding.revised === null)) {
+  if (displayed.some(finding => finding.original === null || finding.revised === null)) {
     answer.paragraphs.push('An unmatched statement does not prove a rule was added or removed.');
   }
   if (index.limited) answer.paragraphs.push(`${plural(index.omittedFindings, 'finding')} were not searched because of the browser index cap.`);
-  if (answer.citations.length < selected.length) {
+  if (firstCitation.size < selected.length) {
     answer.paragraphs.push('Not every matching finding has a displayed citation; inspect the main findings list for the full evidence.');
   }
-  if (!answer.citations.length) return failureAnswer(index, intent);
   answer.limitation = VERIFY_NOTICE;
   return answer;
 }

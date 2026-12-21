@@ -1,4 +1,5 @@
 import { useWorkspaceTheme } from './workspaceTheme';
+import ComparisonBrief from './ComparisonBrief';
 import CoverageReview, { type CoveragePage, type SelectedOcrPages } from './CoverageReview';
 import ChatWorkbench from './ChatWorkbench';
 import ReviewFindings from './ReviewFindings';
@@ -138,6 +139,10 @@ export default function App() {
   });
   const [enableSemantic, setEnableSemantic] = useState(false);
   const [error, setError] = useState('');
+  const [ocrRetryError, setOcrRetryError] = useState('');
+  const [uploadErrors, setUploadErrors] = useState<Record<DocumentRole, string>>({
+    original: '', revised: '',
+  });
   const [dragTarget, setDragTarget] = useState<DocumentRole | null>(null);
   const [checked, setChecked] = useState<ReadonlySet<string>>(() => new Set());
   const [activePreview, setPreview] = useState<Preview[] | null>(null);
@@ -215,6 +220,7 @@ export default function App() {
     setChecked(new Set());
     setPreview(null);
     setError('');
+    setOcrRetryError('');
   }
 
   function cancelComparison() {
@@ -225,14 +231,24 @@ export default function App() {
     setError('Comparison canceled in this browser. Server processing may continue; selected PDFs remain available.');
   }
 
+  function rejectUpload(role: DocumentRole, message: string) {
+    const selected = role === 'original' ? original : revised;
+    const label = role === 'original' ? t.original : t.revised;
+    setUploadErrors(errors => ({
+      ...errors,
+      [role]: label + ': ' + message + (selected ? ' Previous selection kept.' : ''),
+    }));
+  }
+
   function setSource(role: DocumentRole, file: File | null) {
-    clearComparison();
-    setOcrPages(pages => ({ ...pages, [role]: '' }));
     if (file && (!file.name.toLowerCase().endsWith('.pdf') || !file.size || file.size > MAX_FILE_BYTES)) {
-      setError(t.invalidFile);
-      if (role === 'original') setOriginal(null); else setRevised(null);
+      rejectUpload(role, t.invalidFile);
       return;
     }
+    // Rejecting a candidate leaves the comparison's actual inputs untouched.
+    clearComparison();
+    setUploadErrors(errors => ({ ...errors, [role]: '' }));
+    setOcrPages(pages => ({ ...pages, [role]: '' }));
     if (role === 'original') setOriginal(file); else setRevised(file);
   }
 
@@ -243,6 +259,7 @@ export default function App() {
     clearComparison();
     setOriginal(revised);
     setRevised(original);
+    setUploadErrors({ original: '', revised: '' });
     // OCR page selections belong to the PDF, not the upload-card position.
     setOcrPages(pages => ({ original: pages.revised, revised: pages.original }));
   }
@@ -250,7 +267,7 @@ export default function App() {
   function onDropSource(role: DocumentRole, files: FileList) {
     setDragTarget(null);
     if (files.length !== 1) {
-      setError('Drop exactly one PDF into each notice card.');
+      rejectUpload(role, 'Drop exactly one PDF into each notice card.');
       return;
     }
     setSource(role, files[0]);
@@ -319,8 +336,10 @@ export default function App() {
     source: ComparisonSource, getReport: (signal: AbortSignal) => Promise<Report>,
     retry?: { previous: Report; pages: CompareOptions['ocrPages'] },
   ) {
-    if (retry) setError('');
-    else clearComparison();
+    if (retry) {
+      setError('');
+      setOcrRetryError('');
+    } else clearComparison();
     const controller = new AbortController();
     controllerRef.current = controller;
     setComparisonSource(source);
@@ -337,7 +356,8 @@ export default function App() {
       }
     } catch (cause) {
       if (controllerRef.current === controller && !controller.signal.aborted) {
-        setError(cause instanceof Error ? cause.message : 'Could not compare documents');
+        const message = cause instanceof Error ? cause.message : 'Could not compare documents';
+        if (retry) setOcrRetryError(message); else setError(message);
       }
     } finally {
       if (controllerRef.current === controller) {
@@ -373,6 +393,7 @@ export default function App() {
       setEnableOcr(false);
       setOcrPages(DEFAULT_OPTIONS.ocrPages);
       setEnableSemantic(false);
+      setUploadErrors({ original: '', revised: '' });
       return SHOWCASE_ONLY
         ? fixture.report
         : requestComparison(fixture.original, fixture.revised, DEFAULT_OPTIONS, signal);
@@ -392,7 +413,7 @@ export default function App() {
     <header className="topbar" inert={Boolean(activePreview)}>
       <div className="brand"><span className="brand-mark">N<span>↗</span></span><span>NoticeBridge <b>AI</b></span></div>
       <nav className="top-links" aria-label="Primary navigation">
-        <a href={SHOWCASE_ONLY ? '#try-example' : '#upload-notices'} aria-current="page">Compare PDFs</a>
+        <a href={SHOWCASE_ONLY ? '#try-example' : '#upload-notices'} aria-current="page">{SHOWCASE_ONLY ? 'Fictional demo' : 'Compare PDFs'}</a>
         <a href="?view=batch">Batch review</a>
         <a className="repo-link" href="https://github.com/sanskarIN/noticebridge-ai">View source code</a>
         {theme.control}
@@ -426,8 +447,8 @@ export default function App() {
       </section>}
       {!SHOWCASE_ONLY && <section id="upload-notices" className="workspace" aria-label="PDF comparison workspace">
         <div className="section-heading"><h2>{t.comparisonHeading}</h2></div>
-        <p className="workspace-guide">Start with the original and revised PDFs. Each change of
-          source or processing options clears earlier evidence so you never export stale findings.</p>
+        <p className="workspace-guide">Put the earlier notice on the left and the newer one on the right.
+          If you replace a file or change processing options, run the comparison again.</p>
         <ol className="workflow-steps" aria-label="Comparison workflow">
           {WORKFLOW_STEPS.map((step, index) => {
             const number = index + 1;
@@ -478,12 +499,16 @@ export default function App() {
                       file ? t.replaceFile : t.browseFile}
                   </span>
                   <input id={id} type="file" accept=".pdf,application/pdf"
-                    aria-describedby={`${id}-upload-help`} onChange={event => {
+                    aria-describedby={id + '-upload-help' + (uploadErrors[id] ? ' ' + id + '-upload-error' : '')}
+                    onChange={event => {
                       const selected = event.currentTarget.files?.[0];
                       event.currentTarget.value = '';
                       if (selected) setSource(id, selected);
                     }} />
                 </label>
+                {uploadErrors[id] && <p id={id + '-upload-error'} role="alert" className="error-banner">
+                  {uploadErrors[id]}
+                </p>}
                 <div className="upload-file-toolbar" id={`${id}-upload-help`}>
                   {file ? <>
                     <span className="upload-file-ready" role="status">
@@ -525,7 +550,11 @@ export default function App() {
           </details>
           <label className="ocr-option"><input type="checkbox" checked={enableSemantic} onChange={(e) => { clearComparison(); setEnableSemantic(e.target.checked); }} /><span><strong>{t.semantic}</strong><small>{t.semanticNote}</small></span></label>
           <div className="upload-footer">
-            <p>{t.note}</p>
+            <div><p>{t.note}</p><p className="upload-readiness" role="status">
+              {original && revised ? 'Both PDFs selected. Ready to compare.' : original
+                ? 'Next: select the updated notice.' : revised
+                  ? 'Next: select the original notice.' : 'Select both PDFs to start.'}
+            </p></div>
             <div className="upload-cta">
               <button type="submit" disabled={!original || !revised || pending}
                 className="primary-button">{pending ? t.comparing : t.button}
@@ -538,7 +567,7 @@ export default function App() {
           {pending && <p className="comparison-pending" role="status">
             Processing the selected documents. You can cancel without clearing the files.
           </p>}
-          {error && !report && <p role="alert" className="error-banner">{error}</p>}
+          {error && <p role="alert" className="error-banner">{error}</p>}
         </form>
       </section>}
       {report && <section className="results" aria-labelledby="results-heading">
@@ -548,6 +577,7 @@ export default function App() {
             ? 'Saved comparison from the NoticeBridge engine · Fictional notices'
             : 'Live comparison · Fictional notices'}
         </p>}
+        <ComparisonBrief report={report} source={comparisonSource} textSearchAvailable={Boolean(original && revised)} />
         <dl className="metrics" aria-label="Comparison summary">
           <div><dd>{report.findings.length}</dd><dt>{t.findings}</dt></div>
           <div><dd>{report.impact_summaries?.length ?? 0}</dd><dt>{t.impacts}</dt></div>
@@ -569,12 +599,6 @@ export default function App() {
               aria-label="Human review checklist progress" value={reviewedCount}
               max={reviewableCount}>{reviewedCount} of {reviewableCount} marked</progress>}
           </div>
-          <nav className="review-next-links" aria-label="Review workspace shortcuts">
-            {report.findings.length > 0 &&
-              <a href="#review-heading">Review findings</a>}
-            <a href="#review-source-coverage">Source coverage</a>
-            <a href="#chat-heading">Ask about this comparison</a>
-          </nav>
         </section>
         {tableReviews.length > 0 && <section className="table-review-panel"
           aria-labelledby="table-review-heading">
@@ -601,8 +625,8 @@ export default function App() {
           report={report} checked={checked} onCheck={setReviewed} onOpen={openSource}
           onCompareSources={openSource}
         />}
-        <div id="review-source-coverage" className="review-source-coverage">
-          <CoverageReview key={`coverage-${coverageKey}`} report={report} busy={pending} error={error}
+        <div id="review-source-coverage" tabIndex={-1} className="review-source-coverage">
+          <CoverageReview key={`coverage-${coverageKey}`} report={report} busy={pending} error={ocrRetryError}
             localAi={enableSemantic} onOpen={openSource} onSettings={openSelectedPageOcr}
             onRetry={SHOWCASE_ONLY ? undefined : retryWithOcr} />
         </div>
