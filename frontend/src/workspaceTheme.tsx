@@ -51,7 +51,7 @@ function readPreference(key: string, legacy = false): ThemePreference | null {
 function load(): ThemePreference {
   // Older builds saved Paper even when the viewer made no selection. Because
   // those records cannot tell an explicit Paper choice apart, preserve them.
-  return readPreference(KEY) ?? readPreference(LEGACY_KEY) ??
+  return readPreference(KEY) ?? readPreference(LEGACY_KEY, true) ??
     { theme: 'dark', custom: PAPER, explicit: false };
 }
 export function useWorkspaceTheme() {
