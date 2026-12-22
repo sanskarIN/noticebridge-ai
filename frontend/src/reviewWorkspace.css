@@ -98,6 +98,9 @@
   .batch-table tbody th, .batch-hash, .workflow-copy strong) {
   color: var(--ink);
 }
+.paper-workspace .chat-answer { background: var(--sheet); color: var(--ink); }
+.paper-workspace .chat-answer :is(h4, h5) { color: var(--ink); }
+.paper-workspace .chat-answer .chat-limitation { background: var(--panel); color: var(--ink); }
 .paper-workspace :is(.evidence-card, .chat-user-question, .preview-quote, .citation-audit-metrics p) {
   background: var(--panel); border-color: var(--line); border-radius: .2rem;
 }

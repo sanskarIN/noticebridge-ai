@@ -24,6 +24,7 @@ test('keyboard trust navigation keeps an active comparison and review in the ori
   const pages = [
     { link: 'About', file: 'about.html', title: 'About NoticeBridge AI' },
     { link: 'Privacy & Data Handling', file: 'privacy.html', title: 'Privacy & Data Handling' },
+    { link: 'Terms of Use', file: 'terms.html', title: 'Terms of Use' },
   ];
   for (const item of pages) {
     const link = siteInfo.getByRole('link', { name: item.link + ' (opens in a new tab)', exact: true });

@@ -1044,7 +1044,13 @@ test('links a separate amendment to the quoted original without accepting its au
   const findings = page.locator('.finding');
   await expect(findings).toHaveCount(2);
   const finding = findings.first();
-  await expect(finding.locator('.match-score')).toHaveText('Explicit amendment wording');
+  const details = finding.locator('details.finding-details');
+  const method = details.getByText('Explicit amendment wording', { exact: true });
+  await expect(method).toBeAttached();
+  await expect(method).toBeHidden();
+  await details.getByText('How we matched the text', { exact: true }).click();
+  await expect(method).toBeVisible();
+  await expect(details).toContainText('not verified with the issuing organization');
   await expect(finding.locator('.status')).toHaveText('Possible change');
   await expect(finding.locator('.value-outcome')).toHaveText('Date: Stated in amendment');
   await expect(finding.locator('blockquote')).toHaveText([
@@ -1170,7 +1176,13 @@ test('reviews and exports a scheduled-time amendment without claiming verificati
   await expect(finding).toHaveCount(1);
   await expect(finding).toBeFocused();
   await expect(finding.locator('.status')).toHaveText('Possible change');
-  await expect(finding.locator('.match-score')).toHaveText('Explicit amendment wording');
+  const details = finding.locator('details.finding-details');
+  const method = details.getByText('Explicit amendment wording', { exact: true });
+  await expect(method).toBeAttached();
+  await expect(method).toBeHidden();
+  await details.getByText('How we matched the text', { exact: true }).click();
+  await expect(method).toBeVisible();
+  await expect(details).toContainText('not verified with the issuing organization');
   await expect(finding.locator('.value-outcome')).toHaveText('Time: Stated in amendment');
   await expect(finding.locator('mark')).toHaveCount(0);
   await finding.getByRole('button', { name: 'Compare source pages' }).click();
@@ -1444,9 +1456,14 @@ test('swapping selected PDF roles clears old evidence and preserves each documen
     .toHaveAttribute('value', '0');
 });
 
-test('dragging a PDF uses the same validation path and never preserves stale comparison results', async ({ page }) => {
+test('accepted drops clear stale results; rejected drops keep the last valid selection', async ({ page }) => {
+  let comparePosts = 0;
+  page.on('request', request => {
+    if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/compare') comparePosts++;
+  });
   await addSources(page);
-  await page.getByRole('button', { name: /Compare documents/ }).click();
+  const compare = page.getByRole('button', { name: 'Compare documents', exact: true });
+  await compare.click();
   await expect(page.locator('.finding')).toHaveCount(1);
   const dispatchPdfDrop = async (filename: string, contents: string) => {
     await page.evaluate(({ filename, contents }) => {
@@ -1466,9 +1483,30 @@ test('dragging a PDF uses the same validation path and never preserves stale com
   await expect(page.getByRole('button', { name: /Export evidence report/ })).toHaveCount(0);
 
   await dispatchPdfDrop('wrong.txt', originalPdf.toString('base64'));
-  await expect(page.getByRole('alert')).toContainText('Choose a nonempty PDF');
-  await expect(page.locator('.upload-detail').first()).toContainText('Select a PDF');
-  await expect(page.getByRole('button', { name: /Compare documents/ })).toBeDisabled();
+  const originalInput = page.locator('#original');
+  const originalSlot = page.locator('.upload-slot').filter({ has: originalInput });
+  const revisedSlot = page.locator('.upload-slot').filter({ has: page.locator('#revised') });
+  await expect(originalSlot.getByRole('alert')).toContainText('Original notice: Choose a nonempty PDF');
+  await expect(originalSlot.getByRole('alert')).toContainText('Previous selection kept.');
+  await expect(originalInput).toHaveAccessibleDescription(/Previous selection kept/);
+  await expect(originalSlot.locator('.upload-detail')).toHaveText('replacement.pdf');
+  await expect(revisedSlot.locator('.upload-detail')).toHaveText('revised.pdf');
+  await expect(revisedSlot.getByRole('alert')).toHaveCount(0);
+  await expect(page.locator('.results')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Export evidence report/ })).toHaveCount(0);
+  await expect(compare).toBeEnabled();
+  expect(comparePosts).toBe(1);
+
+  const responseReady = page.waitForResponse(response =>
+    new URL(response.url()).pathname === '/api/compare' && response.request().method() === 'POST');
+  await compare.click();
+  const response = await responseReady;
+  expect(response.ok()).toBe(true);
+  const report = await response.json();
+  expect(report.documents.map(({ id, filename }: { id: string; filename: string }) => [id, filename]))
+    .toEqual([['original', 'replacement.pdf'], ['revised', 'revised.pdf']]);
+  await expect(page.getByRole('button', { name: /Export evidence report/ })).toBeVisible();
+  expect(comparePosts).toBe(2);
 });
 
 test('swap control remains usable on a 320px viewport without horizontal overflow', async ({ page }) => {

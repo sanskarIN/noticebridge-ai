@@ -192,7 +192,12 @@ function isPossiblePrintedDate(text: string): boolean {
     const parts = normalizeText(text).split(' ');
     if (parts.length !== 2 && parts.length !== 3) return false;
     const dayFirst = /^\d/u.test(parts[0]);
-    day = Number(parts[dayFirst ? 0 : 1].replace(/(?:st|nd|rd|th)$/u, ''));
+    const printedDay = /^(\d{1,2})(st|nd|rd|th)?$/u.exec(parts[dayFirst ? 0 : 1]);
+    if (!printedDay) return false;
+    day = Number(printedDay[1]);
+    const expectedOrdinal = day >= 11 && day <= 13 ? 'th' :
+      ({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[day % 10] ?? 'th';
+    if (printedDay[2] && printedDay[2] !== expectedOrdinal) return false;
     month = DEADLINE_MONTH_INDEX.indexOf(parts[dayFirst ? 1 : 0].slice(0, 3)) + 1;
     if (parts.length === 3) year = Number(parts[2]);
   }
@@ -204,7 +209,7 @@ function isPossiblePrintedDate(text: string): boolean {
 
 // Recognize a printed clock (and optional zone) only as a bridge to a
 // printed date. Neither offsets nor ambiguous abbreviations are converted.
-const PRINTED_DEADLINE_CLOCK = /\bat[^\S\r\n]+(?:(?:0?[1-9]|1[0-2])(?::[0-5]\d)?[^\S\r\n]*(?:a\.?m\.?|p\.?m\.?)|(?:[01]?\d|2[0-3]):[0-5]\d)(?:[^\S\r\n]+(?:(?:UTC|GMT)(?:[^\S\r\n]*[+-](?:(?:0?\d|1[0-3])(?::?[0-5]\d)?|14(?::?00)?))?|IST|BST|CET|CEST|EST|EDT|CST|CDT|MST|MDT|PST|PDT|AEST|AEDT|NZST|NZDT|JST|KST|local time))?(?=$|[\s,;])/giu;
+const PRINTED_DEADLINE_CLOCK = /\bat[^\S\r\n]+(?:(?:0?[1-9]|1[0-2])(?::[0-5]\d)?[^\S\r\n]*(?:a\.?m\.?|p\.?m\.?)|(?:[01]?\d|2[0-3]):[0-5]\d)(?:[^\S\r\n]+(?:(?:UTC|GMT)(?:[^\S\r\n]*[+-](?:(?:0?\d|1[0-3])(?::?[0-5]\d)?|14(?::?00)?))?|IST|BST|CET|CEST|EST|EDT|CST|CDT|MST|MDT|PST|PDT|AEST|AEDT|NZST|NZDT|JST|KST|local time))?(?=$|[\s,;]|[.!?](?!\p{N}))/giu;
 const DEADLINE_DATE_BRIDGE = /^(?:(?:is|was|will be|falls|no later than|by|before|on|until|through|changed to|moved to|extended to)(?: |$))?(?:(?:at deadlineclock)(?: |$))?(?:(?:on|by|before)(?: |$))?(?:mon(?:day)?|tue(?:sday)?|wed(?:nesday)?|thu(?:rsday)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?)?$/u;
 const DEADLINE_NONDISCLOSURE_BEFORE = /\b(?:(?:do|does|did) not|(?:don|doesn|didn) t) (?:state|list|provide|specify|publish|announce)(?: (?:a|an|the|any|current|applicable|specific)){0,3}$/u;
 const DEADLINE_NONDISCLOSURE_AFTER = /^(?:(?:is|was|has been) )?(?:not (?:stated|listed|provided|specified|published|announced)|unknown|to be announced|tbd)\b/u;
@@ -233,28 +238,44 @@ function asksWhichDeadlineControls(text: string): boolean {
     /\b(?:authoritative|legally binding|(?:currently )?in force|(?:is|are) (?:still )?current|takes precedence|supersed(?:e|es|ed)|controls)\b/u.test(text);
 }
 
-function hasPrintedApplicationDeadline(text: string): boolean {
-  // Keep the display quote unchanged. The marker is for the internal bridge;
-  // literal injected occurrences cannot serve as parsed clock evidence.
+const DATE_LEADING_APPLICATION_CLOSE = /^(?:the )?(?:applications?|registration)(?: submissions?)? (?:will )?(?:close[sd]?|end[sd]?)(?: at deadlineclock)?$/u;
+const DATE_ALTERNATIVE_TAIL = new RegExp(
+  String.raw`^\s*(?:[-‐‑–—/&]|(?:to|through|and(?:/or)?|or)\b)\s*(?:\d{4}-\d{2}-\d{2}|(?:${DEADLINE_MONTH}\.?\s+)?${DEADLINE_DAY})(?![\p{L}\p{N}])`,
+  'iu',
+);
+
+type PrintedApplicationDate = 'single' | 'alternatives';
+
+function printedApplicationDate(text: string): PrintedApplicationDate | null {
+  // Keep raw citation offsets for dates and punctuation. Normalized tokens
+  // alone cannot establish that the date precedes its closing clause.
   const marked = text.replace(/\bdeadlineclock\b/giu, 'unrecognizedtime')
     .replace(PRINTED_DEADLINE_CLOCK, 'at deadlineclock');
-  return marked.split(/[;\r\n]+|[.!?]\s+(?=[A-Z])|\s+(?:but|however)\s+/u).some(clause => {
-    const dates = Array.from(clause.matchAll(PRINTED_DEADLINE_DATE), match => match[0])
-      .filter(isPossiblePrintedDate).map(normalizeText);
-    if (!dates.length) return false;
-    const normalized = normalizeText(clause);
-    for (const match of normalized.matchAll(APPLICATION_DEADLINE_PHRASE)) {
-      const before = normalized.slice(0, match.index).trimEnd();
-      const after = normalized.slice(match.index + match[0].length).trimStart();
-      if (/\blate$/u.test(before) || DEADLINE_NONDISCLOSURE_BEFORE.test(before) ||
-          DEADLINE_NONDISCLOSURE_AFTER.test(after)) continue;
-      if (dates.some(date => {
-        const index = ` ${after} `.indexOf(` ${date} `);
-        return index >= 0 && DEADLINE_DATE_BRIDGE.test(after.slice(0, index).trim());
-      })) return true;
+  let result: PrintedApplicationDate | null = null;
+  for (const clause of marked.split(/[;\r\n]+|(?<=[.!?])\s+(?=[A-Z])|\s+(?:but|however)\s+/u)) {
+    for (const date of clause.matchAll(PRINTED_DEADLINE_DATE)) {
+      if (!isPossiblePrintedDate(date[0])) continue;
+      const beforeDate = normalizeText(clause.slice(0, date.index));
+      const afterDate = clause.slice(date.index + date[0].length);
+      const dateLeading = beforeDate === 'on' && /^\s*,/u.test(afterDate) &&
+        !/\?\s*$/u.test(afterDate) &&
+        DATE_LEADING_APPLICATION_CLOSE.test(normalizeText(afterDate));
+      const dateFollowing = Array.from(beforeDate.matchAll(APPLICATION_DEADLINE_PHRASE)).some(match => {
+        const beforeLabel = beforeDate.slice(0, match.index).trimEnd();
+        const bridge = beforeDate.slice(match.index + match[0].length).trim();
+        return !/\blate$/u.test(beforeLabel) && !DEADLINE_NONDISCLOSURE_BEFORE.test(beforeLabel) &&
+          !DEADLINE_NONDISCLOSURE_AFTER.test(bridge) && DEADLINE_DATE_BRIDGE.test(bridge);
+      });
+      if (!dateLeading && !dateFollowing) continue;
+      if (result || DATE_ALTERNATIVE_TAIL.test(afterDate)) return 'alternatives';
+      result = 'single';
     }
-    return false;
-  });
+  }
+  return result;
+}
+
+function hasPrintedApplicationDeadline(text: string): boolean {
+  return printedApplicationDate(text) !== null;
 }
 
 const DEADLINE_CONDITION = /^(?:(?:is |remains |will (?:be |remain )?|applies |takes effect |becomes effective )?(?:only if|if|provided that|subject to|pending|unless|provisional|tentative|conditional|not yet (?:approved|effective|final)|withdrawn|suspended)\b)/u;
@@ -452,9 +473,11 @@ export function answerFromFullText(index: FullTextIndex, question: string, count
   }
   let conditionalDeadline = false;
   let ambiguousCondition = false;
+  let dateAlternatives = false;
   const citations = sourceEntries.map(entry => {
     const citation = passageCitation(entry.passage);
     if (!applicationDeadline) return citation;
+    if (printedApplicationDate(entry.passage.text) === 'alternatives') dateAlternatives = true;
     const { inline, nearby, ambiguous } = deadlineCondition(index, entry);
     if (ambiguous) ambiguousCondition = true;
     if (inline || nearby.length) conditionalDeadline = true;
@@ -474,6 +497,9 @@ export function answerFromFullText(index: FullTextIndex, question: string, count
   if (applicationDeadline) {
     sentences.push('These are printed application dates. The search does not decide which notice is current.');
   }
+  if (dateAlternatives) {
+    sentences.push('A quoted passage gives a date range or alternatives. Read the dates together; this does not establish a single deadline.');
+  }
   if (conditionalDeadline) {
     sentences.push('The PDF text includes a deadline condition or provisional wording. Check the cited page and issuer before treating a printed deadline as effective.');
   }
@@ -486,7 +512,8 @@ export function answerFromFullText(index: FullTextIndex, question: string, count
   if (limited) sentences.push('Some source text is unavailable or indexing was limited. This search is not exhaustive.');
   return {
     heading: 'Matching PDF text passages', sentences, citations,
-    status: limited || oneSided || conditionalDeadline || ambiguousCondition ? 'incomplete' : 'sources_found', warning: DISCLAIMER,
+    status: limited || oneSided || dateAlternatives || conditionalDeadline || ambiguousCondition
+      ? 'incomplete' : 'sources_found', warning: DISCLAIMER,
   };
 }
 

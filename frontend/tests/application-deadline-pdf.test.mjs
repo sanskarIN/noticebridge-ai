@@ -15,6 +15,9 @@ const valid = [
   ['nonfeb-yearless', 'Applications close Jan. 31'],
   ['ISO leap', 'Applications close on 2028-02-29'],
   ['century leap', 'Closing date for registration: February 29, 2000'],
+  ['month-first date preceding a closing event', 'On March 18, 2026, applications close.'],
+  ['unrelated text after a date is not an alternate date', 'Applications close on March 18, 2026 and later notices describe interviews.'],
+  ['date-leading ordinal with a printed clock', 'On Mar. 21st, 2026, applications will close at 6:30 pm IST.'],
   ['yearless leap possible', 'Last day to apply is 29 February'],
   ['clock remains a bridge', 'Last date to apply is at 6:30 pm IST on 30 April 2026'],
 ];
@@ -26,6 +29,14 @@ const invalid = [
   ['April maximum', 'Last day to apply is April 31'],
   ['September maximum', 'Applications close on 31 September'],
   ['no year zero', 'Applications close on January 5, 0000'],
+  ['invalid month-first ordinal', 'Applications close on March 21th, 2026'],
+  ['invalid ordinal on day 11', 'Applications close on March 11st, 2026'],
+  ['calendar date cannot jump a sentence', 'On March 18, 2026, the council meets. Applications close later.'],
+  ['opening is not closing', 'On March 18, 2026, registration opens.'],
+  ['unscoped date role', 'On March 18, 2026, the interview booking period closes.'],
+  ['calendar date is not a deadline when event is negated', 'On March 18, 2026, applications do not close.'],
+  ['an inquiry does not state a closing date', 'On March 18, 2026, applications close? Clarification will follow.'],
+  ['malformed printed clock cannot complete a leading-date clause', 'On March 18, 2026, applications close at 18:30.25.'],
   ['late fee is unrelated', 'Late application deadline is 2 June 2026'],
   ['not disclosed', 'The notice does not state the application deadline; updated 3 June 2026'],
 ];
@@ -34,6 +45,14 @@ const cases = [
     match: [line], question: 'When do applications close?', status: 'sources_found' })),
   ...invalid.map(([id, line]) => ({ id, original: [line], revised: ['Office contact is unchanged'],
     match: [], question: 'When do applications close?', status: 'not_found' })),
+  ...[
+    'Applications close on March 18-20, 2026.',
+    'Applications close on March 18 or 20, 2026.',
+    'Applications close on March 18, 2026 or April 1, 2026.',
+    'Applications close on March 18, 2026 through April 1, 2026.',
+  ].map(line => ({ id: 'explicit range or alternative: ' + line, original: [line],
+    revised: ['Office hours were unchanged.'], match: [line],
+    question: 'When do applications close?', status: 'incomplete', dateAlternatives: true })),
   { id: 'separate-line', original: ['Application deadline is being revised', '31 January 2026'],
     revised: ['New office is open'], match: [], question: 'When do applications close?', status: 'not_found' },
   { id: 'no assumed controlling notice', original: ['Applications close on 5 July 2026'],
@@ -149,6 +168,7 @@ for (const [i, fixture] of cases.entries()) {
       assert.ok(citations.every(c => c.page === 1 && c.filename === generated.find(d => d.role === role).name));
     }
     if (fixture.ambiguous) assert.match(actual.sentences.join(' '), /more than one printed date/);
+    if (fixture.dateAlternatives) assert.match(actual.sentences.join(' '), /date range or alternatives/i);
     if (fixture.revisedContext || fixture.inlineQualifier) {
       assert.match(actual.sentences.join(' '), /deadline.*(?:condition|provisional)/i);
     }

@@ -765,7 +765,7 @@ export default function App() {
         <ChatWorkbench key={`chat-${report.documents.map(doc => doc.sha256).join('-')}-${coverageKey}`}
           report={report} checked={checked} onOpen={openSource} sourceFilesAvailable={Boolean(original && revised)}
           original={original} revised={revised}
-          onOpenPage={(document_id, page, filename) => openSource({ document_id, page, filename })} />
+          onOpenPage={(document_id, page, filename) => openSource({ document_id, page, filename, inspectionOnly: true })} />
         {report.warnings.length > 0 && <aside className="warnings"><h3>{t.warnings}</h3>{report.warnings.map((warning, i) => <p key={i}>{warning}</p>)}</aside>}
       </section>}
     </main>
@@ -774,7 +774,8 @@ export default function App() {
         <div className="preview-top"><strong id="preview-heading">{preview.source.filename} · {t.page} {preview.source.page}</strong><button type="button" ref={closePreviewRef} onClick={() => setPreview(null)}>{t.closePreview} ×</button></div>
         <Suspense fallback={<p role="status">{t.previewLoading}</p>}>
           <PdfEvidencePreview file={preview.file} pageNumber={preview.source.page}
-            evidence={preview.evidence} uncheckedImage={preview.source.uncheckedImage} />
+            evidence={preview.evidence} uncheckedImage={preview.source.uncheckedImage}
+            inspectionOnly={preview.source.inspectionOnly} />
         </Suspense>
         {preview.evidence && <p className="preview-quote">{preview.evidence.text}</p>}
         <a href={`${preview.url}#page=${preview.source.page}`} target="_blank" rel="noopener noreferrer">{t.newTab} ↗</a>
@@ -817,6 +818,10 @@ export default function App() {
         <a href="./privacy.html" target={preserveWorkspace ? '_blank' : undefined}
           rel={preserveWorkspace ? 'noopener' : undefined}>
           Privacy &amp; Data Handling{preserveWorkspace && ' (opens in a new tab)'}
+        </a>
+        <a href="./terms.html" target={preserveWorkspace ? '_blank' : undefined}
+          rel={preserveWorkspace ? 'noopener' : undefined}>
+          Terms of Use{preserveWorkspace && ' (opens in a new tab)'}
         </a>
       </nav>
       <span>Understand change. Verify evidence.</span>

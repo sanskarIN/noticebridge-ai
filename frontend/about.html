@@ -4,6 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="referrer" content="no-referrer" />
+    <meta name="robots" content="noindex, nofollow" />
     <meta name="description" content="What NoticeBridge AI helps people review and what it cannot verify." />
     <meta http-equiv="Content-Security-Policy"
       content="default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'" />
@@ -17,6 +18,7 @@
       <nav aria-label="Site information">
         <a href="./about.html" aria-current="page">About</a>
         <a href="./privacy.html">Privacy &amp; Data Handling</a>
+        <a href="./terms.html">Terms of Use</a>
       </nav>
     </header>
     <main id="content" tabindex="-1">
@@ -30,10 +32,20 @@
       <p>The local workspace can compare a pair of supported PDFs through its comparison service.
         Report questions use recorded findings. The separate PDF text search quotes embedded
         text, including text that did not change. It is not a general-purpose model.</p>
+      <h2>How to read a result</h2>
+      <ol>
+        <li>Keep the earlier notice as the original and the later one as the update.</li>
+        <li>Use the findings to decide what to inspect, not as a complete list of every change.</li>
+        <li>Open the cited page, check the surrounding words, then verify the details with the issuer.</li>
+      </ol>
       <h2>Check consequential details with the issuer</h2>
       <p class="trust-callout">NoticeBridge cannot confirm whether a notice is authentic or which
         version is in force. A missing result does not prove a requirement is absent.
         Check dates, fees and eligibility with the issuing organization.</p>
+      <h2>Who made it</h2>
+      <p>NoticeBridge AI was created and is maintained by Sanskar
+        (<a href="https://github.com/sanskarIN">sanskarIN</a>). See the repository history
+        for contributions and credits.</p>
       <p>The source code is available under the Apache License 2.0 in the
         <a href="https://github.com/sanskarIN/noticebridge-ai">NoticeBridge AI repository</a>.
         Keep personal information and private notice files out of public issue reports.</p>
