@@ -85,7 +85,11 @@ export default function DocumentChatWorkspace() {
     const requested = ++selection.current;
     try {
       const { loadShowcase } = await import('./showcase/load');
-      if (selection.current === requested) void attach(loadShowcase().original);
+      if (selection.current === requested) {
+        const example = loadShowcase().original;
+        questionInput.current?.focus();
+        void attach(example);
+      }
     } catch {
       if (selection.current === requested) setWarning('Could not open the fictional sample. Attach a PDF from this device instead.');
     }
@@ -154,39 +158,40 @@ export default function DocumentChatWorkspace() {
     setPreview({ file: attachment.file, citation, opener });
   }
 
-  const keepWorkspace = Boolean(attachment || question.trim() || exchanges.length);
+  const hasExchanges = exchanges.length > 0;
+  const keepWorkspace = Boolean(attachment || question.trim() || hasExchanges);
   return <div className="app-shell paper-workspace conversation-shell document-chat-app"
     style={theme.style} data-workspace-theme={theme.theme}>
     <a className="skip-link" href="#main-content">Skip to main content</a>
     <WorkspaceNavigation showcase={false} active="chat" reportReady={false} hasFindings={false}
-      inert={Boolean(preview)} appearance={theme.control} keepWorkspace={keepWorkspace} />
+      inert={Boolean(preview)} appearance={theme.control} keepWorkspace={keepWorkspace} compactNewTabs />
     <main id="main-content" className="document-chat-main" tabIndex={-1} inert={Boolean(preview)}>
-      <section className="document-chat-shell" aria-labelledby="document-chat-title">
-        <header className={exchanges.length ? 'document-chat-title has-exchanges' : 'document-chat-title'}>
-          <p>Document chat</p>
+      <section className="document-chat-shell" data-has-exchanges={hasExchanges} aria-labelledby="document-chat-title">
+        <header className="document-chat-title">
           <h1 id="document-chat-title" tabIndex={-1}>Ask about a PDF</h1>
-          <p>Attach one PDF and ask a question. Check the source page before relying on an answer.</p>
-          {!attachment && !exchanges.length && <button type="button" className="review-button"
-            onClick={() => void attachSample()}>Try a fictional PDF</button>}
+          {!hasExchanges && <p>Find answers in your document and open the page they came from.</p>}
         </header>
         <div className="document-chat-thread" ref={thread} role="log" aria-live="polite"
           aria-relevant="additions" aria-label="Document questions and answers" tabIndex={exchanges.length ? 0 : undefined}>
           {exchanges.map(exchange => <article className="document-chat-exchange" key={exchange.id}>
-            <p className="document-chat-question"><strong>You</strong> {exchange.question}</p>
+            <p className="document-chat-question"><span className="document-chat-sr-only">You: </span>{exchange.question}</p>
             <div className="document-chat-answer">
               <h2>{exchange.answer.heading}</h2>
-              {exchange.answer.sentences.map((sentence, index) => <p key={index}>{sentence}</p>)}
+              {exchange.answer.sentences
+                .filter(sentence => !exchange.answer.citations.some(citation => citation.text === sentence))
+                .map((sentence, index) => <p key={index}>{sentence}</p>)}
               {exchange.answer.citations.length > 0 && <ol className="document-chat-sources" aria-label="Source passages">
                 {exchange.answer.citations.map((citation, index) => <DocumentSource
                   key={index} citation={citation} openSource={openSource} />)}
               </ol>}
-              <p className="document-chat-limit">{exchange.answer.warning}</p>
+              {exchange.answer.warning && <p className="document-chat-limit">{exchange.answer.warning}</p>}
             </div>
           </article>)}
         </div>
         <form className="document-chat-composer" onSubmit={submit} aria-label="Document question">
-          {attachment && <div className="document-chat-attachment">
-            <div><strong><bdi>{attachment.phase === 'ready' ? attachment.source.filename : attachment.file.name}</bdi></strong>
+          {attachment && <div className="document-chat-attachment" data-phase={attachment.phase}>
+            <span className="document-chat-file-badge" aria-hidden="true">PDF</span>
+            <div className="document-chat-file-info"><strong><bdi>{attachment.phase === 'ready' ? attachment.source.filename : attachment.file.name}</bdi></strong>
               {attachment.phase === 'loading' && <p role="status">Reading this PDF on your device…</p>}
               {attachment.phase === 'failed' && <p role="alert">{attachment.error}</p>}
               {attachment.phase === 'ready' && <p role="status">
@@ -196,39 +201,55 @@ export default function DocumentChatWorkspace() {
                 {attachment.source.limited && ' Only part of this PDF was searched.'}
               </p>}
             </div>
-            <button type="button" className="review-button" onClick={removeAttachment}>Remove PDF</button>
+            <button type="button" className="document-chat-icon-button" aria-label="Remove PDF" title="Remove PDF"
+              onClick={removeAttachment}><span aria-hidden="true">×</span></button>
           </div>}
-          <label htmlFor="document-chat-question">Your question</label>
-          <textarea id="document-chat-question" ref={questionInput} placeholder="Ask a question about your PDF"
-            rows={2} value={question} maxLength={QUESTION_LIMIT} onChange={event => setQuestion(event.target.value)}
-            onKeyDown={enter} aria-describedby={warning ? 'document-chat-help document-chat-warning' : 'document-chat-help'} />
+          <label className="document-chat-sr-only" htmlFor="document-chat-question">Your question</label>
+          <textarea id="document-chat-question" ref={questionInput} placeholder="Ask a question"
+            rows={1} value={question} maxLength={QUESTION_LIMIT} onChange={event => setQuestion(event.target.value)}
+            onKeyDown={enter} aria-describedby={warning ? 'document-chat-help document-chat-shortcuts document-chat-warning' : 'document-chat-help document-chat-shortcuts'} />
           <div className="document-chat-controls">
             <input type="file" accept=".pdf,application/pdf" aria-label="Choose a PDF" hidden ref={attachmentInput}
               onChange={event => {
                 const file = event.currentTarget.files?.[0];
                 event.currentTarget.value = '';
-                if (file) void attach(file);
+                if (file) {
+                  if (document.activeElement === attachmentButton.current) questionInput.current?.focus();
+                  void attach(file);
+                }
               }} />
-            <button type="button" className="review-button" ref={attachmentButton} aria-describedby="document-chat-help"
-              onClick={() => attachmentInput.current?.click()}>{attachment ? 'Replace PDF' : 'Attach PDF'}</button>
-            <button type="submit" className="primary-button">Send</button>
+            <button type="button" className="document-chat-attach" ref={attachmentButton}
+              aria-label={attachment ? 'Replace PDF' : 'Attach PDF'} aria-describedby="document-chat-help"
+              onClick={() => attachmentInput.current?.click()}>
+              <span className="document-chat-attach-symbol" aria-hidden="true">+</span>
+              {attachment ? 'Replace' : 'Attach PDF'}
+            </button>
+            <button type="submit" className="document-chat-send" aria-label="Send" title="Send">
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none"
+                stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 19V5m-6 6 6-6 6 6" />
+              </svg>
+            </button>
           </div>
           {warning && <p id="document-chat-warning" className="document-chat-warning" role="alert">{warning}</p>}
-          <p id="document-chat-help">{SUPPORTED_FORMATS} Enter to send; Shift+Enter for a new line.</p>
+          <p id="document-chat-shortcuts" className="document-chat-sr-only">Enter to send; Shift+Enter for a new line.</p>
+          <p id="document-chat-help">{SUPPORTED_FORMATS}</p>
         </form>
+        {!attachment && !hasExchanges && <button type="button" className="document-chat-sample"
+          onClick={() => void attachSample()}>Try a fictional PDF</button>}
       </section>
     </main>
     <footer className="workspace-footer" inert={Boolean(preview)}>
-      <span>Searches your PDF on this device. No trained model or OCR.</span>
+      <span>Searches PDF text on this device. No trained model or OCR.</span>
       <nav className="workspace-footer-links" aria-label="Site information">
         <a href="./about.html" target={keepWorkspace ? '_blank' : undefined} rel={keepWorkspace ? 'noopener' : undefined}>
-          About{keepWorkspace && ' (opens in a new tab)'}
+          About{keepWorkspace && <DocumentChatNewTab />}
         </a>
         <a href="./privacy.html" target={keepWorkspace ? '_blank' : undefined} rel={keepWorkspace ? 'noopener' : undefined}>
-          Privacy &amp; Data Handling{keepWorkspace && ' (opens in a new tab)'}
+          Privacy &amp; Data Handling{keepWorkspace && <DocumentChatNewTab />}
         </a>
         <a href="./terms.html" target={keepWorkspace ? '_blank' : undefined} rel={keepWorkspace ? 'noopener' : undefined}>
-          Terms of Use{keepWorkspace && ' (opens in a new tab)'}
+          Terms of Use{keepWorkspace && <DocumentChatNewTab />}
         </a>
       </nav>
     </footer>
@@ -239,14 +260,21 @@ export default function DocumentChatWorkspace() {
   </div>;
 }
 
+function DocumentChatNewTab() {
+  return <><span aria-hidden="true" className="document-chat-link-mark">↗</span>
+    <span className="document-chat-sr-only"> (opens in a new tab)</span></>;
+}
+
 function DocumentSource({ citation, openSource }: {
   citation: Citation;
   openSource: (citation: Citation, opener: HTMLButtonElement) => void;
 }) {
   const id = useId();
   return <li>
-    <strong id={id + '-page'}>Page {citation.page}</strong>
-    <p id={id + '-name'}>{citation.filename}</p>
+    <div className="document-chat-source-meta">
+      <strong id={id + '-page'}>Page {citation.page}</strong>
+      <span id={id + '-name'}><bdi>{citation.filename}</bdi></span>
+    </div>
     <blockquote>{citation.text}</blockquote>
     {citation.conditionContext && <div className="chat-deadline-context">
       <strong>Nearby deadline wording on this page</strong>

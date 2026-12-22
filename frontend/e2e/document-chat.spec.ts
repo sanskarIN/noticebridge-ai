@@ -1,5 +1,5 @@
-import { readdirSync } from 'node:fs';
-import { expect, test, type BrowserContext } from '@playwright/test';
+import { mkdirSync, readdirSync } from 'node:fs';
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { feePdf } from './fee-source-fixtures.mjs';
 
 function documentFile(amount: number, name = 'fictional-notice.pdf') {
@@ -65,6 +65,103 @@ test('live root is dark document chat; unsupported empty submission keeps the ty
   await expect(draft).toHaveValue('What is the application fee?');
   await expect(page.getByRole('log', { name: 'Document questions and answers' }).getByRole('article')).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
+});
+
+async function captureFictionalDocumentChat(
+  page: Page, frame: 'desktop-idle' | 'desktop-answer' | 'mobile-answer',
+) {
+  if (!process.env.CI) return;
+  const folder = 'test-results/noticebridge-visual-review';
+  mkdirSync(folder, { recursive: true });
+  await page.screenshot({ path: `${folder}/document-chat-${frame}.png`, animations: 'disabled', caret: 'hide' });
+}
+
+test('the empty composer is compact and keyboard-ready, then stays below the real document thread', async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 760 });
+  await page.goto('/');
+  const main = page.getByRole('main');
+  const section = page.getByRole('region', { name: 'Ask about a PDF' });
+  const composer = main.getByRole('form', { name: 'Document question' });
+  const attach = composer.getByRole('button', { name: 'Attach PDF' });
+  const send = composer.getByRole('button', { name: 'Send', exact: true });
+  const question = composer.getByRole('textbox', { name: 'Your question' });
+  const sample = main.getByRole('button', { name: 'Try a fictional PDF' });
+  await expect(section).toHaveAttribute('data-has-exchanges', 'false');
+  await expect(sample).toBeVisible();
+  const outer = await main.boundingBox();
+  const card = await composer.boundingBox();
+  const actionLeft = await attach.boundingBox();
+  const actionRight = await send.boundingBox();
+  if (!outer || !card || !actionLeft || !actionRight) throw new Error('Expected visible chat composer controls');
+  expect(card.width).toBeLessThan(outer.width);
+  expect(Math.abs(card.x + card.width / 2 - outer.x - outer.width / 2)).toBeLessThan(3);
+  expect(Math.abs(actionLeft.y - actionRight.y)).toBeLessThan(2);
+  expect(actionLeft.height).toBeGreaterThanOrEqual(44);
+  expect(actionRight.width).toBeGreaterThanOrEqual(44);
+  expect(actionRight.height).toBeGreaterThanOrEqual(44);
+  await captureFictionalDocumentChat(page, 'desktop-idle');
+
+  await question.fill('First line');
+  await question.press('End');
+  await question.press('Shift+Enter');
+  await question.press('End');
+  await page.keyboard.type('Second line');
+  await expect(question).toHaveValue('First line\nSecond line');
+  await composer.locator('input[type=file]').setInputFiles(documentFile(450));
+  await expect(composer.getByRole('status')).toContainText('pages have searchable text');
+  await expect(sample).toHaveCount(0);
+  const comparison = page.getByRole('navigation', { name: 'Primary navigation' })
+    .getByRole('link', { name: 'Compare PDFs (opens in a new tab)' });
+  await expect(comparison).toHaveAttribute('target', '_blank');
+  await expect(comparison.locator('[aria-hidden=true]')).toBeVisible();
+  await question.fill('What is the application fee?');
+  await question.press('Enter');
+  await expect(section).toHaveAttribute('data-has-exchanges', 'true');
+  const log = page.getByRole('log', { name: 'Document questions and answers' });
+  await expect(log.getByText('Application fee: Rs. 450', { exact: true })).toHaveCount(1);
+  await expect(log.getByRole('button', { name: 'Open source PDF page' })).toBeVisible();
+  await expect(question).toBeFocused();
+  await expect(send).toBeInViewport({ ratio: 1 });
+  const threadAfter = await log.boundingBox();
+  const composerAfter = await composer.boundingBox();
+  if (!threadAfter || !composerAfter) throw new Error('Expected the bounded thread and composer');
+  expect(threadAfter.y + threadAfter.height).toBeLessThanOrEqual(composerAfter.y + 1);
+  await captureFictionalDocumentChat(page, 'desktop-answer');
+
+  await page.setViewportSize({ width: 320, height: 720 });
+  await expect(log.getByText('Application fee: Rs. 450', { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
+  await send.scrollIntoViewIfNeeded();
+  await expect(send).toBeInViewport({ ratio: 1 });
+  await captureFictionalDocumentChat(page, 'mobile-answer');
+});
+
+test('plain document overview opens a verbatim page-one excerpt from a real attached PDF', async ({ page, context, baseURL }) => {
+  const calls = unexpectedDocumentRequests(context, baseURL);
+  await page.goto('/');
+  const composer = page.getByRole('form', { name: 'Document question' });
+  const excerpt = 'Abstract: This plan describes how volunteers measure water quality in Alder Creek.';
+  await composer.locator('input[type=file]').setInputFiles({
+    name: 'fictional-alder-creek-plan.pdf',
+    mimeType: 'application/pdf',
+    buffer: feePdf({
+      title: 'Fictional Alder Creek River Monitoring Plan',
+      original: [excerpt, 'Volunteers record the readings after each visit.'],
+      revised: [],
+    }, 'original'),
+  });
+  await expect(composer.getByRole('status')).toContainText('pages have searchable text');
+  const draft = composer.getByRole('textbox', { name: 'Your question' });
+  await draft.fill('What inside this?');
+  await draft.press('Enter');
+  const log = page.getByRole('log', { name: 'Document questions and answers' });
+  const answer = log.getByRole('article').first();
+  await expect(answer.getByRole('heading', { name: 'Document overview' })).toBeVisible();
+  await expect(answer).toContainText('not a full-document summary');
+  const source = answer.getByRole('listitem').filter({ hasText: excerpt });
+  await expect(source.locator('blockquote')).toHaveText(excerpt);
+  await expect(source.getByText('Page 1', { exact: true })).toBeVisible();
+  expect(calls).toEqual([]);
 });
 
 test('keyboard attachment and real local single-PDF answer can open a literal page and refuse an unrelated question', async ({ page, context, baseURL }) => {

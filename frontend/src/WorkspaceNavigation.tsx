@@ -4,15 +4,19 @@ type Props = {
   showcase: boolean;
   active?: 'chat' | 'compare';
   keepWorkspace?: boolean;
+  compactNewTabs?: boolean;
   reportReady: boolean;
   hasFindings: boolean;
   inert: boolean;
   appearance: ReactNode;
 };
 
-export default function WorkspaceNavigation({ showcase, active = 'compare', keepWorkspace = false, reportReady, hasFindings, inert, appearance }: Props) {
+export default function WorkspaceNavigation({ showcase, active = 'compare', keepWorkspace = false, compactNewTabs = false, reportReady, hasFindings, inert, appearance }: Props) {
   const newTab = keepWorkspace ? '_blank' : undefined;
-  const tabLabel = newTab ? ' (opens in a new tab)' : '';
+  const tabLabel = !newTab ? null : compactNewTabs
+    ? <><span className="document-chat-link-mark" aria-hidden="true">↗</span>
+      <span className="document-chat-sr-only"> (opens in a new tab)</span></>
+    : ' (opens in a new tab)';
   return <header className="topbar workspace-rail" inert={inert}>
     <div className="brand">
       <span className="brand-mark" aria-hidden="true">N<span>↗</span></span>
