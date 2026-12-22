@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 
 test('static showcase opens the evidence and exports a labeled report without an API', async ({ page }) => {
@@ -83,14 +83,30 @@ test('static GitHub Pages-style batch inspector reads a local partial index with
   expect(apiCalls).toEqual([]);
 });
 
-test('desktop demo presents the sample and comparison action without scrolling', async ({ page }, testInfo) => {
+test('desktop demo presents the sample and comparison action without scrolling', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('./');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Compare two versions of a notice.');
-  await expect(page.getByRole('article', { name: 'Application deadline' })).toBeInViewport({ ratio: 1 });
+  const sample = page.getByRole('region', { name: 'Sample documents' });
+  await expect(sample.getByRole('listitem')).toHaveCount(2);
+  await expect(sample.getByText('Original notice', { exact: true })).toBeVisible();
+  await expect(sample.getByText('Revised notice', { exact: true })).toBeVisible();
+  await expect(sample).toContainText('No uploads or sign-in.');
+  const preview = page.getByRole('article', { name: 'Application deadline' });
+  await expect(preview).toBeInViewport({ ratio: 1 });
+  await expect(preview).toContainText('19 December 2026');
+  await expect(preview).toContainText('13 December 2026');
   const open = page.getByRole('button', { name: 'Try a fictional notice' });
   await expect(open).toBeInViewport({ ratio: 1 });
-  await page.screenshot({ path: testInfo.outputPath('noticebridge-desktop.png') });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const visualDir = 'test-results/noticebridge-visual-review';
+  await mkdir(visualDir, { recursive: true });
+  await page.screenshot({ path: visualDir + '/opening-desktop.png', animations: 'disabled' });
+  await page.setViewportSize({ width: 320, height: 720 });
+  await expect(sample).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
+  await page.screenshot({ path: visualDir + '/opening-mobile.png', animations: 'disabled' });
+  await page.setViewportSize({ width: 1280, height: 900 });
   await open.focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Findings', exact: true })).toBeFocused();
@@ -127,6 +143,18 @@ test('paper workspace carries the design through findings, PDF evidence, and rep
   await page.getByRole('button', { name: 'Ask', exact: true }).click();
   await expect(page.getByRole('log')).toContainText('Which deadlines changed?');
   await expect(page.locator('.chat-workbench')).toHaveCSS('background-color', 'rgb(255, 254, 251)');
+  const visualDir = 'test-results/noticebridge-visual-review';
+  await mkdir(visualDir, { recursive: true });
+  await expect(page.getByRole('log')).toContainText('Referenced source passages');
+  await page.locator('.chat-workbench').screenshot({ path: visualDir + '/fictional-chat.png', animations: 'disabled' });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const openingAbout = page.waitForEvent('popup');
+  await page.getByRole('navigation', { name: 'Site information' }).getByRole('link', { name: /^About(?: \(opens in a new tab\))?$/ }).click();
+  const about = await openingAbout;
+  await about.setViewportSize({ width: 1280, height: 900 });
+  await expect(about.getByRole('heading', { level: 1 })).toBeVisible();
+  await about.screenshot({ path: visualDir + '/about-desktop.png', animations: 'disabled' });
+  await about.close();
   expect(apiCalls).toEqual([]);
 });
 

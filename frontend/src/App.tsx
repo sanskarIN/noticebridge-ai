@@ -6,6 +6,7 @@ import ReviewFindings from './ReviewFindings';
 import ReviewRestore from './ReviewRestore';
 import ShowcaseOpening from './ShowcaseOpening';
 import './showcase/opening.css';
+import './conversationWorkspace.css';
 import type { DocumentRole, Evidence, Report } from './comparison';
 import { serializeReviewCsv } from './exportCsv';
 import { carryReviewSelections } from './restoreReview';
@@ -521,7 +522,7 @@ export default function App() {
   const reviewedCount = report?.checklist.filter(item => checked.has(item.finding_id)).length ?? 0;
 
   const preserveWorkspace = Boolean(original || revised || pending || report);
-  const shellClass = `app-shell paper-workspace${SHOWCASE_ONLY ? ' showcase-shell' : ''}`;
+  const shellClass = `app-shell paper-workspace conversation-shell${SHOWCASE_ONLY ? ' showcase-shell' : ''}`;
   const theme = useWorkspaceTheme();
   return <div className={shellClass} style={theme.style}>
     <a className="skip-link" href="#main-content">Skip to main content</a>
@@ -538,29 +539,26 @@ export default function App() {
       {SHOWCASE_ONLY
         ? <ShowcaseOpening pending={pending} hasReport={Boolean(report)} error={error}
             onOpen={startDemo} onCancel={cancelComparison} />
-        : <section className="hero" id="try-example">
-        <p className="hero-eyebrow"><span aria-hidden="true" className="hero-eyebrow-dot" />Evidence-first document review</p>
+        : <header className="hero live-compare-header" id="try-example">
+        <p className="hero-eyebrow">Compare PDFs</p>
         <h1>{t.title}</h1>
         <p className="hero-copy">{t.detail}</p>
         <div className="showcase-actions">
+          <a className="workspace-setup-link" href="#upload-notices">Compare your own PDFs</a>
           <button type="button" className="primary-button" disabled={pending} onClick={startDemo}>
             {pending && !report && comparisonSource !== 'live_upload' ? 'Loading example…' : 'Try a fictional notice'}
             <span aria-hidden="true">→</span>
           </button>
-          <a href="#upload-notices">Compare your own PDFs</a>
           <a href="?view=batch">Inspect saved batch</a>
           {pending && comparisonSource !== 'live_upload' &&
             <button type="button" className="cancel-button" onClick={cancelComparison}>
               Cancel example
             </button>}
         </div>
-        <p className="showcase-intro">
-          See how a moved deadline, a changed fee, and an ambiguous date appear in a live comparison.
-        </p>
         {comparisonSource === 'live_demo' && pending && !report &&
           <p role="status" className="showcase-intro">Loading the fictional notices and evidence…</p>}
-      </section>}
-      {!SHOWCASE_ONLY && <section id="upload-notices" className="workspace" aria-label="PDF comparison workspace">
+      </header>}
+      {!SHOWCASE_ONLY && <section id="upload-notices" className="workspace" aria-label="PDF comparison workspace" tabIndex={-1}>
         <div className="section-heading"><h2>{t.comparisonHeading}</h2></div>
         <p className="workspace-guide">Put the earlier notice on the left and the newer one on the right.
           If you replace a file or change processing options, run the comparison again.</p>
@@ -710,6 +708,11 @@ export default function App() {
             ? 'Saved comparison from the NoticeBridge engine · Fictional notices'
             : 'Live comparison · Fictional notices'}
         </p>}
+        <nav className="comparison-section-links" aria-label="Comparison sections">
+          <a href="#chat-heading">Ask a question</a>
+          {report.findings.length > 0 && <a href="#comparison-findings">Findings list</a>}
+          <a href="#review-source-coverage">Check source coverage</a>
+        </nav>
         <ComparisonBrief report={report} source={comparisonSource} textSearchAvailable={Boolean(original && revised)} />
         <dl className="metrics" aria-label="Comparison summary">
           <div><dd>{report.findings.length}</dd><dt>{t.findings}</dt></div>
@@ -754,10 +757,10 @@ export default function App() {
             report.semantic_assistance === 'unavailable' ? t.semanticUnavailable :
             t.semanticRejected}
         </p>}
-        {report.findings.length > 0 && <ReviewFindings
+        {report.findings.length > 0 && <div id="comparison-findings" tabIndex={-1}><ReviewFindings
           report={report} checked={checked} onCheck={setReviewed} onOpen={openSource}
           onCompareSources={openSource}
-        />}
+        /></div>}
         <div id="review-source-coverage" tabIndex={-1} className="review-source-coverage">
           <CoverageReview key={`coverage-${coverageKey}`} report={report} busy={pending} error={ocrRetryError}
             localAi={enableSemantic} onOpen={openSource} onSettings={openSelectedPageOcr}

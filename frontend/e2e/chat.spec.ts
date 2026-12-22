@@ -28,6 +28,39 @@ test.describe('Evidence-first document question answering', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
   });
 
+
+  test('comparison navigation reaches the composer and keeps a keyboard conversation continuous', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 720 });
+    const nav = page.getByRole('navigation', { name: 'Comparison sections' });
+    const shortcut = nav.getByRole('link', { name: 'Ask a question' });
+    await shortcut.focus();
+    await page.keyboard.press('Enter');
+
+    const chat = page.getByRole('region', { name: 'Ask about this comparison' });
+    await expect(chat.getByRole('heading', { name: 'Ask about this comparison' })).toBeFocused();
+    await expect(chat.getByRole('group', { name: 'Try a question' })).toBeVisible();
+
+    const input = chat.getByRole('textbox', { name: 'Your question', exact: true });
+    await input.fill('Which deadlines changed?');
+    await input.press('Enter');
+    const history = chat.getByRole('log', { name: 'Questions and evidence-grounded answers' });
+    await expect(history).toContainText('Referenced source passages');
+    await expect(input).toBeFocused();
+    const answerBox = await history.boundingBox();
+    const composerBox = await input.boundingBox();
+    expect(answerBox && composerBox && answerBox.y + answerBox.height <= composerBox.y).toBe(true);
+    const latest = chat.getByRole('button', { name: 'Go to latest comparison answer' });
+    await latest.focus();
+    await page.keyboard.press('Enter');
+    await expect(history.locator('.chat-exchange').last()).toBeFocused();
+
+    await input.fill('What is the intergalactic scholarship eligibility?');
+    await input.press('Enter');
+    await expect(history).toContainText('This comparison does not answer that');
+    await expect(history.locator('.chat-exchange').last().getByRole('button', { name: 'Open cited PDF page' })).toHaveCount(0);
+    await expect(input).toBeFocused();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
+  });
   test('report chat is available without opting into PDF text indexing', async ({ page }) => {
     await expect(page.getByRole('region', { name: 'Ask about this comparison' })
       .getByText('Runs on this device', { exact: true })).toBeVisible();

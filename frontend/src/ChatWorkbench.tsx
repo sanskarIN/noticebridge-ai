@@ -30,7 +30,7 @@ export default function ChatWorkbench({ report, checked, onOpen, sourceFilesAvai
   const [history, setHistory] = useState<ChatExchange[]>([]);
   const [notice, setNotice] = useState('');
   const inputRef = useRef<HTMLTextAreaElement>(null);
-  const answerRef = useRef<HTMLDivElement>(null);
+  const latestAnswerRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const idRef = useRef(0);
   const restoreVersionRef = useRef(0);
@@ -130,12 +130,12 @@ export default function ChatWorkbench({ report, checked, onOpen, sourceFilesAvai
     <div className="chat-header">
       <div>
         <h3 id="chat-heading" tabIndex={-1}>Ask about this comparison</h3>
-        <p>Ask what changed or what a PDF is about.</p>
+        <p>See answers alongside the source passages they use.</p>
       </div>
       <span className="chat-local-label">Runs on this device</span>
     </div>
     <p className="chat-boundary" id="chat-scope">
-      For changes, Ask uses the comparison. For a topic, it quotes the opening of the PDF you choose.
+      Ask what changed, or ask about one PDF to check its opening pages.
       {sourceFilesAvailable && original && revised && <>
         {' '}For other details, <a href="#fulltext-qa-heading">search the PDFs</a>.
       </>}
@@ -144,28 +144,18 @@ export default function ChatWorkbench({ report, checked, onOpen, sourceFilesAvai
       This report exceeds the interactive search limit. {index.omittedFindings} later
       finding(s) were not indexed; use the complete findings list for them.
     </p>}
-    <div className="chat-suggestions" aria-label="Suggested questions">
-      {[OVERVIEW_QUESTION, ...suggestions].map(suggestion => <button type="button" className="chat-suggestion"
-        key={suggestion} onClick={() => ask(suggestion)}>{suggestion}</button>)}
-    </div>
-    <form className="chat-input-form" onSubmit={onSubmit}>
-      <label htmlFor="noticebridge-chat-question">Your question</label>
-      <textarea id="noticebridge-chat-question" ref={inputRef} rows={2}
-        placeholder="Example: Which registration deadlines changed?"
-        value={question} maxLength={MAX_QUESTION_LENGTH} onChange={event => setQuestion(event.target.value)}
-        onKeyDown={onQuestionKeyDown} aria-describedby="chat-scope chat-help chat-length" />
-      <div className="chat-controls">
-        <span id="chat-help">Enter to ask · Shift+Enter for a new line</span>
-        <span id="chat-length" className="chat-length">{question.length}/{MAX_QUESTION_LENGTH}</span>
-        <button type="submit" className="primary-button" disabled={!question.trim()}>Ask</button>
+    <div className="chat-prompt-tray">
+      <p id="chat-suggestions-heading">Try a question</p>
+      <div className="chat-suggestions" role="group" aria-labelledby="chat-suggestions-heading">
+        {[OVERVIEW_QUESTION, ...suggestions].map(suggestion => <button type="button" className="chat-suggestion"
+          key={suggestion} onClick={() => ask(suggestion)}>{suggestion}</button>)}
       </div>
-      {notice && <p role="alert" className="chat-warning">{notice}</p>}
-    </form>
-    {overview && <PdfOverviewCard key={overview.id} request={overview} report={report}
-      original={original} revised={revised} onOpenPage={onOpenPage} />}
-    {history.length > 0 && <div className="chat-history" ref={answerRef} role="log"
+    </div>
+    {history.length > 0 && <div className="chat-history" role="log"
       aria-label="Questions and evidence-grounded answers" aria-live="polite" aria-relevant="additions">
-      {history.map((exchange, index) => <div className="chat-exchange" key={exchange.id}>
+      {history.map((exchange, index) => <div className="chat-exchange" key={exchange.id}
+        ref={index === history.length - 1 ? latestAnswerRef : undefined}
+        tabIndex={index === history.length - 1 ? -1 : undefined}>
         <p className="chat-user-question"><strong>Question:</strong> {exchange.question}</p>
         <AnswerCard answer={exchange.answer} onOpen={onOpen}
           sourceFilesAvailable={sourceFilesAvailable} />
@@ -180,7 +170,25 @@ export default function ChatWorkbench({ report, checked, onOpen, sourceFilesAvai
         )}
       </div>)}
     </div>}
+    {overview && <PdfOverviewCard key={overview.id} request={overview} report={report}
+      original={original} revised={revised} onOpenPage={onOpenPage} />}
+    <form className="chat-input-form" onSubmit={onSubmit}>
+      <label htmlFor="noticebridge-chat-question">Your question</label>
+      <textarea id="noticebridge-chat-question" ref={inputRef} rows={2}
+        placeholder="Example: Which registration deadlines changed?"
+        value={question} maxLength={MAX_QUESTION_LENGTH} onChange={event => setQuestion(event.target.value)}
+        onKeyDown={onQuestionKeyDown} aria-describedby="chat-scope chat-help chat-length" />
+      <div className="chat-controls">
+        <span id="chat-help">Enter to ask · Shift+Enter for a new line</span>
+        <span id="chat-length" className="chat-length">{question.length}/{MAX_QUESTION_LENGTH}</span>
+        <button type="submit" className="primary-button" disabled={!question.trim()}>Ask</button>
+      </div>
+      {notice && <p role="alert" className="chat-warning">{notice}</p>}
+    </form>
     {history.length > 0 && <div className="chat-actions">
+      <button className="review-button" type="button" onClick={() => latestAnswerRef.current?.focus()}>
+        Go to latest comparison answer
+      </button>
       <button className="review-button" type="button" onClick={saveHistory}>Export chat evidence (JSON)</button>
       <button className="review-button" type="button" onClick={clearHistory}>Clear conversation</button>
     </div>}

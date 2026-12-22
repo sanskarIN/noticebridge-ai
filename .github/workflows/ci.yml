@@ -69,7 +69,7 @@ jobs:
       - run: npm ci
         working-directory: frontend
       - name: Test static trust pages and publication metadata
-        run: node --experimental-strip-types --test tests/trust-publication-metadata.test.mjs
+        run: node --experimental-strip-types --test tests/trust-publication-metadata.test.mjs tests/trust-information-architecture.test.mjs
         working-directory: frontend
       - name: Test extracted PDF deadline and fee evidence
         run: node --experimental-strip-types --test tests/application-deadline-pdf.test.mjs tests/fee-source-pdf.test.mjs tests/adjacent-page-qualifier-pdf.test.mjs
@@ -141,6 +141,12 @@ jobs:
         with:
           name: noticebridge-static-showcase
           path: frontend/dist-showcase/
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: noticebridge-visual-review
+          path: frontend/test-results/noticebridge-visual-review/
           if-no-files-found: error
           retention-days: 7
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
