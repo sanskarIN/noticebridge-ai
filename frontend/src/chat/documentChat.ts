@@ -1,3 +1,4 @@
+import { answerDocumentOverview, isDocumentOverviewQuestion } from './documentOverview.ts';
 /** One-document browser-local evidence search. No comparison report or backend. */
 import { parseIntent } from './intent.ts';
 import { extractStandaloneBrowserPdf, makeBrowserPdfLoader, SourceIndexError, type BrowserPdfLoader } from './pdfText.ts';
@@ -72,6 +73,7 @@ export function answerDocumentChat(source: DocumentChatSource | null | undefined
     sentences: ['Use Compare for original and updated notices, changes, or comparison findings.'],
     citations: [], status: 'incomplete', warning,
   };
+  if (isDocumentOverviewQuestion(trimmed)) return answerDocumentOverview(index, warning);
   const answer = answerFromFullText(index, trimmed, 4);
   const citations = answer.citations.map(({ filename, page, text, conditionContext }) =>
     ({ filename, page, text, conditionContext }));

@@ -151,3 +151,66 @@ test('different attachment bytes with the same name cannot revive released evide
   assert.deepEqual(answerDocumentChat(second, question).citations, []);
   assert.equal(answerDocumentChat(second, 'What is the application fee?').citations[0]?.text, fee);
 });
+
+test('colloquial overview cites the actual opening of the current PDF', async () => {
+  const title = 'Alder Creek River Monitoring Plan';
+  const purpose = 'Abstract: This plan describes how volunteers measure water quality in Alder Creek.';
+  const source = await loadDocumentChat(file('unrelated-filename.pdf'), undefined, fake([[title, purpose], [fee]]));
+  for (const q of ['What inside this?', 'What is this about?', 'Summarize it.', 'What is this PDF about?']) {
+    const answer = answerDocumentChat(source, q);
+    assert.equal(answer.heading, 'Document overview', q);
+    assert.deepEqual(answer.citations.map(x => [x.page, x.text]), [[1, title], [1, purpose]]);
+  }
+  assert.deepEqual(answerDocumentChat(source, 'Who will pay for my housing?').citations, []);
+  releaseDocumentChat(source);
+  const replacement = await loadDocumentChat(file('unrelated-filename.pdf', '%PDF-1.7 changed content'),
+    undefined, fake([[deadline], [fee]]));
+  assert.equal(answerDocumentChat(source, 'What inside this?').heading, 'Attach a PDF first');
+  assert.equal(answerDocumentChat(replacement, 'What inside this?').heading, 'No supported overview found');
+});
+
+test('overview refuses ambiguous same-page columns instead of joining them or picking a subject', async () => {
+  const source = await loadDocumentChat(file(), undefined, async () => ({
+    numPages: 1,
+    getPage: async () => ({ getTextContent: async () => ({ items: [
+      { str: 'Abstract: This document covers river water testing.', transform: [1, 0, 0, 1, 48, 720], width: 135 },
+      { str: 'Purpose: This notice covers railway maintenance.', transform: [1, 0, 0, 1, 320, 720], width: 100, hasEOL: true },
+    ] }) }),
+    destroy() {},
+  }));
+  const answer = answerDocumentChat(source, 'What is inside this PDF?');
+  assert.equal(answer.heading, 'No supported overview found');
+  assert.deepEqual(answer.citations, []);
+});
+
+test('overview preserves scope, refuses malformed labels, and never follows contents', async () => {
+  const irrelevant = 'The following section provides general administrative information about filing documents.';
+  for (const pages of [
+    [['Table of contents', irrelevant]],
+    [['Abstract: See the appendix for the actual project description.', irrelevant]],
+    [['Purpose: This preserves incomplete proof…', irrelevant]],
+    [['Abstract: Water sampling schedule', 'Overview: Railway maintenance scope']],
+    [[fee], [deadline], ['Purpose: This discusses a third page only.']],
+  ]) {
+    const source = await loadDocumentChat(file(), undefined, fake(pages));
+    assert.deepEqual(answerDocumentChat(source, 'What is this document about?').citations, []);
+  }
+  const text = 'Purpose: This notice describes relocation grants for affected tenants.';
+  const source = await loadDocumentChat(file(), undefined, fake([[], [text]]));
+  const answer = answerDocumentChat(source, 'Please give me a brief overview of this PDF.');
+  assert.equal(answer.status, 'incomplete');
+  assert.deepEqual(answer.citations.map(x => [x.page, x.text]), [[2, text]]);
+  for (const q of ['What is this PDF about housing?', 'Summarize this and compare the updated version.']) {
+    assert.notEqual(answerDocumentChat(source, q).heading, 'Document overview');
+  }
+});
+
+test('overview can cite a coherent first body line but does not mine later lines for an answer', async () => {
+  const title = 'Alder Creek River Monitoring Plan';
+  const opening = 'This monitoring plan describes how local volunteers can sample river water each month.';
+  const plain = await loadDocumentChat(file(), undefined, fake([[title, opening]]));
+  const answer = answerDocumentChat(plain, 'What does this file cover?');
+  assert.deepEqual(answer.citations.map(x => x.text), [title, opening]);
+  const narrow = await loadDocumentChat(file(), undefined, fake([[title, fee, opening]]));
+  assert.deepEqual(answerDocumentChat(narrow, 'What inside this?').citations, []);
+});
