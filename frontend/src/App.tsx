@@ -1,3 +1,4 @@
+import { DESKTOP_ONLY, desktopSession } from './desktopSession';
 import { useWorkspaceTheme } from './workspaceTheme';
 import ComparisonBrief from './ComparisonBrief';
 import CoverageReview, { type CoveragePage, type SelectedOcrPages } from './CoverageReview';
@@ -153,6 +154,9 @@ async function requestComparison(
   if (originalProblem || revisedProblem) {
     throw new PdfPreflightFailure({ original: originalProblem, revised: revisedProblem });
   }
+  if (DESKTOP_ONLY && !desktopSession) {
+    throw new ComparisonServiceFailure('Open NoticeBridge from its desktop launcher and try again.', null);
+  }
   const body = new FormData();
   body.append('original', original);
   body.append('revised', revised);
@@ -165,6 +169,7 @@ async function requestComparison(
     response = await fetch('/api/compare', {
       method: 'POST',
       body,
+      headers: desktopSession ? { 'X-NoticeBridge-Session': desktopSession } : undefined,
       signal,
       cache: 'no-store',
       credentials: 'same-origin',
@@ -528,7 +533,7 @@ export default function App() {
   const theme = useWorkspaceTheme();
   return <div className={shellClass} style={theme.style} data-workspace-theme={theme.theme}>
     <a className="skip-link" href="#main-content">Skip to main content</a>
-    <WorkspaceNavigation showcase={SHOWCASE_ONLY} keepWorkspace={preserveWorkspace} reportReady={Boolean(report)}
+    <WorkspaceNavigation showcase={SHOWCASE_ONLY} keepWorkspace={preserveWorkspace} sameTabOnly={DESKTOP_ONLY} reportReady={Boolean(report)}
       hasFindings={Boolean(report?.findings.length)} inert={Boolean(activePreview)}
       appearance={theme.control} />
     <main id="main-content" tabIndex={-1} inert={Boolean(activePreview)}>
@@ -648,6 +653,7 @@ export default function App() {
             </button>
             <p>Changes are always described from the original notice to the updated notice.</p>
           </div>}
+          {!DESKTOP_ONLY && <>
           <label className="ocr-option"><input type="checkbox" checked={enableOcr} onChange={(e) => { clearComparison(); setEnableOcr(e.target.checked); }} /><span><strong>{t.ocr}</strong><small>{t.ocrNote}</small></span></label>
           <details className="ocr-recovery" ref={ocrRecoveryRef}>
             <summary>{t.ocrRecovery}</summary>
@@ -666,6 +672,8 @@ export default function App() {
             </div>
           </details>
           <label className="ocr-option"><input type="checkbox" checked={enableSemantic} onChange={(e) => { clearComparison(); setEnableSemantic(e.target.checked); }} /><span><strong>{t.semantic}</strong><small>{t.semanticNote}</small></span></label>
+          </>}
+          {DESKTOP_ONLY && <p>Compares PDFs with selectable text on this device. Scanned PDFs are not supported in this build.</p>}
           <div className="upload-footer">
             <div><p>{t.note}</p><p className="upload-readiness" role="status">
               {readiness}
@@ -764,7 +772,7 @@ export default function App() {
         <div id="review-source-coverage" tabIndex={-1} className="review-source-coverage">
           <CoverageReview key={`coverage-${coverageKey}`} report={report} busy={pending} error={ocrRetryError}
             localAi={enableSemantic} onOpen={openSource} onSettings={openSelectedPageOcr}
-            onRetry={SHOWCASE_ONLY ? undefined : retryWithOcr} />
+            onRetry={SHOWCASE_ONLY || DESKTOP_ONLY ? undefined : retryWithOcr} />
         </div>
         {report.fuzzy_matching_limited && <p className="coverage-report partial" role="status">{t.fuzzyLimited}</p>}
         {report.findings.length === 0 && <p className="no-findings" role="status">{report.documents.some(d => !d.has_extractable_text) ? t.insufficient : t.noFindings}</p>}

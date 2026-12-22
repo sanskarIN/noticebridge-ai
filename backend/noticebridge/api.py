@@ -120,6 +120,13 @@ async def validate_compare_form(request: Request) -> None:
             )
         seen.add(field)
 
+    if request.scope.get("noticebridge.desktop_origin") is not None and any(
+        (key in COMPARE_BOOLEAN_FIELDS and value != "false")
+        or (key in ("original_ocr_pages", "revised_ocr_pages") and value != "")
+        for key, value in form.multi_items()
+    ):
+        raise HTTPException(status_code=422, detail="Desktop supports native PDF text only")
+
     # Validate types and consent only after checking every field name and
     # multiplicity. This prevents order-dependent handling of duplicate parts.
     for field, value in form.multi_items():

@@ -18,6 +18,9 @@ export default defineConfig(({ mode }) => ({
       const tags: HtmlTagDescriptor[] = [
         { tag: 'meta', attrs: { name: 'robots', content: policy.robots } },
       ];
+      if (publishMode === 'desktop') {
+        tags.push({ tag: 'meta', attrs: { name: 'noticebridge-runtime', content: 'desktop' } });
+      }
       if ('canonical' in policy) {
         const { title, description } = publicPreviewFields(html);
         tags.push(

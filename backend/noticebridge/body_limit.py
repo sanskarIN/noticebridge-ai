@@ -56,6 +56,10 @@ def _permitted_browser_context(scope: dict) -> bool:
     sites = [value for key, value in headers if key.lower() == b"sec-fetch-site"]
     if len(origins) > 1 or len(sites) > 1:
         return False
+    desktop_origin = scope.get("noticebridge.desktop_origin")
+    if desktop_origin is not None:
+        # Only the authenticated outer ASGI desktop boundary sets this key.
+        return origins == [desktop_origin] and sites in ([], [b"same-origin"])
     if origins:
         # Exact canonical browser origins only. Do not trust suffix matching,
         # wildcards, opaque/null origins, credentials, or arbitrary loopback ports.

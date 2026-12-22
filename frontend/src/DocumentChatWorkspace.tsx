@@ -20,7 +20,7 @@ type Attachment =
 type Exchange = { id: number; question: string; answer: Answer };
 type Preview = { file: File; citation: Citation; opener: HTMLButtonElement };
 
-export default function DocumentChatWorkspace() {
+export default function DocumentChatWorkspace({ sameTabOnly = false }: { sameTabOnly?: boolean }) {
   const theme = useWorkspaceTheme();
   const [attachment, setAttachment] = useState<Attachment | null>(null);
   const [question, setQuestion] = useState('');
@@ -159,7 +159,7 @@ export default function DocumentChatWorkspace() {
     style={theme.style} data-workspace-theme={theme.theme}>
     <a className="skip-link" href="#main-content">Skip to main content</a>
     <WorkspaceNavigation showcase={false} active="chat" reportReady={false} hasFindings={false}
-      inert={Boolean(preview)} appearance={theme.control} keepWorkspace={keepWorkspace} />
+      inert={Boolean(preview)} appearance={theme.control} keepWorkspace={keepWorkspace} sameTabOnly={sameTabOnly} />
     <main id="main-content" className="document-chat-main" tabIndex={-1} inert={Boolean(preview)}>
       <section className="document-chat-shell" aria-labelledby="document-chat-title">
         <header className={exchanges.length ? 'document-chat-title has-exchanges' : 'document-chat-title'}>
