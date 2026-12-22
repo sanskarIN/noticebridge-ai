@@ -1360,14 +1360,23 @@ test('cancel comparison keeps selected files and ignores a late request result',
     }
   });
   await addSources(page);
-  await page.getByRole('button', { name: /Compare documents/ }).click();
-  await requestCaptured;
-  await expect(page.getByRole('button', { name: 'Cancel comparison' })).toBeVisible();
-  await page.getByRole('button', { name: 'Cancel comparison' }).click();
-  await expect(page.getByRole('alert')).toContainText('Comparison canceled');
-  await expect(page.getByRole('button', { name: /Compare documents/ })).toBeEnabled();
-  await expect(page.getByRole('button', { name: 'Remove original notice' })).toBeVisible();
-  release?.();
+  const compare = page.getByRole('button', { name: /Compare documents|Comparing source passages/ });
+  await compare.focus();
+  await page.keyboard.press('Enter');
+  try {
+    await requestCaptured;
+    await expect(compare).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('button', { name: 'Cancel comparison' })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('alert')).toContainText('Comparison canceled');
+    await expect(compare).toBeEnabled();
+    await expect(compare).toBeFocused();
+    await expect(page.getByRole('button', { name: 'Remove original notice' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Remove updated notice' })).toBeVisible();
+  } finally {
+    release?.();
+  }
   await expect(page.locator('.results')).toHaveCount(0);
 });
 

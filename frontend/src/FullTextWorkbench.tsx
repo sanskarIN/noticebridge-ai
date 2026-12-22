@@ -4,6 +4,8 @@ import CitationAuditPanel from './CitationAuditPanel';
 import { buildBrowserSourceIndex, makeBrowserPdfLoader, type BrowserSourceIndex } from './chat/pdfText.ts';
 import { answerFromFullText, buildFullTextIndex, type FullTextAnswer, type FullTextIndex } from './chat/sourceAnswers.ts';
 
+import { pdfSearchPresentation } from './chat/pdfSearchPresentation.ts';
+
 type Exchange = { id: number; question: string; answer: FullTextAnswer };
 const MAX_EXCHANGES = 20;
 
@@ -23,6 +25,7 @@ export default function FullTextWorkbench({ report, original, revised, onOpenPag
   const controller = useRef<AbortController | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const indexActionRef = useRef<HTMLButtonElement>(null);
+  const search = pdfSearchPresentation(index?.entries.length, loading);
 
   useEffect(() => {
     controller.current?.abort();
@@ -40,10 +43,10 @@ export default function FullTextWorkbench({ report, original, revised, onOpenPag
   useLayoutEffect(() => {
     // The action stays mounted while PDF.js works. If the user has already
     // moved elsewhere, do not pull them back into this panel on completion.
-    if (index && document.activeElement === indexActionRef.current) {
+    if (search.canSearch && document.activeElement === indexActionRef.current) {
       inputRef.current?.focus();
     }
-  }, [index]);
+  }, [search.canSearch]);
 
   async function indexFiles() {
     if (!original || !revised || loading || controller.current) return;
@@ -72,7 +75,7 @@ export default function FullTextWorkbench({ report, original, revised, onOpenPag
   }
 
   function ask(value: string) {
-    if (!index || !value.trim()) return;
+    if (!index || !search.canSearch || !value.trim()) return;
     const text = value.trim();
     const answer = answerFromFullText(index, text);
     const id = nextId.current++;
@@ -118,17 +121,23 @@ export default function FullTextWorkbench({ report, original, revised, onOpenPag
     <p>Scanned pages without embedded text still need OCR. Multi-column layouts can have misleading reading order. The results quote passages; they do not automatically determine the meaning of a policy.</p>
     <div className="local-search-entry">
       <button type="button" className="review-button" ref={indexActionRef}
-        onClick={() => { if (index) inputRef.current?.focus(); else void indexFiles(); }}
-        disabled={!original || !revised} aria-disabled={loading || undefined}
-        aria-controls={index ? 'printed-pdf-search' : undefined}>
-        {index ? 'Go to PDF text search' : 'Prepare both PDFs for search'}
+        onClick={() => {
+          if (search.blocked) return;
+          if (search.canSearch) inputRef.current?.focus();
+          else void indexFiles();
+        }}
+        disabled={!original || !revised} aria-disabled={search.blocked || undefined}
+        aria-describedby="pdf-text-search-status"
+        aria-controls={search.canSearch ? 'printed-pdf-search' : undefined}>
+        {search.action}
       </button>
-      <p className="local-search-status" role="status">
-        {loading ? 'Reading both PDFs locally…' : index ? 'Ready to search the printed text.' : ''}
+      <p id="pdf-text-search-status" className="local-search-status" role="status">
+        {search.status}
       </p>
     </div>
     {!original || !revised ? <p className="chat-warning">Both local PDF files must be attached to use this feature.</p> : null}
     {error && <p role="alert" className="chat-warning">{error}</p>}
+    {search.empty && <p className="chat-warning">Check the source pages directly. This browser search does not run OCR.</p>}
     {source && <div className="chat-source-coverage">
       {source.documents.map(document => <p key={document.role}>
         <strong>{document.role === 'original' ? 'Original' : 'Revised'}:</strong>
@@ -138,7 +147,7 @@ export default function FullTextWorkbench({ report, original, revised, onOpenPag
       {source.warnings.map(warning => <p className="chat-warning" key={warning}>{warning}</p>)}
     </div>}
     {index && source && <CitationAuditPanel report={report} source={source} onOpenPage={onOpenPage} />}
-    {index && <>
+    {search.canSearch && <>
       <form id="printed-pdf-search" className="chat-input-form" onSubmit={submit}>
         <label htmlFor="noticebridge-fulltext-question">Question about printed PDF text</label>
         <textarea id="noticebridge-fulltext-question" ref={inputRef} rows={2}

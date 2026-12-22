@@ -684,7 +684,12 @@ export default function App() {
                 <span aria-hidden="true">→</span>
               </button>
               {pending && <button type="button" className="cancel-button"
-                onClick={cancelComparison}>Cancel comparison</button>}
+                onClick={event => {
+                  const wasFocused = document.activeElement === event.currentTarget;
+                  cancelComparison();
+                  // Return keyboard focus before React removes the cancel button.
+                  if (wasFocused) compareButtonRef.current?.focus();
+                }}>Cancel comparison</button>}
             </div>
           </div>
           {pending && <p className="comparison-pending" role="status">
