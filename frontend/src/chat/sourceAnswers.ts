@@ -316,6 +316,15 @@ function hasInlineDeadlineCondition(text: string): boolean {
   });
 }
 
+// Do not attach text across physical pages: a neighboring notice could own it.
+function mayHaveNextPageDeadlineCondition(index: FullTextIndex, entry: PassageEntry): boolean {
+  const next = index.entries[entry.order + 1]?.passage;
+  const date = entry.passage;
+  return Boolean(next && next.role === date.role && next.filename === date.filename &&
+    next.page === date.page + 1 && next.ordinal === date.ordinal + 1 &&
+    isAdjacentDeadlineCondition(next.text, date.role));
+}
+
 function deadlineCondition(index: FullTextIndex, entry: PassageEntry) {
   const inline = hasInlineDeadlineCondition(entry.passage.text);
   const nearby: string[] = [];
@@ -473,12 +482,14 @@ export function answerFromFullText(index: FullTextIndex, question: string, count
   }
   let conditionalDeadline = false;
   let ambiguousCondition = false;
+  let nextPageCondition = false;
   let dateAlternatives = false;
   const citations = sourceEntries.map(entry => {
     const citation = passageCitation(entry.passage);
     if (!applicationDeadline) return citation;
     if (printedApplicationDate(entry.passage.text) === 'alternatives') dateAlternatives = true;
     const { inline, nearby, ambiguous } = deadlineCondition(index, entry);
+    nextPageCondition ||= mayHaveNextPageDeadlineCondition(index, entry);
     if (ambiguous) ambiguousCondition = true;
     if (inline || nearby.length) conditionalDeadline = true;
     return nearby.length ? { ...citation, conditionContext: nearby } : citation;
@@ -503,6 +514,9 @@ export function answerFromFullText(index: FullTextIndex, question: string, count
   if (conditionalDeadline) {
     sentences.push('The PDF text includes a deadline condition or provisional wording. Check the cited page and issuer before treating a printed deadline as effective.');
   }
+  if (nextPageCondition) {
+    sentences.push('There may be a deadline condition across a PDF page boundary. This search has not linked it to the printed date. Check the PDF before relying on the date.');
+  }
   if (ambiguousCondition) {
     sentences.push('Nearby deadline wording could relate to more than one printed date. Check the cited PDF page rather than assigning it to either date here.');
   }
@@ -512,7 +526,7 @@ export function answerFromFullText(index: FullTextIndex, question: string, count
   if (limited) sentences.push('Some source text is unavailable or indexing was limited. This search is not exhaustive.');
   return {
     heading: 'Matching PDF text passages', sentences, citations,
-    status: limited || oneSided || dateAlternatives || conditionalDeadline || ambiguousCondition
+    status: limited || oneSided || dateAlternatives || conditionalDeadline || ambiguousCondition || nextPageCondition
       ? 'incomplete' : 'sources_found', warning: DISCLAIMER,
   };
 }

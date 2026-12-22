@@ -176,18 +176,43 @@ for (const [i, fixture] of cases.entries()) {
   });
 }
 
-test('deadline context lookup never crosses a PDF page boundary', () => {
-  const actual = answerFromFullText(buildFullTextIndex({
-    documents: [], warnings: [], limited: false,
-    passages: [
-      { role: 'revised', filename: 'fictional-revised.pdf', page: 1, ordinal: 0,
-        text: 'Application deadline: 17 February 2027.', textLayerOnly: true },
-      { role: 'revised', filename: 'fictional-revised.pdf', page: 2, ordinal: 1,
-        text: 'The revised deadline applies only if council approves.', textLayerOnly: true },
-    ],
-  }), 'What is the application deadline in the revised notice?');
-  assert.equal(actual.status, 'sources_found');
-  assert.equal(actual.citations.length, 1);
-  assert.equal(actual.citations[0].page, 1);
-  assert.equal(actual.citations[0].conditionContext, undefined);
+test('cross-page deadline conditions are uncertainty only, without cross-page citations', () => {
+  for (const role of ['original', 'revised']) {
+    const filename = `fictional-${role}.pdf`;
+    const date = 'Application deadline: 17 February 2027.';
+    const adjacent = `The ${role} deadline applies only if council approves.`;
+    const other = role === 'original' ? 'revised' : 'original';
+    const quote = { role, filename, page: 1, ordinal: 0, text: date, textLayerOnly: true };
+    const peer = { ...quote, page: 2, ordinal: 1, text: adjacent };
+    const ask = (passages, requested = role) => answerFromFullText(buildFullTextIndex({
+      documents: [], warnings: [], limited: false, passages,
+    }), `What is the application deadline in the ${requested} notice?`);
+    const maybe = ask([quote, peer]);
+    assert.equal(maybe.status, 'incomplete');
+    assert.match(maybe.sentences.join(' '), /page boundary/i);
+    assert.equal(maybe.citations.length, 1);
+    assert.deepEqual(maybe.citations[0], {
+      role, filename, page: 1, text: date, source: 'browser_text_layer',
+    });
+    assert.doesNotMatch(JSON.stringify(maybe), /council approves/i);
+    for (const unrelated of [
+      [{ ...peer, role: other }],
+      [{ ...peer, filename: 'different.pdf' }],
+      [{ ...peer, page: 3 }],
+      [{ ...peer, text: `The ${other} deadline applies only if council approves.` }],
+      [{ ...peer, text: 'Workshop dinner admission is subject to approval.' }],
+      [{ ...peer, text: 'NOTICE: Independent Cedar Hill event' }, { ...peer, ordinal: 2 }],
+    ]) {
+      const result = ask([quote, ...unrelated]);
+      assert.equal(result.status, 'sources_found');
+      assert.doesNotMatch(result.sentences.join(' '), /page boundary/i);
+      assert.equal(result.citations.length, 1);
+      assert.equal(result.citations[0].page, 1);
+      assert.equal(result.citations[0].conditionContext, undefined);
+    }
+    for (const none of [ask([peer]), ask([quote, peer], other)]) {
+      assert.equal(none.citations.length, 0);
+      assert.doesNotMatch(none.sentences.join(' '), /page boundary/i);
+    }
+  }
 });
