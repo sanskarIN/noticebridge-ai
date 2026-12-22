@@ -214,3 +214,20 @@ test('overview can cite a coherent first body line but does not mine later lines
   const narrow = await loadDocumentChat(file(), undefined, fake([[title, fee, opening]]));
   assert.deepEqual(answerDocumentChat(narrow, 'What inside this?').citations, []);
 });
+
+
+test('later opening pages can veto early excerpts without extending the selection budget', async () => {
+  const label = 'Abstract: This document covers river water testing.';
+  const competing = 'Purpose: This notice covers railway maintenance.';
+  const filler = Array.from({ length: 15 }, (_, i) => 'Filing entry number ' + (i + 1));
+  const plain = 'This monitoring plan describes how local volunteers can sample river water each month.';
+  for (const [pages, expected] of [
+    [[[label, ...filler], [competing]], []],
+    [[[...filler, 'Filing entry number 16'], [label]], []],
+    [[[plain, ...filler, 'Table of contents']], []],
+    [[[label, ...filler], ['End of opening details']], [label]],
+  ]) {
+    const source = await loadDocumentChat(file(), undefined, fake(pages));
+    assert.deepEqual(answerDocumentChat(source, 'What inside this?').citations.map(x => x.text), expected);
+  }
+});

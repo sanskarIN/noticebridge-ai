@@ -33,10 +33,11 @@ function exactOpeningProse(passage: PagePassage): boolean {
 export function answerDocumentOverview(index: FullTextIndex, warning: string): DocumentChatAnswer {
   const coverage = index.source.documents[0];
   const pages = Math.min(coverage.totalPages, 2);
-  const opening = index.source.passages.filter(item => item.page >= 1 && item.page <= pages &&
-    item.role === coverage.role && item.filename === coverage.filename).slice(0, MAX_OPENING_PASSAGES);
-  const advertised = opening.filter(item => LABEL.test(item.text));
-  const explicit = advertised.length === 1 ? advertised[0] : undefined;
+  const openingPages = index.source.passages.filter(item => item.page >= 1 && item.page <= pages &&
+    item.role === coverage.role && item.filename === coverage.filename);
+  const opening = openingPages.slice(0, MAX_OPENING_PASSAGES);
+  const advertised = openingPages.filter(item => LABEL.test(item.text));
+  const explicit = advertised.length === 1 && opening.includes(advertised[0]) ? advertised[0] : undefined;
   const labelText = explicit?.text.replace(LABEL, '') ?? '';
   // Explicit labels may be headlines rather than full sentences. Unlike unlabeled material, an
   // intact labeled line can be quoted as-is, but not if the source index had to truncate passages.
@@ -46,7 +47,7 @@ export function answerDocumentOverview(index: FullTextIndex, warning: string): D
   const initialBody = opening.find(p => p.page === 1 && !BANNER.test(p.text) && p.ordinal !== heading?.ordinal);
   // Never skip unrecognized body prose to find a later "good-looking" sentence. The PDF supplies
   // extraction order, not certified column order, so a contents/index page is not body evidence.
-  const hasContents = opening.some(p => p.page === 1 && /^(?:table of contents|contents|index)$/iu.test(p.text));
+  const hasContents = openingPages.some(p => p.page === 1 && /^(?:table of contents|contents|index)$/iu.test(p.text));
   const prose = advertised.length === 0 && !hasContents && initialBody && exactOpeningProse(initialBody) ? initialBody : undefined;
   const supported = labeled ?? prose;
   if (!supported) return {
