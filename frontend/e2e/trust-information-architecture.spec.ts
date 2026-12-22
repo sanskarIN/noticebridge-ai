@@ -26,8 +26,8 @@ test('trust article navigation and native help work with the keyboard at 320px',
   expect(outgoing).toEqual([]);
 });
 
-test('current-page and footer navigation remain explicit in dark preference', async ({ page }) => {
-  await page.emulateMedia({ colorScheme: 'dark' });
+test('trust pages start dark even when the OS asks for light', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
   await page.setViewportSize({ width: 320, height: 740 });
   for (const [url, heading] of [
     ['about', 'About NoticeBridge AI'],
@@ -41,5 +41,28 @@ test('current-page and footer navigation remain explicit in dark preference', as
     expect(await page.evaluate(() => getComputedStyle(document.body).colorScheme)).toBe('dark');
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
     await expect(page.getByRole('link', { name: 'Back to NoticeBridge' })).toHaveAttribute('href', './index.html');
+  }
+});
+
+test('page-only appearance can select light and return to dark without scripts', async ({ browser, baseURL }) => {
+  const page = await browser.newPage({ baseURL, javaScriptEnabled: false, viewport: { width: 320, height: 740 } });
+  try {
+    await page.goto('./privacy.html');
+    const group = page.getByRole('group', { name: 'Page appearance' });
+    const dark = group.getByRole('radio', { name: 'Dark' });
+    const light = group.getByRole('radio', { name: 'Light' });
+    await expect(dark).toBeChecked();
+    await dark.focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(light).toBeFocused();
+    await expect(light).toBeChecked();
+    await expect(page.locator('body')).toHaveCSS('color-scheme', 'light');
+    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(247, 247, 243)');
+    await page.keyboard.press('ArrowLeft');
+    await expect(dark).toBeChecked();
+    await expect(page.locator('body')).toHaveCSS('color-scheme', 'dark');
+    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(21, 22, 23)');
+  } finally {
+    await page.close();
   }
 });

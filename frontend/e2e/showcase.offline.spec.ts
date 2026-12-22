@@ -87,6 +87,18 @@ test('desktop demo presents the sample and comparison action without scrolling',
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('./');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Compare two versions of a notice.');
+  const rail = page.getByRole('banner');
+  await expect(page.locator('.conversation-shell')).toHaveAttribute('data-workspace-theme', 'dark');
+  await expect(page.locator('.conversation-shell')).toHaveCSS('background-color', 'rgb(21, 22, 23)');
+  await expect(rail).toHaveCSS('background-color', 'rgb(28, 30, 32)');
+  await expect(rail).toHaveCSS('position', 'sticky');
+  const railBox = await rail.boundingBox();
+  const mainBox = await page.getByRole('main').boundingBox();
+  expect(railBox && mainBox && railBox.x === 0 && railBox.height === 900 &&
+    railBox.width >= 220 && mainBox.x >= railBox.width).toBe(true);
+  expect(await page.evaluate(() => [localStorage.getItem('noticebridge-workspace-theme-v1'),
+    localStorage.getItem('noticebridge-workspace-theme-v2')])).toEqual([null, null]);
+  await expect(page.getByRole('navigation', { name: 'Current comparison shortcuts' })).toHaveCount(0);
   const sample = page.getByRole('region', { name: 'Sample documents' });
   await expect(sample.getByRole('listitem')).toHaveCount(2);
   await expect(sample.getByText('Original notice', { exact: true })).toBeVisible();
@@ -106,6 +118,7 @@ test('desktop demo presents the sample and comparison action without scrolling',
   await expect(sample).toBeVisible();
   const header = page.getByRole('banner');
   const compactNav = header.getByRole('navigation', { name: 'Primary navigation' });
+  await expect(header).not.toHaveCSS('position', 'sticky');
   const bounds = await header.boundingBox();
   expect(bounds?.height ?? Infinity).toBeLessThanOrEqual(160);
   const links = compactNav.getByRole('link');
@@ -128,7 +141,7 @@ test('desktop demo presents the sample and comparison action without scrolling',
   await expect(page.getByRole('heading', { name: 'Findings', exact: true })).toBeFocused();
 });
 
-test('paper workspace carries the design through findings, PDF evidence, and report Q&A', async ({ page }, testInfo) => {
+test('dark workspace carries the design through findings, PDF evidence, and report Q&A', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const apiCalls: string[] = [];
   await page.route('**/api/**', route => {
@@ -140,25 +153,35 @@ test('paper workspace carries the design through findings, PDF evidence, and rep
   const findings = page.getByRole('heading', { name: 'Findings', exact: true });
   await expect(findings).toBeFocused();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Fictional notice comparison');
+  const shortcuts = page.getByRole('navigation', { name: 'Current comparison shortcuts' });
+  const askFromRail = shortcuts.getByRole('link', { name: 'Ask a question' });
+  await askFromRail.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Ask about this comparison' })).toBeFocused();
+  const chatBounds = await page.getByRole('heading', { name: 'Ask about this comparison' }).boundingBox();
+  const deeperReview = await page.getByRole('heading', { name: 'Check changes against the source PDFs' }).boundingBox();
+  expect(chatBounds && deeperReview && chatBounds.y < deeperReview.y).toBe(true);
+  await expect(shortcuts.getByRole('link', { name: 'Findings list' })).toHaveAttribute('href', '#comparison-findings');
+  await expect(shortcuts.getByRole('link', { name: 'Check source coverage' })).toHaveAttribute('href', '#review-source-coverage');
   await expect(page.locator('.showcase-opening')).toHaveCount(0);
-  await expect(page.locator('.paper-workspace')).toHaveCSS('background-color', 'rgb(246, 244, 237)');
+  await expect(page.locator('.conversation-shell')).toHaveCSS('background-color', 'rgb(21, 22, 23)');
   const review = page.getByRole('link', { name: /^Review changes/ });
   await expect(review).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('noticebridge-review.png') });
   await page.getByRole('button', { name: /Inspect finding: Deadline moved 6 days earlier/ }).click();
   const finding = page.locator('#finding-f1');
-  await expect(finding).toHaveCSS('background-color', 'rgb(255, 254, 251)');
+  await expect(finding).toHaveCSS('background-color', 'rgb(28, 30, 32)');
   const sourceButton = finding.getByRole('button', { name: 'Compare source pages' });
   await sourceButton.click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog).toHaveCSS('background-color', 'rgb(255, 254, 251)');
+  await expect(dialog).toHaveCSS('background-color', 'rgb(28, 30, 32)');
   await expect(dialog.locator('.evidence-highlight')).toHaveCount(2);
   await page.keyboard.press('Escape');
   await expect(sourceButton).toBeFocused();
   await page.getByLabel('Your question').fill('Which deadlines changed?');
   await page.getByRole('button', { name: 'Ask', exact: true }).click();
   await expect(page.getByRole('log')).toContainText('Which deadlines changed?');
-  await expect(page.locator('.chat-workbench')).toHaveCSS('background-color', 'rgb(255, 254, 251)');
+  await expect(page.locator('.chat-workbench')).toHaveCSS('background-color', 'rgb(21, 22, 23)');
   const visualDir = 'test-results/noticebridge-visual-review';
   await mkdir(visualDir, { recursive: true });
   await expect(page.getByRole('log')).toContainText('Referenced source passages');
@@ -211,7 +234,28 @@ test('theme controls persist across comparison and batch and reject low contrast
 });
 
 
-test('notice-review status badges stay readable on paper, high contrast and admitted dark custom palettes', async ({ page }) => {
+test('keeps a legacy Paper preference and persists a deliberate new choice', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('noticebridge-workspace-theme-v1', JSON.stringify({
+      theme: 'paper', custom: { page: '#f6f4ed', text: '#222c25', accent: '#24493b' },
+    }));
+  });
+  await page.goto('./');
+  const shell = page.locator('.conversation-shell');
+  await expect(shell).toHaveAttribute('data-workspace-theme', 'paper');
+  await expect(shell).toHaveCSS('background-color', 'rgb(246, 244, 237)');
+  expect(await page.evaluate(() => localStorage.getItem('noticebridge-workspace-theme-v2'))).toBeNull();
+  await page.getByText('Appearance', { exact: true }).click();
+  await page.getByLabel('Workspace theme').selectOption('dark');
+  await expect(shell).toHaveAttribute('data-workspace-theme', 'dark');
+  await page.reload();
+  await expect(shell).toHaveAttribute('data-workspace-theme', 'dark');
+  await page.getByText('Appearance', { exact: true }).click();
+  await page.getByLabel('Workspace theme').selectOption('paper');
+  await page.reload();
+  await expect(shell).toHaveAttribute('data-workspace-theme', 'paper');
+});
+test('notice-review status badges stay readable across dark, Paper, high contrast and custom palettes', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 760 });
   await page.goto('./');
   await page.getByRole('button', { name: 'Try a fictional notice' }).click();
@@ -246,8 +290,10 @@ test('notice-review status badges stay readable on paper, high contrast and admi
     }
   }
 
-  await assertContrast('Paper');
+  await assertContrast('Dark Workspace');
   await page.getByText('Appearance', { exact: true }).click();
+  await page.getByLabel('Workspace theme').selectOption('paper');
+  await assertContrast('Paper');
   await page.getByLabel('Workspace theme').selectOption('contrast');
   await assertContrast('High contrast');
   await page.getByLabel('Background', { exact: true }).fill('#14212a');

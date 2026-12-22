@@ -4,6 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="referrer" content="no-referrer" />
+    <meta name="color-scheme" content="dark light" />
     <meta name="robots" content="noindex, nofollow" />
     <meta name="description" content="See when NoticeBridge reads PDFs in the browser, sends them to a comparison server, uses optional local model assistance, and saves exports." />
     <meta http-equiv="Content-Security-Policy"
@@ -19,11 +20,19 @@
           <span class="trust-mark" aria-hidden="true">NB</span>
           <span>NoticeBridge AI</span>
         </a>
-        <nav aria-label="Site information" class="trust-global-nav">
-          <a href="./about.html">About</a>
-          <a href="./privacy.html" aria-current="page">Privacy &amp; Data Handling</a>
-          <a href="./terms.html">Terms of Use</a>
-        </nav>
+        <div class="trust-header-actions">
+          <nav aria-label="Site information" class="trust-global-nav">
+            <a href="./about.html">About</a>
+            <a href="./privacy.html" aria-current="page">Privacy &amp; Data Handling</a>
+            <a href="./terms.html">Terms of Use</a>
+          </nav>
+          <fieldset class="trust-appearance" aria-describedby="trust-appearance-note">
+            <legend>Page appearance</legend>
+            <span class="trust-appearance-note" id="trust-appearance-note">This page only. Does not change workspace settings.</span>
+            <label for="trust-appearance-dark"><input id="trust-appearance-dark" name="trust-appearance" type="radio" value="dark" autocomplete="off" checked /><span>Dark</span></label>
+            <label for="trust-appearance-light"><input id="trust-appearance-light" name="trust-appearance" type="radio" value="light" autocomplete="off" /><span>Light</span></label>
+          </fieldset>
+        </div>
       </div>
     </header>
     <main id="content" tabindex="-1">

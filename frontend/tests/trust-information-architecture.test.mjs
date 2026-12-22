@@ -35,7 +35,7 @@ test('trust pages use only local CSS, no fetch-capable embeds or per-page script
   }
   const style = load('src/trust-pages.css');
   assert.doesNotMatch(style, /@import|url\(/iu);
-  for (const media of ['prefers-color-scheme: dark', 'forced-colors: active', 'max-width: 48rem']) {
+  for (const media of ['forced-colors: active', 'max-width: 48rem', '@supports selector(:has(*))']) {
     assert.ok(style.includes(media));
   }
 });
@@ -53,10 +53,12 @@ test('plain-language help stays native and disclosures are separated by data pat
 // Core text and control colors must work on all three defined surfaces.
 test('standalone light and dark text contrast clears WCAG AA text thresholds', () => {
   const style = load('src/trust-pages.css');
-  const palettes = [
-    style.split('@media (prefers-color-scheme: dark)')[0],
-    style.split('@media (prefers-color-scheme: dark)')[1].split('.trust-page *')[0],
-  ];
+  const [dark, rest] = style.split('.trust-page:has(#trust-appearance-light:checked)');
+  assert.ok(rest);
+  const light = rest.split('.trust-page *')[0];
+  assert.match(dark, /color-scheme: dark;/u);
+  assert.match(light, /color-scheme: light;/u);
+  const palettes = [dark, light];
   const relative = hex => {
     const [r, g, b] = [...hex.slice(1).matchAll(/../gu)].map(([pair]) => {
       const n = Number.parseInt(pair, 16) / 255;
@@ -75,4 +77,21 @@ test('standalone light and dark text contrast clears WCAG AA text thresholds', (
     }
     assert.ok(contrast('accent-text', 'accent') >= 4.5);
   }
+});
+
+
+test('fresh trust pages select dark unless the visitor uses the native page-only control', () => {
+  for (const page of pages) {
+    const html = load(page + '.html');
+    assert.match(html, /<meta name="color-scheme" content="dark light"/u);
+    assert.match(html, /<fieldset class="trust-appearance" aria-describedby="trust-appearance-note"/u);
+    assert.match(html, /<legend>Page appearance<\/legend>/u);
+    assert.match(html, /type="radio" value="dark" autocomplete="off" checked/u);
+    assert.match(html, /type="radio" value="light" autocomplete="off" \/>/u);
+    assert.match(html, /Does not change workspace settings/u);
+    assert.equal([...html.matchAll(/name="trust-appearance" type="radio"/gu)].length, 2);
+  }
+  const css = load('src/trust-pages.css');
+  assert.doesNotMatch(css, /prefers-color-scheme/u);
+  assert.match(css, /label:has\(input:focus-visible\)/u);
 });

@@ -5,8 +5,10 @@ import ChatWorkbench from './ChatWorkbench';
 import ReviewFindings from './ReviewFindings';
 import ReviewRestore from './ReviewRestore';
 import ShowcaseOpening from './ShowcaseOpening';
+import WorkspaceNavigation from './WorkspaceNavigation';
 import './showcase/opening.css';
 import './conversationWorkspace.css';
+import './editorWorkspace.css';
 import type { DocumentRole, Evidence, Report } from './comparison';
 import { serializeReviewCsv } from './exportCsv';
 import { carryReviewSelections } from './restoreReview';
@@ -524,17 +526,11 @@ export default function App() {
   const preserveWorkspace = Boolean(original || revised || pending || report);
   const shellClass = `app-shell paper-workspace conversation-shell${SHOWCASE_ONLY ? ' showcase-shell' : ''}`;
   const theme = useWorkspaceTheme();
-  return <div className={shellClass} style={theme.style}>
+  return <div className={shellClass} style={theme.style} data-workspace-theme={theme.theme}>
     <a className="skip-link" href="#main-content">Skip to main content</a>
-    <header className="topbar" inert={Boolean(activePreview)}>
-      <div className="brand"><span className="brand-mark">N<span>↗</span></span><span>NoticeBridge <b>AI</b></span></div>
-      <nav className="top-links" aria-label="Primary navigation">
-        <a href={SHOWCASE_ONLY ? '#try-example' : '#upload-notices'} aria-current="page">{SHOWCASE_ONLY ? 'Fictional demo' : 'Compare PDFs'}</a>
-        <a href="?view=batch">Batch review</a>
-        <a className="repo-link" href="https://github.com/sanskarIN/noticebridge-ai">View source code</a>
-        {theme.control}
-      </nav>
-    </header>
+    <WorkspaceNavigation showcase={SHOWCASE_ONLY} reportReady={Boolean(report)}
+      hasFindings={Boolean(report?.findings.length)} inert={Boolean(activePreview)}
+      appearance={theme.control} />
     <main id="main-content" tabIndex={-1} inert={Boolean(activePreview)}>
       {SHOWCASE_ONLY
         ? <ShowcaseOpening pending={pending} hasReport={Boolean(report)} error={error}
@@ -545,7 +541,7 @@ export default function App() {
         <p className="hero-copy">{t.detail}</p>
         <div className="showcase-actions">
           <a className="workspace-setup-link" href="#upload-notices">Compare your own PDFs</a>
-          <button type="button" className="primary-button" disabled={pending} onClick={startDemo}>
+          <button id="open-fictional-example" type="button" className="primary-button" disabled={pending} onClick={startDemo}>
             {pending && !report && comparisonSource !== 'live_upload' ? 'Loading example…' : 'Try a fictional notice'}
             <span aria-hidden="true">→</span>
           </button>
@@ -721,6 +717,10 @@ export default function App() {
           <div><dd>{report.findings.filter(f => f.status === 'possible_change').length}</dd><dt>{t.possible}</dt></div>
         </dl>
         <div className="caution"><span>!</span><p>{t.verify} <strong>{t.authority}.</strong></p></div>
+        <ChatWorkbench key={`chat-${report.documents.map(doc => doc.sha256).join('-')}-${coverageKey}`}
+          report={report} checked={checked} onOpen={openSource} sourceFilesAvailable={Boolean(original && revised)}
+          original={original} revised={revised}
+          onOpenPage={(document_id, page, filename) => openSource({ document_id, page, filename, inspectionOnly: true })} />
         <section className="review-next" aria-labelledby="review-next-heading">
           <div>
             <p className="review-next-kicker">Your next step</p>
@@ -770,10 +770,6 @@ export default function App() {
         {report.findings.length === 0 && <p className="no-findings" role="status">{report.documents.some(d => !d.has_extractable_text) ? t.insufficient : t.noFindings}</p>}
         {report.checklist.length > 0 && <ReviewRestore key={`restore-${coverageKey}`} report={report}
           onRestore={ids => setChecked(previous => new Set([...previous, ...ids]))} />}
-        <ChatWorkbench key={`chat-${report.documents.map(doc => doc.sha256).join('-')}-${coverageKey}`}
-          report={report} checked={checked} onOpen={openSource} sourceFilesAvailable={Boolean(original && revised)}
-          original={original} revised={revised}
-          onOpenPage={(document_id, page, filename) => openSource({ document_id, page, filename, inspectionOnly: true })} />
         {report.warnings.length > 0 && <aside className="warnings"><h3>{t.warnings}</h3>{report.warnings.map((warning, i) => <p key={i}>{warning}</p>)}</aside>}
       </section>}
     </main>

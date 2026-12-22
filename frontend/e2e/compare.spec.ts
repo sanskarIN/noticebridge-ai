@@ -17,6 +17,20 @@ async function addSources(page: import('@playwright/test').Page) {
   });
 }
 
+test('desktop rail opens the real comparison setup without creating a conversation', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/');
+  const nav = page.getByRole('navigation', { name: 'Primary navigation' });
+  const compare = nav.getByRole('link', { name: 'Compare PDFs' });
+  await expect(nav.getByRole('link', { name: 'Fictional demo' })).toHaveAttribute('href', '#open-fictional-example');
+  await compare.focus();
+  await page.keyboard.press('Enter');
+  const workspace = page.getByRole('region', { name: 'PDF comparison workspace' });
+  await expect(workspace).toBeFocused();
+  await expect(workspace.locator('input[type=file]')).toHaveCount(2);
+  await expect(page.getByRole('heading', { name: 'Ask about this comparison' })).toHaveCount(0);
+  await expect(page.getByRole('navigation', { name: 'Current comparison shortcuts' })).toHaveCount(0);
+});
 test('shows evidence and locally renders a highlighted PDF.js page', async ({ page }) => {
   await addSources(page);
   await page.getByRole('button', { name: /Compare documents/ }).click();
@@ -323,8 +337,11 @@ test('refuses a source marker when reported PDF page geometry is inconsistent', 
 });
 
 
-test('paper workspace displays readable text extraction and local AI status panels', async ({ page }) => {
+test('Paper workspace displays readable text extraction and local AI status panels', async ({ page }) => {
   await addSources(page);
+  await page.getByText('Appearance', { exact: true }).click();
+  await page.getByLabel('Workspace theme').selectOption('paper');
+  await page.getByText('Appearance', { exact: true }).click();
   await page.getByLabel(/Suggest matches with local AI/).check();
   await page.getByRole('button', { name: /Compare documents/ }).click();
   const coverage = page.locator('.coverage-report');

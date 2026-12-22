@@ -1,38 +1,39 @@
 /* Standalone information pages. No remote fonts, images, or application styles. */
 .trust-page {
-  --trust-canvas: #f8f7f3;
-  --trust-surface: #fffefa;
-  --trust-text: #232920;
-  --trust-muted: #555f53;
-  --trust-accent: #234839;
-  --trust-accent-text: #f4fbf6;
-  --trust-emphasis: #eaf0e8;
-  --trust-line: #d1d8ce;
-  --trust-shadow: rgb(38 53 40 / 6%);
-  --trust-max: 73rem;
-  --trust-gutter: clamp(0.875rem, 4vw, 2.5rem);
+  --trust-canvas: #151617;
+  --trust-surface: #1c1e20;
+  --trust-text: #f3f3ef;
+  --trust-muted: #b6b9b7;
+  --trust-accent: #a8cdba;
+  --trust-accent-text: #142219;
+  --trust-emphasis: #242729;
+  --trust-line: #3b4142;
+  --trust-control-line: #7d8783;
+  --trust-max: 71rem;
+  --trust-rail: 15rem;
+  --trust-gap: clamp(1.05rem, 3.3vw, 2.35rem);
+  --trust-gutter: clamp(0.875rem, 3.7vw, 2.25rem);
 
   min-inline-size: 0;
   margin: 0;
   background: var(--trust-canvas);
   color: var(--trust-text);
-  font: 1rem / 1.65 system-ui, -apple-system, "Segoe UI", sans-serif;
-  color-scheme: light;
+  font: 1rem / 1.62 system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: dark;
 }
 
-@media (prefers-color-scheme: dark) {
-  .trust-page {
-    --trust-canvas: #1b211d;
-    --trust-surface: #222a24;
-    --trust-text: #eef1eb;
-    --trust-muted: #c1ccc0;
-    --trust-accent: #a9d8bc;
-    --trust-accent-text: #16221a;
-    --trust-emphasis: #2b3a30;
-    --trust-line: #485b4c;
-    --trust-shadow: rgb(0 0 0 / 14%);
-    color-scheme: dark;
-  }
+/* This native page-only radio group never reads/writes stored app preferences. */
+.trust-page:has(#trust-appearance-light:checked) {
+  --trust-canvas: #f7f7f3;
+  --trust-surface: #fffefa;
+  --trust-text: #242926;
+  --trust-muted: #525a55;
+  --trust-accent: #234839;
+  --trust-accent-text: #f4fbf6;
+  --trust-emphasis: #e9eeea;
+  --trust-line: #cdd5cf;
+  --trust-control-line: #66776e;
+  color-scheme: light;
 }
 
 .trust-page *, .trust-page *::before, .trust-page *::after { box-sizing: border-box; }
@@ -72,7 +73,7 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 0.35rem 1rem;
-  padding-block: 0.75rem;
+  padding-block: 0.5rem;
 }
 .trust-page .trust-brand {
   display: inline-flex;
@@ -95,7 +96,56 @@
   font-size: 0.68rem;
   letter-spacing: 0.04em;
 }
+.trust-header-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.375rem 0.85rem;
+  min-inline-size: 0;
+}
 .trust-global-nav { display: flex; flex-wrap: wrap; gap: 0.125rem 0.25rem; }
+.trust-appearance { display: none; }
+@supports selector(:has(*)) {
+  .trust-appearance {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    min-inline-size: 0;
+    gap: 0.2rem;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+}
+.trust-appearance :is(legend, .trust-appearance-note, input) {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.trust-appearance label {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 2.75rem;
+  border-radius: 0.5rem;
+  color: var(--trust-muted);
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+.trust-appearance label span { padding: 0.35rem 0.6rem; }
+.trust-appearance label:has(input:checked) {
+  color: var(--trust-accent);
+  background: var(--trust-emphasis);
+  box-shadow: inset 0 0 0 1px var(--trust-control-line);
+  font-weight: 700;
+}
+.trust-appearance label:has(input:focus-visible) {
+  outline: 3px solid var(--trust-accent);
+  outline-offset: 2px;
+}
 .trust-page .trust-global-nav a,
 .trust-page .trust-toc a {
   display: flex;
@@ -117,8 +167,12 @@
   text-decoration: underline;
 }
 
-.trust-shell { padding-block: clamp(1.75rem, 5vw, 4.5rem); }
-.trust-intro { max-inline-size: 52rem; margin-block-end: clamp(1.4rem, 4vw, 2.75rem); }
+.trust-shell { padding-block: clamp(1.15rem, 3vw, 2.2rem); }
+.trust-intro {
+  max-inline-size: 48rem;
+  margin-inline-start: calc(var(--trust-rail) + var(--trust-gap));
+  margin-block-end: 1.35rem;
+}
 .trust-kicker {
   margin: 0;
   color: var(--trust-accent);
@@ -135,7 +189,7 @@
 }
 .trust-page h1 {
   margin-block-start: 0.5rem;
-  font-size: clamp(2rem, 5.4vw, 3.35rem);
+  font-size: clamp(1.55rem, 4vw, 2.25rem);
   font-weight: 720;
   letter-spacing: -0.045em;
 }
@@ -149,9 +203,9 @@
 }
 .trust-layout {
   display: grid;
-  grid-template-columns: minmax(0, 13.5rem) minmax(0, 1fr);
+  grid-template-columns: var(--trust-rail) minmax(0, 1fr);
   align-items: start;
-  gap: clamp(1.1rem, 4vw, 3.25rem);
+  gap: var(--trust-gap);
 }
 .trust-toc {
   position: sticky;
@@ -165,12 +219,11 @@
 .trust-toc ul { margin: 0.3rem 0 0; padding: 0; list-style: none; }
 .trust-article {
   min-inline-size: 0;
-  max-inline-size: 49rem;
+  max-inline-size: 48rem;
   padding: clamp(0.65rem, 3.3vw, 2.1rem);
   border: 1px solid var(--trust-line);
-  border-radius: 0.9rem;
+  border-radius: 0.625rem;
   background: var(--trust-surface);
-  box-shadow: 0 0.35rem 1.75rem var(--trust-shadow);
 }
 .trust-callout {
   padding: clamp(0.8rem, 2vw, 1.15rem);
@@ -223,16 +276,18 @@
 
 @media (max-width: 48rem) {
   .trust-layout { grid-template-columns: minmax(0, 1fr); }
+  .trust-intro { margin-inline-start: 0; }
   .trust-toc { position: static; }
   .trust-toc ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); }
 }
 @media (max-width: 34rem) {
   .trust-header-inner { align-items: flex-start; flex-direction: column; }
-  .trust-global-nav { inline-size: 100%; }
+  .trust-header-actions, .trust-global-nav { inline-size: 100%; }
   .trust-global-nav a { padding-inline: 0.4rem; }
   .trust-mode-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (forced-colors: active) {
-  .trust-global-nav a[aria-current="page"], .trust-mark { border: 1px solid currentColor; }
+  .trust-global-nav a[aria-current="page"], .trust-mark,
+  .trust-appearance label:has(input:checked) { border: 1px solid currentColor; }
   .trust-callout { border-color: currentColor; }
 }

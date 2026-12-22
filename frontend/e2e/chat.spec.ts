@@ -16,6 +16,9 @@ test.describe('Evidence-first document question answering', () => {
   test('chat matches the readable Paper theme at a narrow viewport', async ({ page }) => {
     await page.emulateMedia({ colorScheme: 'light' });
     await page.setViewportSize({ width: 320, height: 720 });
+    await page.getByText('Appearance', { exact: true }).click();
+    await page.getByLabel('Workspace theme').selectOption('paper');
+    await page.getByText('Appearance', { exact: true }).click();
     const chat = page.locator('.chat-workbench');
     await expect(chat).toHaveCSS('background-color', 'rgb(255, 254, 251)');
     await expect(chat).toHaveCSS('color', 'rgb(34, 44, 37)');

@@ -108,8 +108,10 @@ test('uploaded written dates retain exact citations and an alternate range stays
       expect(measurement.ratio, label + ' ' + name).toBeGreaterThanOrEqual(4.5);
     }
   };
-  await checkContrast('Paper');
+  await checkContrast('Dark Workspace');
   await page.getByText('Appearance', { exact: true }).click();
+  await page.getByLabel('Workspace theme').selectOption('paper');
+  await checkContrast('Paper');
   await page.getByLabel('Workspace theme').selectOption('contrast');
   await checkContrast('High contrast');
   for (const [label, background, text, accent] of [

@@ -24,9 +24,9 @@ export default function ShowcaseOpening({ pending, hasReport, error, onOpen, onC
 
   return <section id="try-example" className="showcase-opening" aria-labelledby="showcase-title">
     <header className="showcase-lead">
-      <p className="showcase-kicker">Fictional demo</p>
+      <p className="showcase-kicker">Your workspace · fictional demo</p>
       <h1 id="showcase-title">Compare two versions of a notice.</h1>
-      <p>Open a saved example to see what changed, check the source pages, or ask a question.</p>
+      <p>Open an example comparison to see what changed, check the source pages, or ask a question.</p>
     </header>
     <section className="showcase-pair" aria-labelledby="showcase-pair-heading">
       <h2 id="showcase-pair-heading">Sample documents</h2>
