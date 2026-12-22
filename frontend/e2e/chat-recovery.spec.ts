@@ -24,6 +24,7 @@ test('report miss hands off to opt-in embedded PDF text search for an unchanged 
   await expect(findings.getByRole('button', { name: 'Open cited PDF page' })).toHaveCount(0);
   const handoff = findings.getByRole('link', { name: 'Search the PDFs' });
   await expect(handoff).toBeVisible();
+  await expect(findings).toContainText('This answer does not tell you whether the detail is missing from the notices.');
   await expect(findings).toContainText('This searches selectable text only, not images or scans.');
   const textInput = page.getByLabel('Question about printed PDF text');
   await expect(textInput).toHaveCount(0);

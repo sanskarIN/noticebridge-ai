@@ -54,6 +54,14 @@ test('uploaded written dates retain exact citations and an alternate range stays
   await expect(original).toContainText('Original · Page 1');
   await expect(original).not.toContainText('does not establish a single deadline');
   const source = original.getByRole('button', { name: 'Open source PDF page' });
+  await expect(source).toHaveAccessibleDescription('Original · Page 1 original-written-deadline.pdf');
+  const originalDescription = await source.evaluate(node => {
+    const ids = (node.getAttribute('aria-describedby') ?? '').trim().split(/\s+/).filter(Boolean);
+    return { ids, targets: ids.map(id => document.querySelectorAll('#' + CSS.escape(id)).length) };
+  });
+  expect(originalDescription.ids).toHaveLength(2);
+  expect(new Set(originalDescription.ids).size).toBe(2);
+  expect(originalDescription.targets).toEqual([1, 1]);
   await source.click();
   const dialog = page.getByRole('dialog', { name: 'original-written-deadline.pdf · Page 1' });
   await expect(dialog.locator('canvas')).toBeVisible();
@@ -68,6 +76,8 @@ test('uploaded written dates retain exact citations and an alternate range stays
   await expect(revised.locator('blockquote')).toHaveText([dateRange]);
   await expect(revised).toContainText('Revised · Page 1');
   await expect(revised).toContainText('does not establish a single deadline');
+  await expect(revised.getByRole('button', { name: 'Open source PDF page' }))
+    .toHaveAccessibleDescription('Revised · Page 1 revised-written-deadline.pdf');
 
   const unsupported = await ask('What is the intergalactic scholarship eligibility?');
   await expect(unsupported.getByRole('heading', { name: 'No matching source passage' })).toBeVisible();
