@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { feePdf } from './fee-source-fixtures.mjs';
 
 async function openExample(page: Page) {
-  await page.goto('/');
+  await page.goto('/?view=compare');
   await page.getByRole('button', { name: 'Try a fictional notice' }).click();
   const action = page.getByRole('button', { name: 'Prepare both PDFs for search' });
   await expect(action).toBeEnabled();
@@ -94,7 +94,7 @@ for (const hasText of [false, true]) {
   test(`320px real uploads: ${hasText ? 'partial text remains searchable' : 'no text has a useful empty state'}`,
     async ({ page }) => {
       await page.setViewportSize({ width: 320, height: 760 });
-      await page.goto('/');
+      await page.goto('/?view=compare');
       const originalText = feePdf({
         title: 'Fictional Cedar Reach circular', original: ['Applications close on March 18, 2027.'], revised: [],
       }, 'original');

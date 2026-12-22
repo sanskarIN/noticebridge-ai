@@ -113,7 +113,7 @@ test('renders eligibility thresholds and instruction modality with source-linked
     });
   });
 
-  await page.goto('/');
+  await page.goto('/?view=compare');
   await page.locator('#original').setInputFiles({
     name: 'old.pdf', mimeType: 'application/pdf', buffer: placeholderPdf,
   });

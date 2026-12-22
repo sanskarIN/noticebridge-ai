@@ -23,7 +23,7 @@ export type BrowserPdfReader = {
   getPage: (number: number) => Promise<BrowserPdfPage>;
   destroy: () => Promise<void> | void;
 };
-export type BrowserPdfLoader = (data: Uint8Array) => Promise<BrowserPdfReader>;
+export type BrowserPdfLoader = (data: Uint8Array, signal?: AbortSignal) => Promise<BrowserPdfReader>;
 export type BrowserPdfOpener = (data: Uint8Array) => Promise<BrowserPdfReader>;
 
 export type PagePassage = {
@@ -190,20 +190,52 @@ export async function sha256Hex(bytes: Uint8Array): Promise<string> {
   return [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
-function abortIfNeeded(signal?: AbortSignal): void {
-  if (signal?.aborted) throw new DOMException('Local source indexing was cancelled', 'AbortError');
+function indexingAborted(): DOMException {
+  return new DOMException('Local source indexing was cancelled', 'AbortError');
 }
 
-async function openAndExtract(
-  input: LoadedPdf, report: Report, loader: BrowserPdfLoader, signal?: AbortSignal,
+function abortIfNeeded(signal?: AbortSignal): void {
+  if (signal?.aborted) throw indexingAborted();
+}
+
+/** Consume a late rejection, or hand a late resource to its owner for cleanup. */
+function awaitWithAbort<T>(pending: Promise<T>, signal?: AbortSignal, disposeLate?: (value: T) => void): Promise<T> {
+  if (!signal) return pending;
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(indexingAborted());
+    signal.addEventListener('abort', onAbort, { once: true });
+    if (signal.aborted) onAbort();
+    void pending.then(value => {
+      signal.removeEventListener('abort', onAbort);
+      if (signal.aborted && disposeLate) disposeLate(value);
+      else resolve(value);
+    }, error => {
+      signal.removeEventListener('abort', onAbort);
+      reject(error);
+    });
+  });
+}
+
+function destroyOnce(destroy: () => Promise<void> | void): () => Promise<void> {
+  let disposal: Promise<void> | undefined;
+  return () => (disposal ??= Promise.resolve().then(destroy));
+}
+
+function discardCleanup(disposal: Promise<void>): void {
+  // Cancellation must not be replaced by a worker teardown error.
+  void disposal.catch(() => {});
+}
+
+type ExpectedPdf = { filename: string; sha256: string; page_count: number };
+
+async function extractBrowserPdf(
+  input: LoadedPdf, doc: ExpectedPdf | null, loader: BrowserPdfLoader, signal?: AbortSignal,
   pageBudget = MAX_PAGES,
 ): Promise<{ passages: PagePassage[]; coverage: SourceTextCoverage; warnings: string[] }> {
   abortIfNeeded(signal);
   const { file, role } = input;
-  const doc = report.documents.find(candidate => candidate.id === role);
-  if (!doc) {
-    throw new SourceIndexError('The source role does not occur in this comparison.', role);
-  }
+  const filename = doc?.filename ?? (file.name.normalize('NFKC')
+    .replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/gu, '').slice(0, 180).trim() || 'Attached PDF');
   // The backend NFKC-normalizes, strips control characters and truncates
   // display filenames. Hash verification, not the browser File.name, binds
   // these bytes to the exact PDF in the comparison report. Display only
@@ -211,7 +243,7 @@ async function openAndExtract(
   if (file.size < 1 || file.size > MAX_PDF_BYTES) {
     throw new SourceIndexError('The source PDF is empty or exceeds the 10 MiB browser limit.', role);
   }
-  const data = new Uint8Array(await file.arrayBuffer());
+  const data = new Uint8Array(await awaitWithAbort(file.arrayBuffer(), signal));
   abortIfNeeded(signal);
   if (data.byteLength !== file.size) {
     throw new SourceIndexError('The local PDF bytes are incomplete.', role);
@@ -221,20 +253,22 @@ async function openAndExtract(
   if (!firstKilobyte.includes('%PDF-')) {
     throw new SourceIndexError('Selected source does not have a PDF header.', role);
   }
-  const hash = await sha256Hex(data);
-  if (hash !== doc.sha256) {
+  const hash = await awaitWithAbort(sha256Hex(data), signal);
+  if (doc && hash !== doc.sha256) {
     throw new SourceIndexError('Selected PDF bytes do not match the comparison report fingerprint.', role);
   }
   abortIfNeeded(signal);
-  let reader: BrowserPdfReader | null = null;
+  let destroyReader: (() => Promise<void>) | undefined;
   const warnings: string[] = [];
   try {
-    reader = await loader(data);
+    const reader = await awaitWithAbort(loader(data, signal), signal, late =>
+      discardCleanup(Promise.resolve().then(() => late.destroy())));
+    destroyReader = destroyOnce(() => reader.destroy());
     abortIfNeeded(signal);
     if (!Number.isInteger(reader.numPages) || reader.numPages < 1 || reader.numPages > MAX_PAGES) {
       throw new SourceIndexError('The PDF has an unsupported number of pages.', role);
     }
-    if (doc.page_count !== reader.numPages) {
+    if (doc && doc.page_count !== reader.numPages) {
       throw new SourceIndexError('Browser and server disagree on the number of PDF pages.', role);
     }
     const passages: PagePassage[] = [];
@@ -245,8 +279,9 @@ async function openAndExtract(
     let limitsReached = false;
     for (let pageNumber = 1; pageNumber <= Math.min(reader.numPages, pageBudget); pageNumber += 1) {
       abortIfNeeded(signal);
-      const page = await reader.getPage(pageNumber);
-      const content = await page.getTextContent();
+      const page = await awaitWithAbort(reader.getPage(pageNumber), signal);
+      abortIfNeeded(signal);
+      const content = await awaitWithAbort(page.getTextContent(), signal);
       abortIfNeeded(signal);
       if (!Array.isArray(content.items)) {
         throw new SourceIndexError('The PDF text layer returned an invalid page.', role);
@@ -260,7 +295,7 @@ async function openAndExtract(
         warnings.push(`${role} page ${pageNumber} exceeded the browser text extraction budget; some text was not indexed.`);
         truncatedPassages += 1;
       }
-      const parts = passagesFromLines(extraction.lines, role, doc.filename, pageNumber, passages.length);
+      const parts = passagesFromLines(extraction.lines, role, filename, pageNumber, passages.length);
       if (parts.length) pagesWithText += 1;
       else pagesWithoutText.push(pageNumber);
       for (const part of parts) {
@@ -279,15 +314,33 @@ async function openAndExtract(
     return {
       passages, warnings,
       coverage: {
-        role, filename: doc.filename, sha256: hash, totalPages: reader.numPages,
+        role, filename, sha256: hash, totalPages: reader.numPages,
         pagesWithText, pagesWithoutText, extractedPassages: passages.length,
         truncatedPassages, textCharacters, limitsReached,
       },
     };
   } finally {
     // Always destroy the PDF.js document and its worker-side buffers.
-    if (reader) await reader.destroy();
+    if (destroyReader) {
+      const disposal = destroyReader();
+      if (signal?.aborted) discardCleanup(disposal);
+      else await awaitWithAbort(disposal, signal);
+    }
   }
+}
+
+async function openAndExtract(
+  input: LoadedPdf, report: Report, loader: BrowserPdfLoader, signal?: AbortSignal,
+  pageBudget = MAX_PAGES,
+) {
+  const doc = report.documents.find(candidate => candidate.id === input.role);
+  if (!doc) throw new SourceIndexError('The source role does not occur in this comparison.', input.role);
+  return extractBrowserPdf(input, doc, loader, signal, pageBudget);
+}
+
+/** Index one locally selected PDF without representing it as a comparison report. */
+export function extractStandaloneBrowserPdf(file: File, loader: BrowserPdfLoader, signal?: AbortSignal) {
+  return extractBrowserPdf({ file, role: 'original' }, null, loader, signal);
 }
 
 /** Read up to two opening pages of one report-bound PDF, not the other file. */
@@ -332,23 +385,32 @@ export async function makeBrowserPdfLoader(): Promise<BrowserPdfLoader> {
   const { getDocument, GlobalWorkerOptions } = await import('pdfjs-dist');
   const worker = await import('pdfjs-dist/build/pdf.worker.min.mjs?url');
   GlobalWorkerOptions.workerSrc = worker.default;
-  return async (data: Uint8Array) => {
+  return async (data: Uint8Array, signal?: AbortSignal) => {
+    abortIfNeeded(signal);
     // Match the source preview's conservative PDF.js parser settings.
     const task = getDocument({
       data, isEvalSupported: false, enableXfa: false,
       disableAutoFetch: true, disableStream: true,
     });
-    let document;
-    try { document = await task.promise; }
-    catch (error) { await task.destroy(); throw error; }
-    return {
-      numPages: document.numPages,
-      getPage: number => document.getPage(number),
-      destroy: async () => {
-        await document.destroy();
-        await task.destroy();
-      },
-    };
+    // PDFDocumentProxy.destroy delegates to this same loading task. Destroy
+    // once, including while its initial worker handshake is still pending.
+    const destroy = destroyOnce(() => task.destroy());
+    const cancelOpening = () => discardCleanup(destroy());
+    signal?.addEventListener('abort', cancelOpening, { once: true });
+    try {
+      const document = await awaitWithAbort(task.promise, signal);
+      abortIfNeeded(signal);
+      return {
+        numPages: document.numPages,
+        getPage: number => document.getPage(number),
+        destroy,
+      };
+    } catch (error) {
+      discardCleanup(destroy());
+      throw error;
+    } finally {
+      signal?.removeEventListener('abort', cancelOpening);
+    }
   };
 }
 

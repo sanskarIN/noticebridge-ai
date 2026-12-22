@@ -13,7 +13,7 @@ test('keyboard trust navigation keeps an active comparison and review in the ori
     if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/compare') comparisons += 1;
   });
   await page.setViewportSize({ width: 320, height: 740 });
-  await page.goto('./');
+  await page.goto('./?view=compare');
   const workspace = page.url();
   for (const role of ['original', 'revised'] as const) {
     await page.locator('#' + role).setInputFiles({

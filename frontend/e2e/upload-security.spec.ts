@@ -9,7 +9,7 @@ test('rejects disguised PDF uploads before sending document bytes', async ({ pag
     compareRequests += 1;
     await route.abort();
   });
-  await page.goto('/');
+  await page.goto('/?view=compare');
   await page.locator('#original').setInputFiles({
     name: 'renamed.pdf',
     mimeType: 'application/pdf',
@@ -53,7 +53,7 @@ test('accepts leading PDF whitespace like the backend parser does', async ({ pag
       }),
     });
   });
-  await page.goto('/');
+  await page.goto('/?view=compare');
   await page.locator('#original').setInputFiles({
     name: 'a.pdf', mimeType: 'application/pdf',
     buffer: Buffer.from(' \r\n\t%PDF-1.4\n%%EOF\n'),
@@ -76,7 +76,7 @@ test('comparison form exposes busy state while an upload is processing', async (
       body: JSON.stringify({ detail: 'Temporary test failure' }),
     });
   });
-  await page.goto('/');
+  await page.goto('/?view=compare');
   for (const [selector, name] of [['#original', 'a.pdf'], ['#revised', 'b.pdf']] as const) {
     await page.locator(selector).setInputFiles({
       name, mimeType: 'application/pdf', buffer: minimalPdf,

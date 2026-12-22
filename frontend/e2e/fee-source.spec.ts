@@ -4,7 +4,7 @@ import { feeCases, feePdf } from './fee-source-fixtures.mjs';
 
 for (const fixture of feeCases) {
   test(`live fictional PDFs: ${fixture.id}`, async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/?view=compare');
     for (const role of ['original', 'revised'] as const) {
       await page.locator(`#${role}`).setInputFiles({
         name: `${fixture.id}-${role}.pdf`, mimeType: 'application/pdf', buffer: feePdf(fixture, role),

@@ -72,7 +72,7 @@ jobs:
         run: node --experimental-strip-types --test tests/trust-publication-metadata.test.mjs tests/trust-information-architecture.test.mjs
         working-directory: frontend
       - name: Test extracted PDF deadline and fee evidence
-        run: node --experimental-strip-types --test tests/application-deadline-pdf.test.mjs tests/fee-source-pdf.test.mjs tests/adjacent-page-qualifier-pdf.test.mjs
+        run: node --experimental-strip-types --test tests/application-deadline-pdf.test.mjs tests/fee-source-pdf.test.mjs tests/adjacent-page-qualifier-pdf.test.mjs tests/document-chat.test.mjs
         working-directory: frontend
       - name: Test independent review workbench core
         run: |

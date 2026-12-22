@@ -20,7 +20,7 @@ test('desktop keyboard points to both invalid PDF roles before any upload and ke
     if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/compare') comparisons += 1;
   });
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto('/');
+  await page.goto('/?view=compare');
   for (const role of roles) {
     await page.locator('#' + role).setInputFiles({
       name: `${role}-renamed.pdf`, mimeType: 'application/pdf', buffer: Buffer.from('Not a PDF.'),
@@ -68,7 +68,7 @@ test('320px service recovery preserves sources and keeps keyboard focus through 
     }
   });
   await page.setViewportSize({ width: 320, height: 760 });
-  await page.goto('/');
+  await page.goto('/?view=compare');
   for (const role of roles) await page.locator('#' + role).setInputFiles(good(role));
   await page.getByRole('button', { name: 'Compare documents' }).press('Enter');
 
@@ -100,7 +100,7 @@ for (const failure of [
       comparisons += 1;
       await route.fulfill({ status: failure.status, json: { detail: failure.detail } });
     });
-    await page.goto('/');
+    await page.goto('/?view=compare');
     for (const role of roles) await page.locator('#' + role).setInputFiles(good(role));
     const compare = page.getByRole('button', { name: 'Compare documents' });
     await compare.press('Enter');
@@ -116,7 +116,7 @@ for (const failure of [
 
 test('a failed connection offers a retry without forcing either PDF to be reselected', async ({ page }) => {
   await page.route('**/api/compare', route => route.abort('failed'));
-  await page.goto('/');
+  await page.goto('/?view=compare');
   for (const role of roles) await page.locator('#' + role).setInputFiles(good(role));
   await page.getByRole('button', { name: 'Compare documents' }).press('Enter');
   await expect(page.getByRole('alert')).toContainText('Could not reach the comparison service.');
@@ -134,7 +134,7 @@ for (const moveFocus of [false, true]) {
       await route.continue();
     });
     await page.setViewportSize({ width: 320, height: 760 });
-    await page.goto('/');
+    await page.goto('/?view=compare');
     for (const role of roles) await page.locator('#' + role).setInputFiles(good(role));
     const compare = page.locator('button[type="submit"]').filter({ hasText: 'Compare documents' });
     const settings = page.locator('.ocr-recovery summary');

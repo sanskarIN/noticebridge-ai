@@ -1,8 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import type { DocumentRole, Report } from './comparison';
 import CitationAuditPanel from './CitationAuditPanel';
 import { buildBrowserSourceIndex, makeBrowserPdfLoader, type BrowserSourceIndex } from './chat/pdfText.ts';
-import { answerFromFullText, buildFullTextIndex, type FullTextAnswer, type FullTextIndex } from './chat/sourceAnswers.ts';
+import { answerFromFullText, buildFullTextIndex, type FullTextAnswer, type FullTextCitation, type FullTextIndex } from './chat/sourceAnswers.ts';
 
 import { pdfSearchPresentation } from './chat/pdfSearchPresentation.ts';
 
@@ -117,8 +117,8 @@ export default function FullTextWorkbench({ report, original, revised, onOpenPag
 
   return <section className="chat-fulltext" aria-labelledby="fulltext-qa-heading">
     <h4 id="fulltext-qa-heading" tabIndex={-1}>Search inside the PDFs</h4>
-    <p>Search printed text, including passages that did not change. This browser checks that both PDFs match the comparison before reading them. This step does not send the PDFs to a server or model.</p>
-    <p>Scanned pages without embedded text still need OCR. Multi-column layouts can have misleading reading order. The results quote passages; they do not automatically determine the meaning of a policy.</p>
+    <p>Use words from the notice to find passages, including text that did not change. The browser checks that both PDFs match the comparison, then searches their text on this device without uploading either file.</p>
+    <p>This search reads selectable text, not words visible only in a scanned image. Multiple columns can change the order of extracted words. Check the quoted page before relying on a result.</p>
     <div className="local-search-entry">
       <button type="button" className="review-button" ref={indexActionRef}
         onClick={() => {
@@ -169,18 +169,8 @@ export default function FullTextWorkbench({ report, original, revised, onOpenPag
             <h4>{exchange.answer.heading}</h4>
             {exchange.answer.sentences.map((sentence, i) => <p key={i}>{sentence}</p>)}
             {exchange.answer.citations.length > 0 && <ol className="chat-fulltext-quotes">
-              {exchange.answer.citations.map((citation, i) => <li key={`${citation.role}-${citation.page}-${i}`}>
-                <strong>{citation.role === 'original' ? 'Original' : 'Revised'} · Page {citation.page}</strong>
-                <blockquote>{citation.text}</blockquote>
-                {citation.conditionContext && <div className="chat-deadline-context">
-                  <strong>Nearby deadline wording on this page</strong>
-                  {citation.conditionContext.map(text => <blockquote key={text}>{text}</blockquote>)}
-                </div>}
-                <button type="button" className="source-button"
-                  onClick={() => onOpenPage(citation.role, citation.page, citation.filename)}>
-                  Open source PDF page
-                </button>
-              </li>)}
+              {exchange.answer.citations.map((citation, i) => <FullTextCitationItem
+                key={citation.role + '-' + citation.page + '-' + i} citation={citation} onOpenPage={onOpenPage} />)}
             </ol>}
             <p className="chat-limitation"><strong>Verify:</strong> {exchange.answer.warning}</p>
           </div>
@@ -192,4 +182,24 @@ export default function FullTextWorkbench({ report, original, revised, onOpenPag
       </div>}
     </>}
   </section>;
+}
+
+function FullTextCitationItem({ citation, onOpenPage }: {
+  citation: FullTextCitation;
+  onOpenPage: (role: DocumentRole, page: number, filename: string) => void;
+}) {
+  const sourceId = useId();
+  return <li>
+    <strong id={sourceId + "-page"}>{citation.role === 'original' ? 'Original' : 'Revised'} · Page {citation.page}</strong>
+    <p id={sourceId + "-file"} className="chat-source-file" title={citation.filename}>{citation.filename}</p>
+    <blockquote>{citation.text}</blockquote>
+    {citation.conditionContext && <div className="chat-deadline-context">
+      <strong>Nearby deadline wording on this page</strong>
+      {citation.conditionContext.map(text => <blockquote key={text}>{text}</blockquote>)}
+    </div>}
+    <button type="button" className="source-button" aria-describedby={sourceId + "-page " + sourceId + "-file"}
+      onClick={() => onOpenPage(citation.role, citation.page, citation.filename)}>
+      Open source PDF page
+    </button>
+  </li>;
 }

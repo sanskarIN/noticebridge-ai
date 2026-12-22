@@ -528,7 +528,7 @@ export default function App() {
   const theme = useWorkspaceTheme();
   return <div className={shellClass} style={theme.style} data-workspace-theme={theme.theme}>
     <a className="skip-link" href="#main-content">Skip to main content</a>
-    <WorkspaceNavigation showcase={SHOWCASE_ONLY} reportReady={Boolean(report)}
+    <WorkspaceNavigation showcase={SHOWCASE_ONLY} keepWorkspace={preserveWorkspace} reportReady={Boolean(report)}
       hasFindings={Boolean(report?.findings.length)} inert={Boolean(activePreview)}
       appearance={theme.control} />
     <main id="main-content" tabIndex={-1} inert={Boolean(activePreview)}>

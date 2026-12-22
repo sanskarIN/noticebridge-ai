@@ -3,7 +3,7 @@ import { feePdf } from './fee-source-fixtures.mjs';
 
 test('upload guidance follows the two selected sources and clears after removal', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/');
+  await page.goto('/?view=compare');
   const start = page.getByRole('button', { name: 'Compare documents' });
   const status = page.locator('.upload-readiness');
   await expect(start).toBeDisabled();

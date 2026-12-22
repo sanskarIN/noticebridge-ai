@@ -8,7 +8,7 @@ import { expect, test } from '@playwright/test';
 
 test.describe('Evidence-first document question answering', () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/?view=compare');
     await page.getByRole('button', { name: /Try a fictional notice/ }).click();
     await expect(page.getByRole('heading', { name: 'Ask about this comparison' })).toBeVisible();
   });
@@ -85,12 +85,41 @@ test.describe('Evidence-first document question answering', () => {
     await page.getByRole('button', { name: 'Ask', exact: true }).click();
     const log = page.getByRole('log', { name: 'Questions and evidence-grounded answers' });
     await expect(log).toContainText('Referenced source passages');
-    const citation = log.getByRole('button', { name: 'Open cited PDF page' }).first();
+    const buttons = log.getByRole('button', { name: 'Open cited PDF page' });
+    const citation = log.locator('.chat-citation').filter({ hasText: 'original-fictional-notice.pdf' })
+      .getByRole('button', { name: 'Open cited PDF page' }).first();
+    const revised = log.locator('.chat-citation').filter({ hasText: 'revised-fictional-notice.pdf' })
+      .getByRole('button', { name: 'Open cited PDF page' }).first();
     await expect(citation).toBeEnabled();
-    await citation.click();
-    await expect(page.getByRole('dialog', { name: /Page/ })).toBeVisible();
-    await page.getByRole('button', { name: /Close preview/ }).click();
+    await expect(citation).toHaveAccessibleDescription(/Original · Page 1 original-fictional-notice\.pdf f\d/);
+    await expect(revised).toHaveAccessibleDescription(/Revised · Page 1 revised-fictional-notice\.pdf f\d/);
+    const sourceDescriptions = await buttons.evaluateAll(nodes => nodes.map(node => {
+      const ids = (node.getAttribute('aria-describedby') ?? '').trim().split(/\s+/).filter(Boolean);
+      return { ids, targets: ids.map(id => document.querySelectorAll('#' + CSS.escape(id)).length) };
+    }));
+    expect(sourceDescriptions.length).toBeGreaterThanOrEqual(2);
+    for (const { ids, targets } of sourceDescriptions) {
+      expect(ids).toHaveLength(3);
+      expect(targets).toEqual([1, 1, 1]);
+    }
+    const allIds = sourceDescriptions.flatMap(source => source.ids);
+    expect(new Set(allIds).size).toBe(allIds.length);
+    await citation.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('dialog', { name: 'original-fictional-notice.pdf · Page 1' })).toBeVisible();
+    await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(citation).toBeFocused();
+
+    // Removing a PDF clears the source-bound report; previously offered
+    // citation controls and literal quotes must not survive the removal.
+    const removeOriginal = page.getByRole('button', { name: 'Remove original notice' });
+    await removeOriginal.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#original')).toBeFocused();
+    await expect(page.getByRole('button', { name: 'Remove updated notice' })).toBeVisible();
+    await expect(log).toHaveCount(0);
+    await expect(buttons).toHaveCount(0);
   });
 
   test('specific count provides report-backed citations instead of a category-wide total', async ({ page }) => {
