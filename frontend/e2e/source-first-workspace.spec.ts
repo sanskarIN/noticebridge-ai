@@ -10,8 +10,16 @@ for (const width of [320, 768, 1440]) {
     await page.goto('./');
     await expect(page.getByRole('navigation', { name: 'Primary navigation' })
       .getByRole('link', { name: 'Fictional demo' })).toBeVisible();
-    const intro = page.getByRole('list', { name: 'What you can do in the demo' });
-    await expect(intro.getByRole('listitem')).toHaveCount(3);
+    const sample = page.getByRole('region', { name: 'Sample documents' });
+    const sampleFiles = sample.getByRole('listitem');
+    await expect(sampleFiles).toHaveCount(2);
+    await expect(sampleFiles.nth(0)).toContainText('Original notice');
+    await expect(sampleFiles.nth(0)).toContainText('Earlier version');
+    await expect(sampleFiles.nth(1)).toContainText('Revised notice');
+    await expect(sampleFiles.nth(1)).toContainText('Updated version');
+    await expect(sample).toContainText('No uploads or sign-in.');
+    await expect(page.getByRole('region', { name: 'PDF comparison workspace' })).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width + 1);
     const example = page.getByRole('button', { name: 'Try a fictional notice' });
     await example.focus();
     await page.keyboard.press('Enter');
