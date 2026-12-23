@@ -201,6 +201,7 @@
 }
 .document-chat-warning, .document-chat-attachment p[role=alert] { color: var(--danger); }
 .document-chat-warning { background: var(--danger-bg); border-radius: .55rem; padding: .5rem .65rem; margin: .1rem 0; }
+.document-chat-warning a { color: inherit; text-decoration: underline; }
 .document-chat-attachment {
   display: flex;
   align-items: center;
@@ -227,6 +228,7 @@
 }
 .document-chat-file-info { min-inline-size: 0; overflow-wrap: anywhere; }
 .document-chat-file-info p { line-height: 1.35; margin: .1rem 0 0; }
+.document-chat-gap-actions .review-button { margin-block-start: .25rem; max-inline-size: 100%; white-space: normal; }
 .document-chat-attachment[data-phase="ready"] .document-chat-file-info p { color: var(--muted); }
 .document-chat-attachment .document-chat-icon-button {
   flex: none;
@@ -243,6 +245,13 @@
 }
 .document-chat-preview::backdrop { background: rgba(0, 0, 0, .68); }
 .document-chat-preview h2 { overflow-wrap: anywhere; }
+.document-chat-citation-navigation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .4rem .65rem;
+}
+.document-chat-citation-navigation button[aria-disabled="true"] { opacity: .65; cursor: default; }
 @media (min-width: 58rem) and (min-height: 38rem) {
   .document-chat-shell { block-size: calc(100dvh - 6rem); }
 }

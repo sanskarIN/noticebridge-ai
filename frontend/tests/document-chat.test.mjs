@@ -1,6 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { answerDocumentChat, loadDocumentChat, releaseDocumentChat } from '../src/chat/documentChat.ts';
+import { readFileSync } from 'node:fs';
+import { DOCUMENT_COMPARE_HANDOFF } from '../src/chat/documentChat.ts';
+import { focusAfterDocumentReview } from '../src/chat/documentReviewFocus.ts';
+import * as gapFixture from '../e2e/fictional-text-gaps.mjs';
+import { beginCitationReview, stepCitationReview } from '../src/chat/documentCitationSequence.ts';
+import { citationPdf, filename, inquiry, original, replacement } from '../e2e/fictional-citation-sequence.mjs';
+import { answerDocumentChat, describeDocumentChatReadFailure, loadDocumentChat, releaseDocumentChat } from '../src/chat/documentChat.ts';
 
 const file = (name = 'notice.pdf', value = '%PDF-1.7 test fixture') =>
   new File([value], name, { type: 'application/pdf' });
@@ -230,4 +236,168 @@ test('later opening pages can veto early excerpts without extending the selectio
     const source = await loadDocumentChat(file(), undefined, fake(pages));
     assert.deepEqual(answerDocumentChat(source, 'What inside this?').citations.map(x => x.text), expected);
   }
+});
+
+test('read failure presentation has distinct actions without raw loader details', async () => {
+  const issue = async loader => {
+    try { await loadDocumentChat(file(), undefined, loader); }
+    catch (error) { return describeDocumentChatReadFailure(error); }
+    assert.fail('expected a read failure');
+  };
+  const empty = await issue(fake([[]]));
+  const unreadable = await issue(async () => { throw new Error('private loader details'); });
+  const locked = await issue(async () => { const e = new Error('private password detail'); e.name = 'PasswordException'; throw e; });
+  assert.equal(empty.kind, 'no_selectable_text');
+  assert.match(empty.nextStep, /text-selectable PDF.*does not|text-selectable PDF.*cannot/u);
+  assert.equal(unreadable.kind, 'unreadable_pdf');
+  assert.match(unreadable.nextStep, /viewer/u);
+  assert.equal(locked.kind, 'password_required');
+  assert.match(locked.nextStep, /unlocked/u);
+  assert.doesNotMatch(JSON.stringify([empty, unreadable, locked]), /private/u);
+});
+
+test('searchable PDF with no match provides a next action, not a false absence or attachment warning', async () => {
+  const source = await loadDocumentChat(file(), undefined, fake([[deadline]]));
+  const answer = answerDocumentChat(source, 'Where is the aquarium?');
+  assert.equal(answer.heading, 'No matching source passage');
+  assert.equal(answer.status, 'not_found');
+  assert.deepEqual(answer.citations, []);
+  assert.match(answer.sentences.join(' '), /Try asking about one detail.*does not prove the information is absent/u);
+  assert.equal(answerDocumentChat(source, question).citations[0]?.text, deadline);
+});
+
+test('draft overview prompt cites distinct live sources in physical order and fails closed after replacement', async () => {
+  const prompt = 'What is this PDF about?';
+  const originalLine = 'Abstract: This notice explains the permit for moonflower lighting near the ferry dock.';
+  const replacementLine = 'Purpose: This notice explains the plan for repainting fictional park benches.';
+  const older = await loadDocumentChat(file('same-fictional.pdf', '%PDF-1.7 old synthetic'), undefined,
+    fake([['Filing entry number 71'], [originalLine], ['Abstract: This third page describes the boat auction.']]));
+  const newer = await loadDocumentChat(file('same-fictional.pdf', '%PDF-1.7 new synthetic'), undefined,
+    fake([[replacementLine]]));
+  assert.notEqual(older.sha256, newer.sha256);
+  assert.deepEqual(answerDocumentChat(older, prompt).citations, [{ filename: older.filename, page: 2, text: originalLine }]);
+  releaseDocumentChat(older);
+  assert.deepEqual(answerDocumentChat(older, prompt).citations, []);
+  assert.deepEqual(answerDocumentChat(newer, prompt).citations, [{ filename: newer.filename, page: 1, text: replacementLine }]);
+  const irrelevant = await loadDocumentChat(file(), undefined, fake([['Filing entry number 71'], ['Abstract: See the separate notice for details.']]));
+  assert.deepEqual(answerDocumentChat(irrelevant, prompt).citations, []);
+  await assert.rejects(loadDocumentChat(file(), undefined, fake([[], []])), /No selectable text/u);
+});
+
+test('citation navigation preserves supplied ordering, anchors and confirmed boundaries', async () => {
+  const source = await loadDocumentChat(new File([citationPdf(original)], filename), undefined, fake(original.map(text => [text])));
+  const answers = answerDocumentChat(source, inquiry).citations;
+  const exact = answers.map(c => [c.page, c.text]);
+  assert.deepEqual(exact, [[1, original[0]], [2, original[1]]]);
+  const reversed = [...answers].reverse();
+  const start = beginCitationReview(source, reversed, 0);
+  assert.equal(start.citations[start.index], answers[1]);
+  reversed.reverse();
+  assert.equal(start.citations[start.index], answers[1]);
+  assert.equal(stepCitationReview(start, source, -1), start);
+  const forward = stepCitationReview(start, source, 1);
+  assert.equal(forward.citations[forward.index], answers[0]);
+  assert.equal(stepCitationReview(forward, source, 1), forward);
+  assert.equal(stepCitationReview(forward, source, -1).citations[0], answers[1]);
+  assert.equal(beginCitationReview(source, answers, 1).index, 1);
+  for (const page of [0, 1.5, 3]) assert.equal(beginCitationReview(source, [{ ...answers[0], page }], 0), null);
+  assert.equal(beginCitationReview(source, [{ ...answers[0], filename: 'other.pdf' }], 0), null);
+  assert.equal(beginCitationReview(source, answers, 2), null);
+  const changed = await loadDocumentChat(new File([citationPdf(replacement)], filename), undefined, fake(replacement.map(text => [text])));
+  assert.equal(changed.filename, source.filename);
+  assert.notEqual(changed.sha256, source.sha256);
+  assert.equal(stepCitationReview(start, changed, 1), start);
+  assert.equal(stepCitationReview(start, null, 1), start);
+  releaseDocumentChat(source);
+  assert.deepEqual(answerDocumentChat(source, inquiry).citations, []);
+  assert.deepEqual(answerDocumentChat(changed, inquiry).citations.map(c => [c.page,c.text]), [[1,replacement[0]],[2,replacement[1]]]);
+});
+
+test('parsed no-text pages are reviewable, but parser errors never become text gaps', async () => {
+  const { gapFilename, gapPdf, malformedPdf, originalText, replacementText, question } = gapFixture;
+  const fileOf = bytes => new File([bytes], gapFilename, { type: 'application/pdf' });
+  const fail = async (input, loader) => {
+    try { await loadDocumentChat(input, undefined, loader); }
+    catch (error) { return describeDocumentChatReadFailure(error); }
+    assert.fail('expected PDF failure');
+  };
+  const blank = await fail(fileOf(gapPdf(['blank'])), fake([[]]));
+  assert.equal(blank.kind, 'no_selectable_text');
+  assert.deepEqual(blank.pagesWithoutText, [1]);
+  assert.equal(Object.isFrozen(blank.pagesWithoutText), true);
+  assert.match(blank.nextStep, /may be blank, image-only/u);
+  const malformed = await fail(fileOf(malformedPdf()), async () => { throw new Error('private parser detail'); });
+  assert.equal(malformed.kind, 'unreadable_pdf');
+  assert.equal(malformed.pagesWithoutText, undefined);
+  assert.doesNotMatch(JSON.stringify(malformed), /private parser detail/u);
+  const late = await fail(fileOf(gapPdf([originalText, 'bitmap'])), async () => ({
+    numPages: 2,
+    getPage: async number => ({ getTextContent: async () => {
+      if (number === 2) throw new Error('private late parser detail');
+      return { items: [{ str: originalText, hasEOL: true }] };
+    } }),
+    destroy() {},
+  }));
+  assert.equal(late.kind, 'unreadable_pdf');
+  assert.equal(late.pagesWithoutText, undefined);
+  const mixed = await loadDocumentChat(fileOf(gapPdf([originalText, 'bitmap', 'blank'])), undefined, fake([[originalText], [], []]));
+  assert.equal(mixed.limited, true);
+  assert.deepEqual(mixed.pagesWithoutText, [2, 3]);
+  assert.deepEqual(answerDocumentChat(mixed, question).citations.map(c => [c.page,c.text]), [[1,originalText]]);
+  releaseDocumentChat(mixed);
+  const next = await loadDocumentChat(fileOf(gapPdf([replacementText])), undefined, fake([[replacementText]]));
+  assert.equal(next.filename, mixed.filename);
+  assert.notEqual(next.sha256,mixed.sha256);
+  assert.deepEqual(next.pagesWithoutText, []);
+  assert.deepEqual(answerDocumentChat(mixed, question).citations, []);
+  assert.deepEqual(answerDocumentChat(next, question).citations.map(c => [c.page,c.text]), [[1,replacementText]]);
+});
+
+test('review recovery keeps the live opener or transfers safely to the composer or attachment', () => {
+  const calls = [];
+  const target = (label, isConnected = true) => ({ isConnected, focus: () => calls.push(label) });
+  const old = target('old detached source', false);
+  const open = target('live source');
+  const question = target('question');
+  const attachment = target('attachment');
+  focusAfterDocumentReview({ kind: 'opener', opener: open }, question, attachment);
+  focusAfterDocumentReview({ kind: 'opener', opener: old }, question, attachment);
+  focusAfterDocumentReview({ kind: 'question' }, question, attachment);
+  focusAfterDocumentReview({ kind: 'attachment' }, question, attachment);
+  focusAfterDocumentReview({ kind: 'question' }, null, attachment);
+  focusAfterDocumentReview({ kind: 'opener', opener: old }, null, null);
+  assert.deepEqual(calls, ['live source', 'question', 'question', 'attachment', 'attachment']);
+});
+
+test('explicit comparison has a distinct non-answer action, without loosening the upload or evidence gate', async () => {
+ const comparison = 'Compare the original and updated notices.';
+ assert.equal(answerDocumentChat(null, comparison).action, undefined);
+ const source = await loadDocumentChat(file(), undefined, fake([[deadline]]));
+ for (const question of [comparison, 'What changed?', 'Show finding F1', 'What does the revised notice say?']) {
+   const answer = answerDocumentChat(source, question);
+   assert.equal(answer.action, 'open_compare', question);
+   assert.equal(answer.status, 'incomplete', question);
+   assert.deepEqual(answer.citations, [], question);
+   assert.deepEqual(answer.sentences, [DOCUMENT_COMPARE_HANDOFF]);
+ }
+ assert.equal(answerDocumentChat(source, 'Where is the aquarium?').action, undefined);
+ assert.equal(answerDocumentChat(source, question).citations[0].text, deadline);
+ releaseDocumentChat(source);
+ assert.equal(answerDocumentChat(source, comparison).action, undefined);
+});
+
+test('routing shell describes the real backend and never transfers an attachment to Compare', () => {
+ const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
+ const ui = readFileSync(new URL('../src/DocumentChatWorkspace.tsx', import.meta.url), 'utf8');
+ const about = readFileSync(new URL('../about.html', import.meta.url), 'utf8');
+ assert.match(app, /both PDFs are sent to this site's configured comparison service\. It may run on another machine/u);
+ assert.match(app, /Enable server-side OCR/u);
+ assert.doesNotMatch(app, /Enable local OCR|Check that the local comparison service/u);
+ assert.match(app, /enableOcr: false,[\s\S]{0,70}enableSemantic: false/u);
+ assert.match(app, /fetch\('\/api\/compare',\s*\{\s*method: 'POST'/u);
+ assert.match(about, /Document chat searches one PDF in your browser without a trained model or OCR/u);
+ const branch = ui.split("if (answer.action === 'open_compare') {")[1].split('const id')[0];
+ assert.match(branch, /setWarning\(DOCUMENT_COMPARE_HANDOFF\)[\s\S]*return;/u);
+ assert.doesNotMatch(branch, /setQuestion|fetch|location|setExchanges/u);
+ assert.match(ui, /href="\?view=compare" target="_blank" rel="noopener"/u);
 });

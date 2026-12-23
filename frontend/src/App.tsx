@@ -41,17 +41,17 @@ const t = {
   original: 'Original notice', revised: 'Updated notice', drop: 'Select a PDF (up to 10 MiB)',
   comparisonHeading: 'Document comparison', replaceFile: '↻ Replace', browseFile: '+ Browse file',
   button: 'Compare documents', comparing: 'Comparing source passages…',
-  note: 'Your PDFs are sent to this backend. Uploads may use temporary OS storage while processing; the app does not intentionally retain them permanently.',
+  note: "When you click Compare documents, both PDFs are sent to this site's configured comparison service. It may run on another machine. Uploads may use temporary storage during processing.",
   findings: 'Findings', impacts: 'Structured impacts',
   confirmed: 'Changes found in the text', possible: 'Possible changes',
   noFindings: 'No wording differences were identified in extractable text. This does not prove that the PDFs are equivalent.',
-  insufficient: 'Comparison is inconclusive because one or both PDFs have no extractable text. Enable OCR for scanned pages or supply text-based PDFs.',
+  insufficient: 'Comparison is inconclusive because one or both PDFs have no extractable text. Use text-selectable PDFs, or try OCR if this comparison service supports it.',
   page: 'Page', verify: 'Verify against the issuing organization before acting on a deadline or eligibility change.',
   authority: 'Authority not verified', warnings: 'Processing warnings',
   closePreview: 'Close preview', newTab: 'Open PDF in new tab', pairedPreview: 'Compare source pages',
   export: 'Export evidence report (JSON)', exportCsv: 'Export review CSV',
   invalidFile: 'Choose a nonempty PDF up to 10 MiB.',
-  ocr: 'Enable local OCR for scanned pages',
+  ocr: 'Enable server-side OCR for scanned pages',
   ocrNote: 'Requires Tesseract and the configured language data on the server. Check OCR quotations against the PDF. The limit is 12 pages per PDF.',
   ocrRecovery: 'Recover text on selected pages with OCR',
   ocrRecoveryHelp: 'Use PDF page numbers such as 1, 3–5 when the embedded text is garbled or incomplete. Selected pages use OCR only and take priority within the 12-page limit per PDF.',
@@ -62,12 +62,12 @@ const t = {
   tableReviewHelp: 'Earlier and revised columns were preserved as printed. These are not confirmed amendments. Check each notice against the issuer before acting.',
   tableReviewPage: 'Open source page',
   previewLoading: 'Preparing PDF viewer…',
-  semantic: 'Suggest matches with local AI (experimental)',
+  semantic: "Suggest matches with the backend's optional model (experimental)",
   semanticNote: 'Optional: sends selected unmatched text excerpts to Ollama running on the backend computer (127.0.0.1:11434). This feature does not call cloud APIs. Suggestions are unverified.',
-  semanticAdded: 'Local AI suggested possible passage pairings. None are verified.',
-  semanticNoCandidates: 'No unmatched category-labeled passages were eligible for local AI review.',
-  semanticUnavailable: 'Local AI was unavailable; deterministic findings remain available.',
-  semanticRejected: 'No local AI suggestions passed source verification.',
+  semanticAdded: 'The backend model suggested possible passage pairings. None are verified.',
+  semanticNoCandidates: 'No unmatched category-labeled passages were eligible for model review.',
+  semanticUnavailable: 'The optional backend model was unavailable; rule-based findings remain available.',
+  semanticRejected: 'No suggestions from the backend model passed source verification.',
 };
 
 function readableFileSize(bytes: number): string {
@@ -112,16 +112,16 @@ class ComparisonServiceFailure extends Error {
 function serviceRecovery(failure: ComparisonServiceFailure): { next: string; retry: boolean } {
   const { status, retryAfterSeconds } = failure;
   if (status === null) {
-    return { next: 'Check that the local comparison service is running, then retry with these PDFs.', retry: true };
+    return { next: 'Check that this site has a working comparison service, then retry with these PDFs.', retry: true };
   }
   if (status === 504) {
     return { next: 'Try smaller PDFs or fewer selected OCR pages, then compare again.', retry: false };
   }
   if (status === 503 && retryAfterSeconds !== null) {
-    return { next: 'Keep these PDFs selected and retry once the local service is ready.', retry: true };
+    return { next: 'Keep these PDFs selected and retry once the comparison service is ready.', retry: true };
   }
   if (status >= 500) {
-    return { next: 'Check the local comparison service before trying again. Both PDFs can stay selected.', retry: false };
+    return { next: 'Check the configured comparison service before trying again. Both PDFs can stay selected.', retry: false };
   }
   return { next: 'Check the message, then replace a PDF or adjust your comparison settings before trying again.', retry: false };
 }

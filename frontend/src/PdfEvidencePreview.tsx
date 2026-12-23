@@ -84,16 +84,19 @@ function highlightForPage(
   };
 }
 
-export default function PdfEvidencePreview({ file, pageNumber, evidence, uncheckedImage, inspectionOnly }: {
+export default function PdfEvidencePreview({ file, pageNumber, evidence, uncheckedImage, inspectionOnly, localRecovery }: {
   file: File;
   pageNumber: number;
   evidence?: PdfEvidence;
   uncheckedImage?: boolean;
   inspectionOnly?: boolean;
+  localRecovery?: boolean;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const highlightRef = useRef<HTMLDivElement | null>(null);
+  const recoveryRef = useRef<HTMLDivElement | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [error, setError] = useState('');
   const [highlight, setHighlight] = useState<CSSProperties | null>(null);
@@ -177,10 +180,10 @@ export default function PdfEvidencePreview({ file, pageNumber, evidence, uncheck
       disposed = true;
       renderTask?.cancel();
       // Cancel loading even if the document has not yet finished opening.
-      if (loadingTask) void loadingTask.destroy();
-      else if (pdf) void pdf.destroy();
+      if (loadingTask) void loadingTask.destroy().catch(() => {});
+      else if (pdf) void pdf.destroy().catch(() => {});
     };
-  }, [file, pageNumber, evidence]);
+  }, [file, pageNumber, evidence, attempt]);
 
   useLayoutEffect(() => {
     const stage = stageRef.current;
@@ -193,10 +196,20 @@ export default function PdfEvidencePreview({ file, pageNumber, evidence, uncheck
     }
   }, [highlight]);
 
-  return <div className="pdf-preview-body">
+  const localFailure = localRecovery && state === 'error';
+  return <div className="pdf-preview-body" ref={recoveryRef} tabIndex={localRecovery ? -1 : undefined}
+    role={localRecovery ? 'group' : undefined} aria-label={localRecovery ? 'PDF page display' : undefined}>
     {state === 'loading' && <p role="status">{t.rendering}</p>}
-    {state === 'error' && <p role="alert" className="error-banner">{error}</p>}
-    <div ref={stageRef} className="pdf-stage" role="region" aria-label={t.viewer} tabIndex={0}>
+    {state === 'error' && <p role="alert" className="error-banner">{localFailure
+      ? 'This PDF page could not be displayed. This affects only the preview. Retry the preview or close it.'
+      : error}</p>}
+    {localFailure && <button type="button" className="review-button" onClick={() => {
+      recoveryRef.current?.focus();
+      setState('loading');
+      setAttempt(previous => previous + 1);
+    }}>Retry preview</button>}
+    <div ref={stageRef} className="pdf-stage" role="region" aria-label={t.viewer}
+      hidden={localFailure} style={localFailure ? { display: 'none' } : undefined} tabIndex={localFailure ? -1 : 0}>
       <div className="pdf-canvas-holder">
         <canvas ref={canvasRef} role="img" aria-label={`${t.page} ${pageNumber}`} />
         {state === 'ready' && highlight &&

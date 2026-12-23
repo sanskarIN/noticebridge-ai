@@ -1,0 +1,130 @@
+name: NoticeBridge exact one-PDF browser qualification
+
+on:
+  push:
+    branches: [qualification/c4887963-browser-ci-dec23]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: noticebridge-one-pdf-qualification
+  cancel-in-progress: false
+
+jobs:
+  fictional-windows-browser:
+    if: github.repository == 'sanskarIN/noticebridge-ai' && github.ref == 'refs/heads/qualification/c4887963-browser-ci-dec23'
+    runs-on: windows-2025
+    timeout-minutes: 22
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22.24.0'
+          package-manager-cache: false
+      - name: Verify locked Windows runtime and install frontend dependencies
+        timeout-minutes: 6
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ((git rev-parse HEAD:frontend/package-lock.json) -ne '4031640dadd32833f1fb675243bab516d0707e5a') {
+            throw 'Exact locked dependency blob changed.'
+          }
+          node -e "if(process.version!=='v22.24.0'||process.platform!=='win32'||process.arch!=='x64')process.exit(1)"
+          if ($LASTEXITCODE -ne 0) { throw 'Unexpected Node or Windows architecture.' }
+          npm ci --ignore-scripts --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { throw 'Lock-based frontend install failed.' }
+          node -e "if(require('@playwright/test/package.json').version!=='1.65.1')process.exit(1)"
+          if ($LASTEXITCODE -ne 0) { throw 'Unexpected Playwright version.' }
+      - name: Run source tests and discover only the fictional scenarios
+        timeout-minutes: 4
+        run: |
+          node --experimental-strip-types --test tests/document-chat.test.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'Local source test suite failed.' }
+          $listed = node node_modules/@playwright/test/cli.js test --config=playwright.one-pdf-qualification.config.ts --list
+          if ($LASTEXITCODE -ne 0 -or ($listed -join "\n") -notmatch 'Total:\s+8 tests in 1 file') {
+            throw 'Exact eight fictional browser cases were not discovered.'
+          }
+      - name: Install the lock-pinned Chromium in the runner
+        timeout-minutes: 6
+        run: |
+          node node_modules/@playwright/test/cli.js install chromium
+          if ($LASTEXITCODE -ne 0) { throw 'Pinned Chromium install failed.' }
+      - name: Run and verify all eight fictional browser cases
+        timeout-minutes: 6
+        run: |
+          $ErrorActionPreference = 'Stop'
+          function Assert-LoopbackFree {
+            $listeners = @(Get-NetTCPConnection -State Listen -ErrorAction Stop | Where-Object LocalPort -EQ 4188)
+            if ($listeners.Count -ne 0) { throw 'Qualification port is not free; no interference attempted.' }
+          }
+          Assert-LoopbackFree
+          $env:PLAYWRIGHT_JSON_OUTPUT_FILE = Join-Path $env:RUNNER_TEMP 'noticebridge-one-pdf-results.json'
+          $stdout = Join-Path $env:RUNNER_TEMP 'noticebridge-one-pdf-stdout.txt'
+          $stderr = Join-Path $env:RUNNER_TEMP 'noticebridge-one-pdf-stderr.txt'
+          node node_modules/@playwright/test/cli.js test --config=playwright.one-pdf-qualification.config.ts --reporter=json > $stdout 2> $stderr
+          $testExit = $LASTEXITCODE
+          Assert-LoopbackFree
+          if (-not (Test-Path -LiteralPath $env:PLAYWRIGHT_JSON_OUTPUT_FILE -PathType Leaf)) {
+            throw 'No structured browser report was produced; no browser pass.'
+          }
+          $env:NOTICEBRIDGE_BROWSER_EXIT = [string]$testExit
+          @'
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+
+          const expected = [
+            'one-PDF recovery via mouse: attach, cite, replace, abstain, remove',
+            'one-PDF recovery via keyboard: attach, cite, replace, abstain, remove',
+            'overview suggestion uses the new attachment and never submits or overwrites a draft',
+            'source review returns focus to the saved draft only by explicit keyboard action',
+            'citation sequence stays with the current answer and same-name PDF replacement',
+            'offline text gaps distinguish parser failure, visual review and same-name replacement',
+            'local renderer recovery preserves citations and keyboard draft through PDF replacement',
+            'explicit Compare routes without sending the one-PDF draft or selected attachment',
+          ];
+          const reportPath = process.env.PLAYWRIGHT_JSON_OUTPUT_FILE;
+          assert(fs.statSync(reportPath).size < 4 * 1024 * 1024);
+          const report = JSON.parse(fs.readFileSync(reportPath, 'utf8'));
+          const specs = [];
+          const descend = suite => {
+            specs.push(...(suite.specs ?? []));
+            for (const child of suite.suites ?? []) descend(child);
+          };
+          for (const suite of report.suites ?? []) descend(suite);
+          const ids = new Set(specs.map(spec => spec.id));
+          const seen = new Set(specs.map(spec => spec.title));
+          const exact = specs.length === 8 && !ids.has(undefined) && ids.size === 8 &&
+            seen.size === 8 && expected.every(title => seen.has(title));
+          const allowedStatuses = new Set(['passed', 'failed', 'timedOut', 'skipped', 'interrupted']);
+          let passed = 0;
+          for (const title of expected) {
+            const entries = specs.filter(spec => spec.title === title);
+            const spec = entries[0];
+            const tests = spec?.tests ?? [];
+            const results = tests[0]?.results ?? [];
+            const status = results[0]?.status;
+            const valid = entries.length === 1 && /^(?:e2e\/)?document-chat\.spec\.ts$/.test(spec.file) &&
+              spec.ok === true && tests.length === 1 && tests[0].expectedStatus === 'passed' &&
+              results.length === 1 && results[0].retry === 0 && status === 'passed';
+            if (valid) passed++;
+            const shown = valid ? 'passed' : (allowedStatuses.has(status) ? 'unverified (' + status + ')' : 'not run');
+            console.log(shown + ' | ' + title);
+          }
+          const stats = report.stats ?? {};
+          if (!exact || passed !== 8 || stats.expected !== 8 || stats.skipped !== 0 ||
+              stats.unexpected !== 0 || stats.flaky !== 0 || !Array.isArray(report.errors) ||
+              report.errors.length || process.env.NOTICEBRIDGE_BROWSER_EXIT !== '0') {
+            process.exitCode = 1;
+          } else {
+            console.log('8/8 fictional Windows browser scenarios passed; loopback 4188 cleared.');
+          }
+          '@ | node --input-type=module -
+          if ($LASTEXITCODE -ne 0) { throw 'Exact browser acceptance did not pass.' }

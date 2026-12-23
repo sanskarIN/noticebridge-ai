@@ -1,6 +1,9 @@
 import { mkdirSync, readdirSync } from 'node:fs';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { feePdf } from './fee-source-fixtures.mjs';
+import * as gapFixture from './fictional-text-gaps.mjs';
+import { citationPdf, filename as citationFilename, inquiry as citationInquiry,
+  original as citationOriginal, replacement as citationReplacement } from './fictional-citation-sequence.mjs';
 
 function documentFile(amount: number, name = 'fictional-notice.pdf') {
   return {
@@ -55,6 +58,8 @@ test('live root is dark document chat; unsupported empty submission keeps the ty
   const alert = page.getByRole('alert');
   await expect(alert).toContainText('Attach a supported document before asking a question.');
   await expect(alert).toContainText(uploadInfo);
+  await expect(alert).toHaveAttribute('data-state', 'upload-required');
+  await expect(page.getByRole('button', { name: 'Attach PDF' })).toHaveAccessibleDescription(/then send your question again/);
   await expect(draft).toHaveValue('What is the application fee?');
   await expect(draft).toBeFocused();
   await expect(page.getByRole('log', { name: 'Document questions and answers' }).getByRole('article')).toHaveCount(0);
@@ -200,6 +205,9 @@ test('keyboard attachment and real local single-PDF answer can open a literal pa
   const unsupported = log.getByRole('article').last();
   await expect(log.getByRole('article')).toHaveCount(2);
   await expect(unsupported.getByRole('heading', { name: 'No matching source passage' })).toBeVisible();
+  await expect(unsupported.locator('[data-answer-state]')).toHaveAttribute('data-answer-state', 'not_found');
+  await expect(unsupported).toContainText('Try asking about one detail');
+  await expect(composer.getByRole('alert')).toHaveCount(0);
   await expect(unsupported.locator('blockquote')).toHaveCount(0);
   await expect(unsupported.getByRole('button', { name: 'Open source PDF page' })).toHaveCount(0);
   expect(calls).toEqual([]);
@@ -301,10 +309,15 @@ test('a valid PDF with a visible drawing and no text is not answered using OCR o
     name: 'fictional-image-only.pdf', mimeType: 'application/pdf', buffer: imageOnlyPdf(),
   });
   await expect(composer.getByRole('alert')).toContainText('No selectable text was found.');
+  await expect(composer.locator('[data-phase="failed"]')).toHaveAttribute('data-read-failure','no_selectable_text');
+  await expect(composer.getByRole('alert')).toContainText('cannot read scans or run OCR');
   const draft = composer.getByRole('textbox', { name: 'Your question' });
   await draft.fill('What is the application fee?');
   await draft.press('Enter');
-  await expect(composer.getByText('Replace the unreadable PDF', { exact: false })).toBeVisible();
+  const replace = composer.getByRole('button', {name:'Replace PDF'});
+  await expect(replace).toBeFocused();
+  await expect(replace).toHaveAccessibleDescription(/No selectable text was found/);
+  await expect(composer.getByRole('alert')).toHaveCount(1);
   await expect(draft).toHaveValue('What is the application fee?');
   await expect(page.getByRole('log', { name: 'Document questions and answers' }).getByRole('article')).toHaveCount(0);
   expect(unexpected).toEqual([]);
@@ -318,11 +331,493 @@ test('rejects unsupported or unreadable attachments without an answer', async ({
   await expect(composer.getByRole('alert')).toContainText('Choose a nonempty PDF');
   await expect(composer.getByRole('button', { name: 'Attach PDF' })).toBeVisible();
   await input.setInputFiles({ name: 'invalid.pdf', mimeType: 'application/pdf', buffer: Buffer.from('not a PDF') });
-  await expect(composer.getByRole('alert')).toContainText(/PDF/i);
+  await expect(composer.getByRole('alert')).toContainText('This PDF could not be read.');
+  await expect(composer.locator('[data-phase="failed"]')).toHaveAttribute('data-read-failure','unreadable_pdf');
   const draft = composer.getByRole('textbox', { name: 'Your question' });
   await draft.fill('What is the application fee?');
   await draft.press('Enter');
-  await expect(composer.getByText('Replace the unreadable PDF', { exact: false })).toBeVisible();
+  const replace = composer.getByRole('button', {name:'Replace PDF'});
+  await expect(replace).toBeFocused();
+  await expect(replace).toHaveAccessibleDescription(/This PDF could not be read/);
+  await expect(composer.getByRole('alert')).toHaveCount(1);
   await expect(draft).toHaveValue('What is the application fee?');
   await expect(page.getByRole('log', { name: 'Document questions and answers' }).getByRole('article')).toHaveCount(0);
+});
+
+
+test('failed same-name replacement clears previous citation and keeps draft for recovery', async ({ page }) => {
+  await page.goto('/');
+  const form = page.getByRole('form', { name: 'Document question' });
+  const draft = form.getByRole('textbox', { name: 'Your question' });
+  const input = form.locator('input[type=file]');
+  const log = page.getByRole('log', { name: 'Document questions and answers' });
+  await input.setInputFiles(documentFile(450,'same-name.pdf'));
+  await expect(form.getByRole('status')).toContainText('pages have searchable text');
+  await draft.fill('What is the application fee?');
+  await draft.press('Enter');
+  await expect(log.getByRole('button', {name:'Open source PDF page'})).toBeVisible();
+  await input.setInputFiles({ name:'same-name.pdf', mimeType:'application/pdf', buffer:imageOnlyPdf() });
+  await expect(form.getByRole('alert')).toContainText('No selectable text was found.');
+  await expect(log.getByRole('article')).toHaveCount(0);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await draft.fill('What is the application fee?');
+  await draft.press('Enter');
+  await expect(form.getByRole('button', {name:'Replace PDF'})).toBeFocused();
+  await input.setInputFiles(documentFile(725,'same-name.pdf'));
+  await expect(form.getByRole('status')).toContainText('pages have searchable text');
+  await expect(form.getByRole('alert')).toHaveCount(0);
+  await expect(draft).toHaveValue('What is the application fee?');
+  await draft.press('Enter');
+  await expect(log.locator('blockquote')).toHaveText(['Application fee: Rs. 725']);
+  await expect(log).not.toContainText('Rs. 450');
+});
+
+// Interaction fixtures intentionally reuse the same invented filename so a filename
+// check alone cannot preserve an answer or source preview from the previous edition.
+for (const inputMode of ['mouse', 'keyboard'] as const) {
+  test(`one-PDF recovery via ${inputMode}: attach, cite, replace, abstain, remove`, async ({ page, context, baseURL }) => {
+    const calls = unexpectedDocumentRequests(context, baseURL);
+    await page.setViewportSize({ width: inputMode === 'keyboard' ? 320 : 1200, height: 760 });
+    await page.goto('/');
+    const form = page.getByRole('form', { name: 'Document question' });
+    const draft = form.getByRole('textbox', { name: 'Your question' });
+    const send = form.getByRole('button', { name: 'Send', exact: true });
+    const log = page.getByRole('log', { name: 'Document questions and answers' });
+    const alert = form.getByRole('alert');
+    const ready = form.getByRole('status').filter({ hasText: 'pages have searchable text' });
+    const attach = form.getByRole('button', { name: 'Attach PDF' });
+    const replace = form.getByRole('button', { name: 'Replace PDF' });
+    const feeQuestion = 'What is the application fee?';
+
+    async function press(control: typeof send) {
+      if (inputMode === 'mouse') await control.click();
+      else { await control.focus(); await control.press('Enter'); }
+    }
+    async function select(control: typeof attach, amount: number) {
+      const chosen = page.waitForEvent('filechooser');
+      await press(control);
+      await (await chosen).setFiles(documentFile(amount, 'fictional-recovery.pdf'));
+      await expect(ready).toBeVisible();
+    }
+    async function ask(text: string) {
+      await draft.fill(text);
+      if (inputMode === 'mouse') await press(send);
+      else await draft.press('Enter');
+    }
+
+    await ask(feeQuestion);
+    await expect(alert).toHaveAttribute('data-state', 'upload-required');
+    await expect(draft).toHaveValue(feeQuestion);
+    await expect(log.getByRole('article')).toHaveCount(0);
+    await select(attach, 410);
+    await expect(alert).toHaveCount(0);
+    await expect(draft).toHaveValue(feeQuestion);
+    if (inputMode === 'keyboard') await expect(draft).toBeFocused();
+
+    await ask(feeQuestion);
+    const source = log.getByRole('button', { name: 'Open source PDF page' });
+    await expect(log.locator('blockquote')).toHaveText(['Application fee: Rs. 410']);
+    await press(source);
+    const preview = page.getByRole('dialog', { name: /^fictional-recovery\.pdf.*Page 1$/ });
+    await expect(preview).toBeVisible();
+    await expect(preview.locator('blockquote')).toHaveText('Application fee: Rs. 410');
+    if (inputMode === 'keyboard') await page.keyboard.press('Escape');
+    else await preview.getByRole('button', { name: 'Close preview' }).click();
+    await expect(preview).toHaveCount(0);
+    await expect(source).toBeFocused();
+
+    await select(replace, 725);
+    await expect(log.getByRole('article')).toHaveCount(0);
+    await expect(log.getByRole('button', { name: 'Open source PDF page' })).toHaveCount(0);
+    await expect(preview).toHaveCount(0);
+    await ask('Where is the aquarium?');
+    const noMatch = log.getByRole('article').last();
+    await expect(noMatch.locator('[data-answer-state="not_found"]')).toBeVisible();
+    await expect(noMatch).toContainText('Try asking about one detail');
+    await expect(noMatch.getByRole('button', { name: 'Open source PDF page' })).toHaveCount(0);
+    await expect(noMatch.locator('blockquote')).toHaveCount(0);
+    await expect(alert).toHaveCount(0);
+    await ask(feeQuestion);
+    await expect(log.locator('blockquote')).toHaveText(['Application fee: Rs. 725']);
+    await expect(log).not.toContainText('Rs. 410');
+
+    await press(form.getByRole('button', { name: 'Remove PDF' }));
+    await expect(attach).toBeFocused();
+    await expect(log.getByRole('article')).toHaveCount(0);
+    await ask(feeQuestion);
+    await expect(alert).toHaveAttribute('data-state', 'upload-required');
+    await expect(draft).toHaveValue(feeQuestion);
+    await expect(log.getByRole('article')).toHaveCount(0);
+    expect(calls).toEqual([]);
+  });
+}
+
+test('overview suggestion uses the new attachment and never submits or overwrites a draft', async ({ page, context, baseURL }) => {
+  const calls = unexpectedDocumentRequests(context, baseURL);
+  await page.setViewportSize({ width: 320, height: 760 });
+  await page.goto('/');
+  const form = page.getByRole('form', { name: 'Document question' });
+  const input = form.locator('input[type=file]');
+  const draft = form.getByRole('textbox', { name: 'Your question' });
+  const send = form.getByRole('button', { name: 'Send', exact: true });
+  const suggestion = page.getByRole('button', { name: 'Suggest an overview question' });
+  const log = page.getByRole('log', { name: 'Document questions and answers' });
+  const first = 'Abstract: This document explains how moonflower lights are tested at the ferry dock.';
+  const second = 'Purpose: This document describes how volunteers repaint the fictional park benches.';
+  const filename = 'fictional-overview-replacement.pdf';
+  const pdf = (line: string) => ({ name: filename, mimeType: 'application/pdf', buffer: feePdf({
+    title: 'Fictional Orchard Ferry Notice', original: [line], revised: [],
+  }, 'original') });
+  const expectReady = () => expect(form.getByRole('status')).toContainText('pages have searchable text');
+  await expect(suggestion).toHaveCount(0);
+  await input.setInputFiles(pdf(first));
+  await expectReady();
+  await draft.fill('My own question');
+  await expect(suggestion).toHaveCount(0);
+  await expect(draft).toHaveValue('My own question');
+  await draft.fill('');
+  await send.focus();
+  await page.keyboard.press('Tab');
+  await expect(suggestion).toBeFocused();
+  await suggestion.press('Enter');
+  await expect(draft).toBeFocused();
+  await expect(draft).toHaveValue('What is this PDF about?');
+  await expect(log.getByRole('article')).toHaveCount(0);
+  await draft.press('Enter');
+  await expect(log.getByRole('heading', { name: 'Document overview' })).toBeVisible();
+  const opening = log.getByRole('listitem').filter({ hasText: first });
+  await expect(opening.locator('blockquote')).toHaveText(first);
+  await expect(opening.getByRole('button', { name: 'Open source PDF page' })).toHaveAccessibleDescription('Page 1 ' + filename);
+  await opening.getByRole('button', { name: 'Open source PDF page' }).click();
+  const dialog = page.getByRole('dialog', { name: /fictional-overview-replacement.*Page 1/ });
+  await expect(dialog.locator('canvas')).toBeVisible();
+  await expect(dialog.locator('blockquote')).toHaveText(first);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+
+  await input.setInputFiles(pdf(second));
+  await expectReady();
+  await expect(log.getByRole('article')).toHaveCount(0);
+  await suggestion.click();
+  await draft.press('Enter');
+  await expect(log.getByText(first, { exact: true })).toHaveCount(0);
+  const replacement = log.getByRole('listitem').filter({ hasText: second });
+  await expect(replacement.locator('blockquote')).toHaveText(second);
+  await expect(replacement.getByText('Page 1', { exact: true })).toBeVisible();
+
+  await input.setInputFiles(pdf('Abstract: See the separate document for details.'));
+  await expectReady();
+  await suggestion.click();
+  await draft.press('Enter');
+  await expect(log.getByRole('heading', { name: 'No supported overview found' })).toBeVisible();
+  await expect(log.locator('blockquote')).toHaveCount(0);
+
+  await input.setInputFiles({ name: filename, mimeType: 'application/pdf', buffer: imageOnlyPdf() });
+  await expect(form.getByRole('alert')).toContainText('No selectable text was found');
+  await expect(suggestion).toHaveCount(0);
+  await expect(log.getByRole('article')).toHaveCount(0);
+  expect(calls).toEqual([]);
+});
+
+test('source review returns focus to the saved draft only by explicit keyboard action', async ({ page, context, baseURL }) => {
+  const calls = unexpectedDocumentRequests(context, baseURL);
+  await page.setViewportSize({ width: 320, height: 760 });
+  await page.goto('/');
+  const form = page.getByRole('form', { name: 'Document question' });
+  const draft = form.getByRole('textbox', { name: 'Your question' });
+  await form.locator('input[type=file]').setInputFiles(documentFile(450));
+  await expect(form.getByRole('status')).toContainText('pages have searchable text');
+  await draft.fill('What is the application fee?');
+  await draft.press('Enter');
+  const log = page.getByRole('log', { name: 'Document questions and answers' });
+  const source = log.getByRole('button', { name: 'Open source PDF page' });
+  await expect(source).toBeVisible();
+  const question = 'Where should I send the receipt?';
+  await draft.fill(question);
+  const dialog = page.getByRole('dialog', { name: /^fictional-notice\.pdf.*Page 1$/ });
+  const close = dialog.getByRole('button', { name: 'Close preview' });
+  const back = dialog.getByRole('button', { name: 'Back to question' });
+  await source.focus();
+  await source.press('Enter');
+  await expect(dialog.locator('blockquote')).toHaveText('Application fee: Rs. 450');
+  await page.keyboard.press('Escape');
+  await expect(source).toBeFocused();
+  await source.press('Enter');
+  await expect(close).toBeFocused();
+  await close.press('Enter');
+  await expect(source).toBeFocused();
+  await source.press('Enter');
+  await expect(close).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(back).toBeFocused();
+  await back.press('Enter');
+  await expect(dialog).toHaveCount(0);
+  await expect(draft).toBeFocused();
+  await expect(draft).toHaveValue(question);
+  await expect(log.getByRole('article')).toHaveCount(1);
+  expect(calls).toEqual([]);
+});
+
+test('citation sequence stays with the current answer and same-name PDF replacement', async ({ page, context, baseURL }) => {
+  const calls = unexpectedDocumentRequests(context, baseURL);
+  await page.setViewportSize({ width: 320, height: 760 });
+  await page.goto('/');
+  const form = page.getByRole('form', { name: 'Document question' });
+  const draft = form.getByRole('textbox', { name: 'Your question' });
+  const log = page.getByRole('log', { name: 'Document questions and answers' });
+  const dialog = page.getByRole('dialog');
+  const previous = dialog.getByRole('button', { name: 'Previous citation' });
+  const next = dialog.getByRole('button', { name: 'Next citation' });
+  const status = dialog.getByRole('group', { name: 'Citations in this answer' }).getByRole('status');
+  const openSource = (pos: number) => log.getByRole('button', { name: 'Open source PDF page' }).nth(pos);
+  const attach = async (lines: string[]) => {
+    await form.locator('input[type=file]').setInputFiles({
+      name: citationFilename, mimeType: 'application/pdf', buffer: citationPdf(lines),
+    });
+    await expect(form.getByRole('status')).toContainText('2 of 2 pages have searchable text.');
+    await expect(log.getByRole('article')).toHaveCount(0);
+  };
+  const ask = async (lines: string[]) => {
+    await draft.fill(citationInquiry);
+    await draft.press('Enter');
+    await expect(log.getByRole('list', { name: 'Source passages' }).locator('blockquote')).toHaveText(lines);
+  };
+  await attach(citationOriginal);
+  await ask(citationOriginal);
+  await openSource(0).focus();
+  await openSource(0).press('Enter');
+  const verify = async (position: number, quote: string) => {
+    await expect(status).toHaveText('Citation ' + position + ' of 2. Page ' + position + '.');
+    await expect(dialog.locator('blockquote')).toHaveText(quote);
+    await expect(dialog.getByRole('img', { name: 'Source PDF page ' + position })).toBeVisible();
+    await expect(dialog.getByText('Rendering PDF page.', { exact: true })).toHaveCount(0);
+    await expect(dialog.getByRole('alert')).toHaveCount(0);
+  };
+  await verify(1, citationOriginal[0]);
+  // Native Tab reaches Back to question, Previous (boundary), then Next from Close.
+  await expect(dialog.getByRole('button', { name: 'Close preview' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(previous).toBeFocused();
+  await expect(previous).toHaveAttribute('aria-disabled', 'true');
+  await page.keyboard.press('Enter');
+  await verify(1, citationOriginal[0]);
+  await page.keyboard.press('Tab');
+  await expect(next).toBeFocused();
+  await page.keyboard.press('Enter');
+  await verify(2, citationOriginal[1]);
+  await expect(next).toBeFocused();
+  await expect(next).toHaveAttribute('aria-disabled', 'true');
+  await page.keyboard.press('Enter');
+  await verify(2, citationOriginal[1]);
+  await page.keyboard.press('Shift+Tab');
+  await expect(previous).toBeFocused();
+  await page.keyboard.press('Enter');
+  await verify(1, citationOriginal[0]);
+  await page.keyboard.press('Escape');
+  await expect(openSource(0)).toBeFocused();
+
+  await openSource(1).focus();
+  await openSource(1).press('Enter');
+  await verify(2, citationOriginal[1]);
+  await page.keyboard.press('Escape');
+  await expect(openSource(1)).toBeFocused();
+  // Force a file-input replacement while the old modal is open to simulate a late
+  // attachment event. The normal keyboard path keeps the background inert.
+  await openSource(1).press('Enter');
+  await verify(2, citationOriginal[1]);
+
+  await attach(citationReplacement);
+  await expect(dialog).toHaveCount(0);
+  await ask(citationReplacement);
+  await expect(log.getByText(citationOriginal[0], { exact: true })).toHaveCount(0);
+  await expect(log.getByText(citationOriginal[1], { exact: true })).toHaveCount(0);
+  await openSource(1).click();
+  await verify(2, citationReplacement[1]);
+  await previous.press('Enter');
+  await verify(1, citationReplacement[0]);
+  expect(calls).toEqual([]);
+});
+
+test('offline text gaps distinguish parser failure, visual review and same-name replacement', async ({ page, context, baseURL }) => {
+  const calls = unexpectedDocumentRequests(context, baseURL);
+  const { gapFilename, gapPdf, malformedPdf, originalText, replacementText, question } = gapFixture;
+  await page.setViewportSize({ width: 320, height: 760 });
+  await page.goto('/');
+  const form = page.getByRole('form', { name: 'Document question' });
+  const draft = form.getByRole('textbox', { name: 'Your question' });
+  const log = page.getByRole('log', { name: 'Document questions and answers' });
+  const review = form.getByRole('button', { name: /Review pages? without searchable text/ });
+  const dialog = page.getByRole('dialog');
+  const attach = (buffer: Buffer) => form.locator('input[type=file]').setInputFiles({
+    name: gapFilename, mimeType: 'application/pdf', buffer,
+  });
+  const viewport = async (physical: number) => {
+    await expect(dialog.getByRole('img', { name: 'Source PDF page ' + physical })).toBeVisible();
+    await expect(dialog.getByText('Rendering PDF page.', { exact: true })).toHaveCount(0);
+    await expect(dialog.getByRole('alert')).toHaveCount(0);
+    await expect(dialog.getByText(/not an answer citation/)).toBeVisible();
+    await expect(dialog.locator('blockquote')).toHaveCount(0);
+  };
+
+  await attach(malformedPdf());
+  await expect(form.getByRole('alert')).toContainText('This PDF could not be read.');
+  await expect(review).toHaveCount(0);
+  await draft.fill(question);
+  await draft.press('Enter');
+  await expect(form.getByRole('button', { name: 'Replace PDF' })).toBeFocused();
+  await expect(draft).toHaveValue(question);
+  await expect(log.getByRole('article')).toHaveCount(0);
+
+  await attach(gapPdf(['blank']));
+  await expect(form.getByRole('alert')).toContainText('The PDF opened');
+  await expect(review).toHaveAccessibleDescription('No searchable text found on PDF page 1.');
+  await review.focus();
+  await review.press('Enter');
+  await viewport(1);
+  await page.keyboard.press('Escape');
+  await expect(review).toBeFocused();
+  await expect(draft).toHaveValue(question);
+
+  await attach(gapPdf([originalText, 'bitmap', 'blank']));
+  await expect(form.getByRole('status')).toContainText('1 of 3 pages have searchable text.');
+  await expect(form.getByRole('alert')).toHaveCount(0);
+  await expect(review).toHaveAccessibleDescription('No searchable text found on 2 PDF pages, starting at page 2.');
+  await review.press('Enter');
+  await viewport(2);
+  const nav = dialog.getByRole('group', { name: 'PDF pages without searchable text' });
+  await expect(nav.getByRole('status')).toHaveText('Text gap 1 of 2. Page 2.');
+  await nav.getByRole('button', { name: 'Next text gap' }).press('Enter');
+  await viewport(3);
+  await dialog.getByRole('button', { name: 'Back to question' }).press('Enter');
+  await expect(draft).toBeFocused();
+  await expect(draft).toHaveValue(question);
+  await draft.press('Enter');
+  await expect(log.getByRole('list', { name: 'Source passages' }).locator('blockquote')).toHaveText([originalText]);
+  await expect(log.getByRole('button', { name: 'Open source PDF page' })).toHaveAccessibleDescription('Page 1 ' + gapFilename);
+
+  await review.press('Enter');
+  await viewport(2);
+  await attach(gapPdf([replacementText]));
+  await expect(form.getByRole('status')).toContainText('1 of 1 pages have searchable text.');
+  await expect(dialog).toHaveCount(0);
+  await expect(review).toHaveCount(0);
+  await expect(log.getByRole('article')).toHaveCount(0);
+  await draft.fill(question);
+  await draft.press('Enter');
+  await expect(log.getByRole('list', { name: 'Source passages' }).locator('blockquote')).toHaveText([replacementText]);
+  expect(calls).toEqual([]);
+});
+
+test('local renderer recovery preserves citations and keyboard draft through PDF replacement', async ({ page, context, baseURL }) => {
+  const calls = unexpectedDocumentRequests(context, baseURL);
+  const { gapFilename, gapPdf, malformedPdf, originalText, replacementText, question } = gapFixture;
+  await page.addInitScript(() => {
+    const native = HTMLCanvasElement.prototype.getContext;
+    let failOnce = true;
+    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
+      configurable: true, writable: true,
+      value(this: HTMLCanvasElement, ...args: unknown[]) {
+        if (failOnce && args[0] === '2d' && this.closest('.document-chat-preview')) {
+          failOnce = false;
+          return null;
+        }
+        return Reflect.apply(native, this, args);
+      },
+    });
+  });
+  await page.setViewportSize({ width: 320, height: 760 });
+  await page.goto('/');
+  const form = page.getByRole('form', { name: 'Document question' });
+  const draft = form.getByRole('textbox', { name: 'Your question' });
+  const log = page.getByRole('log', { name: 'Document questions and answers' });
+  const attachments = form.locator('input[type=file]');
+  const attach = (buffer: Buffer) => attachments.setInputFiles({ name: gapFilename, mimeType: 'application/pdf', buffer });
+  const source = log.getByRole('button', { name: 'Open source PDF page' });
+  const dialog = page.getByRole('dialog');
+  const ready = form.getByRole('status');
+  await attach(gapPdf([originalText]));
+  await expect(ready).toContainText('1 of 1 pages have searchable text.');
+  await draft.fill(question);
+  await draft.press('Enter');
+  const followUp = 'Keep this unsent follow-up';
+  await draft.fill(followUp);
+  await source.focus();
+  await source.press('Enter');
+  await expect(dialog.getByRole('alert')).toContainText('This affects only the preview.');
+  await expect(dialog.getByRole('img')).toHaveCount(0);
+  await expect(dialog.locator('blockquote')).toHaveText(originalText);
+  await expect(dialog.getByText('Canvas rendering is unavailable.')).toHaveCount(0);
+  const retry = dialog.getByRole('button', { name: 'Retry preview' });
+  await retry.focus();
+  await retry.press('Enter');
+  await expect(dialog.getByRole('group', { name: 'PDF page display' })).toBeFocused();
+  await expect(dialog.getByRole('img', { name: 'Source PDF page 1' })).toBeVisible();
+  await expect(dialog.getByText('Rendering PDF page.', { exact: true })).toHaveCount(0);
+  await expect(dialog.getByRole('alert')).toHaveCount(0);
+  await expect(dialog.locator('blockquote')).toHaveText(originalText);
+  await page.keyboard.press('Escape');
+  await expect(source).toBeFocused();
+  await expect(draft).toHaveValue(followUp);
+
+  // A late file-selection event can arrive while the background is inert.
+  await source.press('Enter');
+  await expect(dialog.locator('blockquote')).toHaveText(originalText);
+  await attach(malformedPdf());
+  await expect(form.getByRole('alert')).toContainText('This PDF could not be read.');
+  await expect(dialog).toHaveCount(0);
+  await expect(log.getByRole('article')).toHaveCount(0);
+  await expect(draft).toBeFocused();
+  await expect(draft).toHaveValue(followUp);
+  await draft.press('Enter');
+  await expect(form.getByRole('button', { name: 'Replace PDF' })).toBeFocused();
+  await expect(draft).toHaveValue(followUp);
+  await attach(gapPdf([replacementText]));
+  await expect(ready).toContainText('1 of 1 pages have searchable text.');
+  await expect(draft).toBeFocused();
+  await expect(draft).toHaveValue(followUp);
+  await expect(log.getByRole('article')).toHaveCount(0);
+  await draft.fill(question);
+  await draft.press('Enter');
+  await expect(log.locator('blockquote')).toHaveText([replacementText]);
+  expect(calls).toEqual([]);
+});
+
+test('explicit Compare routes without sending the one-PDF draft or selected attachment', async ({ page, context, baseURL }) => {
+  const calls = unexpectedDocumentRequests(context, baseURL);
+  const form = page.getByRole('form', { name: 'Document question' });
+  const draft = form.getByRole('textbox', { name: 'Your question' });
+  const log = page.getByRole('log', { name: 'Document questions and answers' });
+  await page.goto('/');
+  const ask = 'Compare the original and updated notices.';
+  await draft.fill(ask);
+  await draft.press('Enter');
+  await expect(form.getByRole('alert')).toHaveAttribute('data-state', 'upload-required');
+  await expect(draft).toHaveValue(ask);
+  await form.locator('input[type=file]').setInputFiles(documentFile(450));
+  await expect(form.getByRole('status')).toContainText('pages have searchable text.');
+  await draft.press('Enter');
+  const handoff = form.getByRole('alert');
+  await expect(handoff).toHaveAttribute('data-state', 'compare-handoff');
+  await expect(handoff).toContainText('configured comparison service');
+  await expect(draft).toBeFocused();
+  await expect(draft).toHaveValue(ask);
+  await expect(log.getByRole('article')).toHaveCount(0);
+  expect(context.pages()).toHaveLength(1);
+  const link = handoff.getByRole('link', { name: 'Open Compare PDFs (new tab)' });
+  await expect(link).toHaveAttribute('rel', 'noopener');
+  const nextPage = context.waitForEvent('page');
+  await link.press('Enter');
+  const compare = await nextPage;
+  await expect(compare.getByRole('region', { name: 'PDF comparison workspace' })).toBeVisible();
+  try {
+    await expect(compare.locator('input[type=file]')).toHaveCount(2);
+    expect(await compare.locator('input[type=file]').evaluateAll(inputs =>
+      inputs.map(input => (input as HTMLInputElement).files?.length))).toEqual([0, 0]);
+    await expect(draft).toHaveValue(ask);
+    await expect(log.getByRole('article')).toHaveCount(0);
+    expect(calls).toEqual([]);
+  } finally {
+    await compare.close();
+  }
 });
