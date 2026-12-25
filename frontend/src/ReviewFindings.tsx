@@ -88,18 +88,21 @@ function emphasizedQuote(text: string, tokens: string[]) {
   return parts;
 }
 
-function EvidenceCard({ evidence, changedTokens, onOpen }: {
+function EvidenceCard({ evidence, category, changedTokens, onOpen }: {
   evidence: Evidence;
+  category: string;
   changedTokens: string[];
-  onOpen: (evidence: Evidence) => void;
+  onOpen: (opener: HTMLButtonElement, evidence: Evidence) => void;
 }) {
   const t = copy;
+  const sourceLabel = `${t.open}: ${t[evidence.document_id]}, ${t.page} ${evidence.page}, ${category}`;
   return <div className="evidence-card">
     <div className="evidence-label">{t[evidence.document_id]}</div>
     <div className="page-ref">{evidence.filename} · {t.page} {evidence.page}</div>
     {evidence.extraction_method === 'ocr' && <p className="ocr-source">{t.ocr}</p>}
     <blockquote>{emphasizedQuote(evidence.text, changedTokens)}</blockquote>
-    <button type="button" className="source-button" onClick={() => onOpen(evidence)}>{t.open} ↗</button>
+    <button type="button" className="source-button" aria-label={sourceLabel}
+      onClick={event => onOpen(event.currentTarget, evidence)}>{t.open} ↗</button>
   </div>;
 }
 
@@ -116,8 +119,8 @@ export default function ReviewFindings({ report, checked, onCheck, onOpen, onCom
   report: Report;
   checked: ReadonlySet<string>;
   onCheck: (id: string, selected: boolean) => void;
-  onOpen: (evidence: Evidence) => void;
-  onCompareSources: (original: Evidence, revised: Evidence) => void;
+  onOpen: (opener: HTMLButtonElement, evidence: Evidence) => void;
+  onCompareSources: (opener: HTMLButtonElement, original: Evidence, revised: Evidence) => void;
 }) {
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
   const [page, setPage] = useState(1);
@@ -284,14 +287,15 @@ export default function ReviewFindings({ report, checked, onCheck, onOpen, onCom
         <div className={`evidence-grid${evidence.length === 1 ? ' single-evidence' : ''}`}>
           {evidence.map((item, i) => <EvidenceCard
             key={`${item.document_id}-${item.page}-${i}`}
-            evidence={item} onOpen={onOpen}
+            evidence={item} category={categories[finding.category]} onOpen={onOpen}
             changedTokens={item === finding.original
               ? changed.map(delta => delta.original.raw)
               : item === finding.revised ? changed.map(delta => delta.revised.raw) : []}
           />)}
         </div>
         {original && revised && <button type="button" className="source-button compare-source-button"
-          onClick={() => onCompareSources(original, revised)}>{t.compareSources}</button>}
+          aria-description={`${categories[finding.category]}: original Page ${original.page}, updated Page ${revised.page}`}
+          onClick={event => onCompareSources(event.currentTarget, original, revised)}>{t.compareSources}</button>}
         {(original && revised || finding.field_changes.length > 0) && <details className="finding-details">
           <summary>How we matched the text</summary>
           {original && revised && <p>{finding.match_method === 'semantic_proposal' ? t.semantic :
