@@ -1,7 +1,7 @@
 /** Local full-text PDF questions, distinct from comparison-report findings. */
 import type { DocumentRole } from '../comparison';
 import { parseIntent } from './intent.ts';
-import { canonicalTokens, importantTokens, plural, quotedExcerpt, splitTokens } from './language.ts';
+import { canonicalTokens, importantTokens, normalizeText, plural, quotedExcerpt, splitTokens } from './language.ts';
 import type { BrowserSourceIndex, PagePassage } from './pdfText.ts';
 import { tokensForPassage } from './pdfText.ts';
 import type { QueryIntent } from './types';
@@ -12,6 +12,8 @@ export type FullTextCitation = {
   page: number;
   text: string;
   source: 'browser_text_layer';
+  /** Verbatim neighboring deadline conditions on this same citation page. */
+  conditionContext?: readonly string[];
 };
 export type FullTextAnswer = {
   heading: string;
@@ -40,6 +42,193 @@ const COMMON_QUERY = new Set([
   'change', 'revised', 'original', 'find', 'where', 'which',
 ]);
 
+type FeeScope = 'application' | 'exam' | 'admission' | 'late' | 'late application';
+
+// Match a contiguous fee label, not a pair of words found independently.
+// Longest alternatives keep a late application fee separate from the base fee.
+const FEE_LABEL = /\b(late (?:application|registration)|application|registration|exam(?:ination)?|admission|late) (?:processing )?(?:fees?|charges?)\b/gu;
+
+function feeScopes(text: string): Set<FeeScope> {
+  const scopes = new Set<FeeScope>();
+  for (const match of text.matchAll(FEE_LABEL)) {
+    const label = match[1];
+    if (label === 'registration') scopes.add('application');
+    else if (label === 'examination') scopes.add('exam');
+    else if (label === 'late registration') scopes.add('late application');
+    else if (label === 'application' || label === 'exam' || label === 'admission' ||
+        label === 'late' || label === 'late application') scopes.add(label);
+  }
+  return scopes;
+}
+
+const APPLICATION_DEADLINE_TOPIC = /^(?:last (?:day|date) to (?:apply|register|submit applications?)|closing (?:date|day) for (?:applications?|registration)|(?:application|registration) (?:submission )?(?:deadline|cutoff|cut off|closing date))$/u;
+const APPLICATION_DEADLINE_QUESTION = /^when (?:do|does|did) (?:the )?(?:applications?|registration) (?:close|end)$/u;
+const APPLICATION_DEADLINE_PHRASE = /\b(?:(?:applications?|registration) (?:submissions? )?(?:(?:will )?(?:close[sd]?|end[sd]?)|(?:deadline|cutoff|cut off|closing date))|(?:deadline|last (?:day|date)) to (?:apply|register|submit applications?)|closing (?:date|day) for (?:applications?|registration))\b/gu;
+const DEADLINE_MONTH = '(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)';
+const DEADLINE_DAY = '(?:0?[1-9]|[12][0-9]|3[01])(?:st|nd|rd|th)?';
+const DEADLINE_YEAR_SEPARATOR = String.raw`(?:[^\S\r\n]*,[^\S\r\n]*|[^\S\r\n]+)`;
+const PRINTED_DEADLINE_DATE = new RegExp(
+  String.raw`\b(?:20\d{2}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])|(?:${DEADLINE_DAY}[^\S\r\n]+${DEADLINE_MONTH}|${DEADLINE_MONTH}\.?[^\S\r\n]+${DEADLINE_DAY})(?:${DEADLINE_YEAR_SEPARATOR}\d{4})?(?!${DEADLINE_YEAR_SEPARATOR}\d{4}\b))\b`,
+  'giu',
+);
+const DEADLINE_MONTH_INDEX = ['jan', 'feb', 'mar', 'apr', 'may', 'jun',
+  'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+
+function isPossiblePrintedDate(text: string): boolean {
+  const iso = /^([0-9]{4})-([0-9]{2})-([0-9]{2})$/u.exec(text);
+  let year: number | null = null;
+  let month: number;
+  let day: number;
+  if (iso) {
+    year = Number(iso[1]);
+    month = Number(iso[2]);
+    day = Number(iso[3]);
+  } else {
+    const parts = normalizeText(text).split(' ');
+    if (parts.length !== 2 && parts.length !== 3) return false;
+    const dayFirst = /^\d/u.test(parts[0]);
+    day = Number(parts[dayFirst ? 0 : 1].replace(/(?:st|nd|rd|th)$/u, ''));
+    month = DEADLINE_MONTH_INDEX.indexOf(parts[dayFirst ? 1 : 0].slice(0, 3)) + 1;
+    if (parts.length === 3) year = Number(parts[2]);
+  }
+  // A missing year is not inferred; February 29 is possible in some years.
+  if (month < 1 || month > 12 || day < 1 || year === 0) return false;
+  const leap = year === null || (year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0));
+  return day <= [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
+}
+
+// Recognize a printed clock (and optional zone) only as a bridge to a
+// printed date. Neither offsets nor ambiguous abbreviations are converted.
+const PRINTED_DEADLINE_CLOCK = /\bat[^\S\r\n]+(?:(?:0?[1-9]|1[0-2])(?::[0-5]\d)?[^\S\r\n]*(?:a\.?m\.?|p\.?m\.?)|(?:[01]?\d|2[0-3]):[0-5]\d)(?:[^\S\r\n]+(?:(?:UTC|GMT)(?:[^\S\r\n]*[+-](?:(?:0?\d|1[0-3])(?::?[0-5]\d)?|14(?::?00)?))?|IST|BST|CET|CEST|EST|EDT|CST|CDT|MST|MDT|PST|PDT|AEST|AEDT|NZST|NZDT|JST|KST|local time))?(?=$|[\s,;])/giu;
+const DEADLINE_DATE_BRIDGE = /^(?:(?:is|was|will be|falls|no later than|by|before|on|until|through|changed to|moved to|extended to)(?: |$))?(?:(?:at deadlineclock)(?: |$))?(?:(?:on|by|before)(?: |$))?(?:mon(?:day)?|tue(?:sday)?|wed(?:nesday)?|thu(?:rsday)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?)?$/u;
+const DEADLINE_NONDISCLOSURE_BEFORE = /\b(?:(?:do|does|did) not|(?:don|doesn|didn) t) (?:state|list|provide|specify|publish|announce)(?: (?:a|an|the|any|current|applicable|specific)){0,3}$/u;
+const DEADLINE_NONDISCLOSURE_AFTER = /^(?:(?:is|was|has been) )?(?:not (?:stated|listed|provided|specified|published|announced)|unknown|to be announced|tbd)\b/u;
+
+function applicationDeadlineQuestion(intent: QueryIntent): boolean {
+  if (intent.findingId || (intent.requestedRole && intent.comparisonRequested)) return false;
+  let topic = intent.normalized.replace(/^(?:(?:compare|find|show)(?: me)?|what (?:is|was)|when (?:is|was)) (?:the )?/u, '');
+  if (intent.comparisonRequested) {
+    topic = topic.replace(/ (?:in|from) (?:the )?(?:original and revised|revised and original|both) (?:notices|documents|pdfs)$/u, '')
+      .replace(/ (deadlines|cutoffs)$/u, value => value.slice(0, -1));
+  } else if (intent.requestedRole) {
+    topic = topic.replace(/ (?:in|from) (?:the )?(?:original|old|previous|earlier|revised|updated|new|latest) (?:notice|document|pdf)$/u, '');
+  }
+  // A leading source qualifier is safe to remove because selection still
+  // filters that exact role. Do not erase applicant or geographic qualifiers.
+  const sourceScoped = intent.requestedRole
+    ? topic.replace(/^(?:original|old|previous|earlier|revised|updated|new|latest) /u, '')
+    : topic;
+  return APPLICATION_DEADLINE_TOPIC.test(sourceScoped) || APPLICATION_DEADLINE_QUESTION.test(intent.normalized) ||
+    (sourceScoped !== topic && sourceScoped === 'deadline');
+}
+
+function asksWhichDeadlineControls(text: string): boolean {
+  return /\b(?:which|what|is|are|do|does|did)\b/u.test(text) &&
+    /\b(?:deadline|deadlines|cutoff|cut off|closing (?:date|time)|last (?:day|date) to (?:apply|register))\b/u.test(text) &&
+    /\b(?:authoritative|legally binding|(?:currently )?in force|(?:is|are) (?:still )?current|takes precedence|supersed(?:e|es|ed)|controls)\b/u.test(text);
+}
+
+function hasPrintedApplicationDeadline(text: string): boolean {
+  // Keep the display quote unchanged. The marker is for the internal bridge;
+  // literal injected occurrences cannot serve as parsed clock evidence.
+  const marked = text.replace(/\bdeadlineclock\b/giu, 'unrecognizedtime')
+    .replace(PRINTED_DEADLINE_CLOCK, 'at deadlineclock');
+  return marked.split(/[;\r\n]+|[.!?]\s+(?=[A-Z])|\s+(?:but|however)\s+/u).some(clause => {
+    const dates = Array.from(clause.matchAll(PRINTED_DEADLINE_DATE), match => match[0])
+      .filter(isPossiblePrintedDate).map(normalizeText);
+    if (!dates.length) return false;
+    const normalized = normalizeText(clause);
+    for (const match of normalized.matchAll(APPLICATION_DEADLINE_PHRASE)) {
+      const before = normalized.slice(0, match.index).trimEnd();
+      const after = normalized.slice(match.index + match[0].length).trimStart();
+      if (/\blate$/u.test(before) || DEADLINE_NONDISCLOSURE_BEFORE.test(before) ||
+          DEADLINE_NONDISCLOSURE_AFTER.test(after)) continue;
+      if (dates.some(date => {
+        const index = ` ${after} `.indexOf(` ${date} `);
+        return index >= 0 && DEADLINE_DATE_BRIDGE.test(after.slice(0, index).trim());
+      })) return true;
+    }
+    return false;
+  });
+}
+
+const DEADLINE_CONDITION = /^(?:(?:is |remains |will (?:be |remain )?|applies |takes effect |becomes effective )?(?:only if|if|provided that|subject to|pending|unless|provisional|tentative|conditional|not yet (?:approved|effective|final)|withdrawn|suspended)\b)/u;
+const ADJACENT_DEADLINE_SUBJECT = /^(?:the )?(?:(original|old|previous|revised|updated|new) )?(?:(application|registration) )?(?:submission )?(?:deadline|cutoff|cut off|closing date)\b/u;
+
+function nearOnSamePage(index: FullTextIndex, entry: PassageEntry, offset: number): PassageEntry | undefined {
+  const neighbor = index.entries[entry.order + offset];
+  if (!neighbor) return undefined;
+  const { role, filename, page, ordinal } = entry.passage;
+  const peer = neighbor.passage;
+  return role === peer.role && filename === peer.filename && page === peer.page &&
+    ordinal + offset === peer.ordinal ? neighbor : undefined;
+}
+
+function isAdjacentDeadlineCondition(text: string, role: DocumentRole): boolean {
+  const normalized = normalizeText(text);
+  const subject = ADJACENT_DEADLINE_SUBJECT.exec(normalized);
+  // Require an explicit application/registration subject or an exact role
+  // plus an immediate deadline label. Generic approvals do not link evidence.
+  if (!subject || (!subject[1] && !subject[2])) return false;
+  if (subject[1] && (['original', 'old', 'previous'].includes(subject[1]) ? 'original' : 'revised') !== role) {
+    return false;
+  }
+  return DEADLINE_CONDITION.test(normalized.slice(subject[0].length).trimStart());
+}
+
+function hasInlineDeadlineCondition(text: string): boolean {
+  return text.split(/[;\r\n]+|[.!?]\s+(?=[A-Z])/u).some(clause => {
+    if (!hasPrintedApplicationDeadline(clause)) return false;
+    const comma = clause.indexOf(',');
+    if (comma >= 0 && /^(?:subject to|pending|only if|if|provided that)\b/u.test(normalizeText(clause.slice(0, comma))) &&
+        hasPrintedApplicationDeadline(clause.slice(comma + 1))) return true;
+    for (const date of clause.matchAll(PRINTED_DEADLINE_DATE)) {
+      if (isPossiblePrintedDate(date[0]) &&
+          DEADLINE_CONDITION.test(normalizeText(clause.slice(date.index + date[0].length)))) return true;
+    }
+    return false;
+  });
+}
+
+function deadlineCondition(index: FullTextIndex, entry: PassageEntry) {
+  const inline = hasInlineDeadlineCondition(entry.passage.text);
+  const nearby: string[] = [];
+  let ambiguous = false;
+  for (const offset of [-1, 1]) {
+    const neighbor = nearOnSamePage(index, entry, offset);
+    if (!neighbor || !isAdjacentDeadlineCondition(neighbor.passage.text, entry.passage.role)) continue;
+    // A qualifier between two dated entries cannot safely be assigned to
+    // either. Do not associate an independent dated statement as context.
+    if (hasPrintedApplicationDeadline(neighbor.passage.text) ||
+        hasPrintedApplicationDeadline(nearOnSamePage(index, neighbor, offset)?.passage.text ?? '')) {
+      ambiguous = true;
+      continue;
+    }
+    if (!nearby.includes(neighbor.passage.text)) nearby.push(neighbor.passage.text);
+  }
+  return { inline, nearby, ambiguous };
+}
+
+// A shared trailing word can scope both nouns: "application and exam fees".
+// Without this guard, only the final contiguous label is recognized.
+const FEE_KIND = '(?:late (?:application|registration)|application|registration|exam(?:ination)?|admission|late)';
+const COORDINATED_FEE_LABELS = new RegExp(
+  '\\b{KIND}(?: (?:processing )?(?:fees?|charges?))? (?:and|or|versus|vs) {KIND} (?:processing )?(?:fees?|charges?)\\b'
+    .replaceAll('{KIND}', FEE_KIND),
+  'u',
+);
+
+function asksForMultipleFeeScopes(intent: QueryIntent): boolean {
+  return intent.comparisonRequested &&
+    (feeScopes(intent.normalized).size > 1 || COORDINATED_FEE_LABELS.test(intent.normalized));
+}
+
+function comparisonFeeScope(intent: QueryIntent): FeeScope | null {
+  if (!intent.comparisonRequested || intent.requestedRole) return null;
+  const scopes = feeScopes(intent.normalized);
+  return scopes.size === 1 ? (scopes.values().next().value ?? null) : null;
+}
+
 export function buildFullTextIndex(source: BrowserSourceIndex): FullTextIndex {
   const entries: PassageEntry[] = [];
   const frequency = new Map<string, number>();
@@ -62,13 +251,18 @@ function tokenWeights(index: FullTextIndex, intent: QueryIntent): Array<[string,
   ]);
 }
 
-function findBestPassages(index: FullTextIndex, intent: QueryIntent, count: number): PagePassage[] {
+function findBestPassages(index: FullTextIndex, intent: QueryIntent, count: number,
+  feeScope: FeeScope | null,
+  applicationDeadline: boolean): PassageEntry[] {
   const weights = tokenWeights(index, intent);
   const specific = weights.filter(([token]) => !COMMON_QUERY.has(token));
   const candidates: Array<{ entry: PassageEntry; score: number }> = [];
   for (const entry of index.entries) {
     if (intent.requestedRole && !intent.comparisonRequested &&
         entry.passage.role !== intent.requestedRole) continue;
+    if (applicationDeadline && !hasPrintedApplicationDeadline(entry.passage.text)) continue;
+    if (feeScope && (!entry.tokens.has('fee') ||
+        !feeScopes(normalizeText(entry.passage.text)).has(feeScope))) continue;
     let score = 0;
     let specificMatches = 0;
     for (const [token, weight] of weights) {
@@ -76,41 +270,58 @@ function findBestPassages(index: FullTextIndex, intent: QueryIntent, count: numb
       score += weight;
       if (specific.some(([candidate]) => candidate === token)) specificMatches += 1;
     }
-    if (!score || (specific.length > 0 && specificMatches === 0)) continue;
-    if (specific.length >= 2 && specificMatches < Math.ceil(specific.length / 2)) continue;
+    if (applicationDeadline) {
+      // Equivalent printed expressions need not share any ranking tokens.
+      score += 1;
+    } else {
+      if (!score || (specific.length > 0 && specificMatches === 0)) continue;
+      if (specific.length >= 2 && specificMatches < Math.ceil(specific.length / 2)) continue;
+    }
     score /= (1 + 0.02 * Math.max(0, entry.length - index.averageLength));
     candidates.push({ entry, score });
   }
   candidates.sort((a, b) => b.score - a.score || a.entry.order - b.entry.order);
   if (!candidates.length) return [];
   const bestScore = candidates[0].score;
-  const minScore = Math.max(0.5, bestScore * (specific.length ? .3 : .15));
-  const selected = candidates.filter(item => item.score >= minScore);
-  // Comparisons need representation from both documents if possible. A high
-  // score in only one role does not imply that other-side text was absent.
-  if (intent.comparisonRequested && !intent.requestedRole) {
-    const original = selected.filter(item => item.entry.passage.role === 'original').slice(0, 3);
-    const revised = selected.filter(item => item.entry.passage.role === 'revised').slice(0, 3);
-    return [...original, ...revised].sort((a, b) => b.score - a.score || a.entry.order - b.entry.order)
-      .slice(0, count).map(item => item.entry.passage);
-  }
-  return selected.slice(0, count).map(item => item.entry.passage);
-}
-
-function uniquePageCitations(passages: readonly PagePassage[]): FullTextCitation[] {
+  const minScore = applicationDeadline ? 0 : Math.max(0.5, bestScore * (specific.length ? .3 : .15));
   const seen = new Set<string>();
-  const result: FullTextCitation[] = [];
-  for (const passage of passages) {
-    const key = `${passage.role}:${passage.page}:${passage.text}`;
+  const needsBoth = intent.comparisonRequested && !intent.requestedRole;
+  const roleCounts = { original: 0, revised: 0 };
+  const selected: typeof candidates = [];
+  for (const item of candidates) {
+    if (item.score < minScore) break;
+    const passage = item.entry.passage;
+    if (needsBoth && roleCounts[passage.role] >= 3) continue;
+    const { role, page, text } = passageCitation(passage);
+    const key = `${role}:${page}:${text}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    result.push({
-      role: passage.role, filename: passage.filename,
-      page: passage.page, text: quotedExcerpt(passage.text, 400),
-      source: 'browser_text_layer',
-    });
+    selected.push(item);
+    roleCounts[role] += 1;
+    if (!needsBoth && selected.length >= count) break;
+    if (needsBoth && roleCounts.original === 3 && roleCounts.revised === 3) break;
   }
-  return result;
+  if (needsBoth && count >= 2 && roleCounts.original && roleCounts.revised) {
+    // A tight citation limit must not let one role crowd out the other.
+    const required = new Set([
+      selected.find(item => item.entry.passage.role === 'original'),
+      selected.find(item => item.entry.passage.role === 'revised'),
+    ]);
+    for (const item of selected) {
+      if (required.size >= count) break;
+      required.add(item);
+    }
+    return selected.filter(item => required.has(item)).map(item => item.entry);
+  }
+  return selected.slice(0, count).map(item => item.entry);
+}
+
+function passageCitation(passage: PagePassage): FullTextCitation {
+  return {
+    role: passage.role, filename: passage.filename,
+    page: passage.page, text: quotedExcerpt(passage.text, 400),
+    source: 'browser_text_layer',
+  };
 }
 
 const DISCLAIMER = 'Browser-extracted text is not a certified quotation or interpretation. Text order in multi-column tables may be ambiguous. Check the original PDF page and issuer; scanned images need OCR or visual review.';
@@ -124,36 +335,68 @@ export function answerFromFullText(index: FullTextIndex, question: string, count
     };
   }
   const intent = parseIntent(question);
-  if (intent.focus === 'authority') {
+  if (intent.focus === 'authority' || asksWhichDeadlineControls(intent.normalized)) {
     return {
       heading: 'Official publication verification',
       sentences: ['A PDF text layer does not establish authenticity. Check the issuer’s official publication and later amendments.'],
       citations: [], status: 'incomplete', warning: DISCLAIMER,
     };
   }
-  const sourcePassages = findBestPassages(index, intent, Math.max(1, Math.min(10, count)));
-  if (!sourcePassages.length) {
+  if (asksForMultipleFeeScopes(intent)) {
+    return {
+      heading: 'Choose one fee type',
+      sentences: ['This search can compare one specific fee type at a time. Ask separate questions for each fee type.'],
+      citations: [], status: 'incomplete', warning: DISCLAIMER,
+    };
+  }
+  const feeScope = comparisonFeeScope(intent);
+  const applicationDeadline = applicationDeadlineQuestion(intent);
+  const sourceEntries = findBestPassages(index, intent, Math.max(1, Math.min(10, count)),
+    feeScope, applicationDeadline);
+  if (!sourceEntries.length) {
     return {
       heading: 'No matching source passage',
       sentences: ['The local PDF text layer did not yield a passage matching this question. This does not prove the statement is absent.'],
       citations: [], status: 'not_found', warning: DISCLAIMER,
     };
   }
-  const citations = uniquePageCitations(sourcePassages);
+  let conditionalDeadline = false;
+  let ambiguousCondition = false;
+  const citations = sourceEntries.map(entry => {
+    const citation = passageCitation(entry.passage);
+    if (!applicationDeadline) return citation;
+    const { inline, nearby, ambiguous } = deadlineCondition(index, entry);
+    if (ambiguous) ambiguousCondition = true;
+    if (inline || nearby.length) conditionalDeadline = true;
+    return nearby.length ? { ...citation, conditionContext: nearby } : citation;
+  });
   const usedRoles = new Set(citations.map(citation => citation.role));
   const bothNeeded = intent.comparisonRequested && !intent.requestedRole;
+  const oneSided = bothNeeded && usedRoles.size < 2;
   const limited = index.source.limited || index.source.documents.some(document =>
     document.pagesWithoutText.length > 0);
   const sentences = [
     `Found ${plural(citations.length, 'matching passage')} in the local PDF text layers. The quotations below are source excerpts, not a generated interpretation or official answer.`,
   ];
-  if (bothNeeded && usedRoles.size < 2) {
-    sentences.push('Only one document produced matching excerpts. Do not assume the other document lacks this rule or that the rule changed.');
+  if (oneSided) {
+    sentences.push('Matching excerpts are shown from only one document. Do not assume the other document lacks this rule or that the rule changed.');
+  }
+  if (applicationDeadline) {
+    sentences.push('These are printed application dates. The search does not decide which notice is current.');
+  }
+  if (conditionalDeadline) {
+    sentences.push('The PDF text includes a deadline condition or provisional wording. Check the cited page and issuer before treating a printed deadline as effective.');
+  }
+  if (ambiguousCondition) {
+    sentences.push('Nearby deadline wording could relate to more than one printed date. Check the cited PDF page rather than assigning it to either date here.');
+  }
+  if (feeScope && !oneSided) {
+    sentences.push('Matching fee excerpts do not establish which amount applies. Verify applicant category, dates, and the controlling notice.');
   }
   if (limited) sentences.push('Some source text is unavailable or indexing was limited. This search is not exhaustive.');
   return {
     heading: 'Matching PDF text passages', sentences, citations,
-    status: limited ? 'incomplete' : 'sources_found', warning: DISCLAIMER,
+    status: limited || oneSided || conditionalDeadline || ambiguousCondition ? 'incomplete' : 'sources_found', warning: DISCLAIMER,
   };
 }
 

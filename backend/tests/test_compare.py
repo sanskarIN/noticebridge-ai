@@ -575,3 +575,63 @@ def test_currency_inside_an_explicit_label_keeps_descriptive_context(description
     from noticebridge.compare import has_descriptive_context
 
     assert has_descriptive_context(description)
+
+@pytest.mark.parametrize(
+    ("old_extra", "new_extra", "expected_roles"),
+    [
+        ([], ["The revised deadline applies only if the council approves."], ["revised"]),
+        (
+            ["The application deadline applies only if the council approves."],
+            ["The application deadline applies only if the council approves."],
+            ["original", "revised"],
+        ),
+        ([], ["Interview dates are subject to council approval."], []),
+        ([], ["The original deadline applies only if approved."], []),
+        ([], ["The registration deadline applies only if approved."], []),
+        ([], ["Room details are below.", "The revised deadline applies only if approved."], []),
+    ],
+)
+def test_deadline_condition_survives_report_qa(pdf_bytes, old_extra, new_extra, expected_roles):
+    from noticebridge.chat_queries import ask_report
+
+    old_lines = ["Application deadline: 10 February 2027.", *old_extra]
+    new_lines = ["Application deadline: 17 February 2027.", *new_extra]
+    old = extract_pdf(pdf_bytes([old_lines]), document_id="original", filename="a.pdf")
+    new = extract_pdf(pdf_bytes([new_lines]), document_id="revised", filename="b.pdf")
+    report = compare_documents(old, new)
+    deadline = report.findings[0]
+    assert [ev.document_id for ev in deadline.supporting_evidence] == expected_roles
+    for source in deadline.supporting_evidence:
+        doc = old if source.document_id == "original" else new
+        assert source == doc.lines[1].evidence
+
+    answer = ask_report(report, "What is the application deadline in the revised notice?")
+    assert answer.status == "report_match"
+    assert any(c.quote == new_lines[0] for c in answer.citations)
+    assert all(c.role == "revised" for c in answer.citations)
+    if "revised" in expected_roles:
+        assert any(c.quote == new_extra[0] for c in answer.citations)
+        assert any("conditional" in line.lower() for line in answer.lines)
+        narrow = ask_report(
+            report, "What is the application deadline in the revised notice?", max_sources=1
+        )
+        assert narrow.status == "no_evidence"
+    else:
+        assert not any("conditional" in line.lower() for line in answer.lines)
+
+    comparison = ask_report(report, "How did the application deadline change?")
+    assert {c.quote for c in comparison.citations} >= {old_lines[0], new_lines[0]}
+    if "revised" in expected_roles:
+        assert new_extra[0] in {c.quote for c in comparison.citations}
+        assert any("conditional" in line.lower() for line in comparison.lines)
+
+
+def test_application_deadline_condition_does_not_cross_pages(pdf_bytes):
+    old_data = pdf_bytes([["Application deadline: 10 February 2027."]])
+    new_data = pdf_bytes([
+        ["Application deadline: 17 February 2027."],
+        ["The revised deadline applies only if the council approves."],
+    ])
+    old = extract_pdf(old_data, document_id="original", filename="a.pdf")
+    new = extract_pdf(new_data, document_id="revised", filename="b.pdf")
+    assert not compare_documents(old, new).findings[0].supporting_evidence

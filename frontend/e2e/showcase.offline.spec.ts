@@ -108,8 +108,13 @@ test('paper workspace carries the design through findings, PDF evidence, and rep
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Fictional notice comparison');
   await expect(page.locator('.showcase-opening')).toHaveCount(0);
   await expect(page.locator('.paper-workspace')).toHaveCSS('background-color', 'rgb(246, 244, 237)');
-  const review = page.getByRole('link', { name: 'Review findings' });
+  const review = page.getByRole('navigation', { name: 'Choose what to review' })
+    .getByRole('link', { name: /^Review changes\b/ });
   await expect(review).toBeVisible();
+  await expect(review).toHaveAttribute('href', '#review-heading');
+  await review.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Review findings', exact: true })).toBeFocused();
   await page.screenshot({ path: testInfo.outputPath('noticebridge-review.png') });
   await page.getByRole('button', { name: /Inspect finding: Deadline moved 6 days earlier/ }).click();
   const finding = page.locator('#finding-f1');

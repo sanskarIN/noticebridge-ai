@@ -1315,9 +1315,18 @@ test('comparison workflow tracks selected PDFs and prevents exporting stale evid
   await expect(steps.locator('[aria-current="step"]')).toContainText('Review');
   await expect(page.getByRole('heading', { name: 'Turn extracted changes into checked evidence' }))
     .toBeVisible();
-  await expect(page.getByRole('link', { name: 'Ask about this comparison' })).toBeVisible();
+  const reviewActions = page.getByRole('navigation', { name: 'Choose what to review' });
+  const askAboutChanges = reviewActions.getByRole('link', { name: /^Ask about changes\b/ });
+  await expect(askAboutChanges).toBeVisible();
+  await expect(askAboutChanges).toHaveAttribute('href', '#chat-heading');
+  await askAboutChanges.focus();
+  await page.keyboard.press('Enter');
+  const comparisonChat = page.getByRole('heading', { name: 'Ask about this comparison' });
+  await expect(comparisonChat).toBeFocused();
 
   await page.getByRole('button', { name: 'Remove original notice' }).click();
+  await expect(reviewActions).toHaveCount(0);
+  await expect(comparisonChat).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Findings', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /Export evidence report/ })).toHaveCount(0);
   await expect(steps.locator('[aria-current="step"]')).toContainText('Choose PDFs');
