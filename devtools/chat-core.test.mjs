@@ -526,3 +526,94 @@ test('next-step Q&A excludes already reviewed findings without certifying author
   assert.match(answer.paragraphs.join(' '), /No source-backed checklist tasks/);
   assert.match(answer.paragraphs.join(' '), /does not prove verification is complete/);
 });
+
+test('explicit deadline comparison refuses a revised passage with an invalid page anchor', () => {
+  const item = {
+    ...finding({
+      id: 'f81', category: 'deadline',
+      original: 'Beacon Garden registration deadline: 9 April 2028.',
+    }),
+    revised: evidence('revised', 'Beacon Garden registration deadline: 21 April 2028.', 0),
+  };
+  const index = buildChatIndex(report([item]));
+  const answer = answerQuestion(index, 'Compare the original and revised registration deadline.');
+  assert.equal(answer.kind, 'no_evidence');
+  assert.deepEqual(answer.citations, []);
+  assert.doesNotMatch(answer.bullets.join(' '), /21 April 2028/);
+});
+
+test('original-role and finding-ID replies do not quote an uncitable revised fee', () => {
+  const item = {
+    ...finding({
+      id: 'f82', category: 'fee',
+      original: 'Ginkgo Walk application fee: INR 240.',
+      fieldChanges: [valueChange('amount', 'INR 240', 'INR 875')],
+    }),
+    revised: evidence('revised', 'Ginkgo Walk application fee: INR 875.', 1, { bbox: [40, 10, 20, 50] }),
+  };
+  const index = buildChatIndex(report([item]));
+  for (const question of ['What was the fee in the original notice?', 'Show finding f82']) {
+    const answer = answerQuestion(index, question);
+    assert.equal(answer.kind, 'findings');
+    assert.deepEqual(answer.citations.map(({ documentId, page }) => [documentId, page]), [['original', 1]]);
+    assert.match(answer.bullets.join(' '), /Partial source evidence/);
+    assert.doesNotMatch(JSON.stringify(answer), /INR 875/);
+  }
+});
+
+test('explicit fee comparison retains both exact cited passages when both are valid', () => {
+  const item = finding({
+    id: 'f83', category: 'fee',
+    original: 'Glass Orchard application fee: INR 360.',
+    revised: 'Glass Orchard application fee: INR 440.',
+  });
+  const index = buildChatIndex(report([item]));
+  const answer = answerQuestion(index, 'Compare the original and revised application fee.');
+  assert.equal(answer.kind, 'findings');
+  assert.deepEqual(answer.citations.map(({ documentId, page, text }) => [documentId, page, text]), [
+    ['original', 1, 'Glass Orchard application fee: INR 360.'],
+    ['revised', 1, 'Glass Orchard application fee: INR 440.'],
+  ]);
+});
+
+test('explicit comparison cannot use a one-citation budget, but single-role lookup can', () => {
+  const actual = finding({
+    id: 'f90', category: 'fee',
+    original: 'Snowglass application fee: INR 345.',
+    revised: 'Snowglass application fee: INR 425.',
+  });
+  const index = buildChatIndex(report([actual]));
+  for (const question of ['Compare the original and revised application fee.', 'Compare original and revised evidence for finding f90']) {
+    const answer = answerQuestion(index, question, { maxCitations: 1 });
+    assert.equal(answer.kind, 'no_evidence');
+    assert.deepEqual(answer.citations, []);
+    assert.match(answer.paragraphs.join(' '), /both notice pages/);
+  }
+  const single = answerQuestion(index, 'What was the fee in the original notice?', { maxCitations: 1 });
+  assert.equal(single.kind, 'findings');
+  assert.deepEqual(single.citations.map(c => c.documentId), ['original']);
+});
+
+test('odd citation budget never quotes another comparison whose pair would be truncated', () => {
+  const a = finding({
+    id: 'f91', category: 'fee', original: 'Application fee: INR 101.', revised: 'Application fee: INR 201.',
+    supporting: [evidence('original', 'Supplement: application fee code only.')],
+  });
+  const b = finding({
+    id: 'f92', category: 'fee', original: 'Application fee: INR 302.', revised: 'Application fee: INR 402.',
+  });
+  const index = buildChatIndex(report([a,b]));
+  const question = 'Compare the original and revised application fee.';
+  const full = answerQuestion(index, question);
+  assert.equal(full.findingIds.length, 2);
+  assert.equal(full.citations.length, 4);
+  const limited = answerQuestion(index, question, { maxCitations: 3 });
+  assert.equal(limited.kind, 'findings');
+  assert.equal(limited.findingIds.length, 1);
+  assert.equal(limited.bullets.length, 1);
+  assert.deepEqual(limited.citations.map(c => [c.findingId,c.documentId]), [
+    [limited.findingIds[0], 'original'], [limited.findingIds[0], 'revised'],
+  ]);
+  assert.match(limited.paragraphs.join(' '), /exceed the citation limit/);
+  assert.doesNotMatch(JSON.stringify(limited), /Supplement/);
+});
