@@ -430,3 +430,34 @@ test('backward column jumps split out-of-order text into separate passages', () 
   ];
   assert.deepEqual(linesFromTextItems(rows), ['Revised date 12 June', 'Original date 10 June']);
 });
+
+test('coordinated fee comparisons do not silently discard a requested type', async () => {
+  const f = await fixtures({
+    original: [[
+      { str: 'Application fee INR 100', hasEOL: true },
+      { str: 'Examination fee INR 200', hasEOL: true },
+    ], [{ str: 'Read the rest of the notice.', hasEOL: true }]],
+    revised: [[
+      { str: 'Application fee INR 150', hasEOL: true },
+      { str: 'Examination fee INR 250', hasEOL: true },
+    ], [{ str: 'Read the rest of the notice.', hasEOL: true }]],
+  });
+  const index = buildFullTextIndex(await buildBrowserSourceIndex(f.files, f.report, f.loader));
+  for (const question of [
+    'Compare application and examination fees',
+    'Compare application fee and examination fee',
+    'Compare examination or application fees',
+    'Compare application versus examination charges',
+  ]) {
+    const answer = answerFromFullText(index, question);
+    assert.equal(answer.status, 'incomplete', question);
+    assert.equal(answer.heading, 'Choose one fee type', question);
+    assert.deepEqual(answer.citations, [], question);
+  }
+
+  const oneType = answerFromFullText(index, 'Compare application fee in original and revised notices');
+  assert.equal(oneType.heading, 'Matching PDF text passages');
+  assert.deepEqual(oneType.citations.map(({ role, page, text }) => [role, page, text]), [
+    ['original', 1, 'Application fee INR 100'], ['revised', 1, 'Application fee INR 150'],
+  ]);
+});
