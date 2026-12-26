@@ -1,0 +1,83 @@
+/** One-document browser-local evidence search. No comparison report or backend. */
+import { parseIntent } from './intent.ts';
+import { extractStandaloneBrowserPdf, makeBrowserPdfLoader, SourceIndexError, type BrowserPdfLoader } from './pdfText.ts';
+import { answerFromFullText, buildFullTextIndex, type FullTextAnswer, type FullTextIndex } from './sourceAnswers.ts';
+import { MAX_QUESTION_LENGTH } from './types.ts';
+
+export type DocumentChatSource = Readonly<{
+  filename: string;
+  sha256: string;
+  totalPages: number;
+  pagesWithText: number;
+  pagesWithoutText: readonly number[];
+  limited: boolean;
+}>;
+
+export type DocumentChatAnswer = Omit<FullTextAnswer, 'citations'> & {
+  citations: readonly Readonly<{ filename: string; page: number; text: string; conditionContext?: readonly string[] }>[];
+};
+
+// Only the exact live source object authorizes its in-memory evidence.
+const indexes = new WeakMap<DocumentChatSource, FullTextIndex>();
+
+export async function loadDocumentChat(file: File, signal?: AbortSignal, loader?: BrowserPdfLoader): Promise<DocumentChatSource> {
+  if (signal?.aborted) throw new DOMException('Attachment cancelled', 'AbortError');
+  if (!/\.pdf$/iu.test(file.name)) throw new SourceIndexError('Choose a PDF file. Other document formats are not supported here.');
+  let result;
+  try {
+    result = await extractStandaloneBrowserPdf(file, loader ?? await makeBrowserPdfLoader(), signal);
+  } catch (error) {
+    if (signal?.aborted) throw new DOMException('Attachment cancelled', 'AbortError');
+    if (error instanceof SourceIndexError) throw error;
+    if (error instanceof Error && error.name === 'PasswordException') {
+      throw new SourceIndexError('The PDF is password-protected. Choose an unlocked copy.');
+    }
+    throw new SourceIndexError('This PDF could not be read. Try opening it in a PDF viewer or choose another copy.');
+  }
+  if (signal?.aborted) throw new DOMException('Attachment cancelled', 'AbortError');
+  const { coverage, passages, warnings } = result;
+  if (coverage.pagesWithText === 0) {
+    throw new SourceIndexError('No selectable text was found. Scans and image-only PDFs are not supported here.');
+  }
+  const limited = coverage.limitsReached || coverage.truncatedPassages > 0 || coverage.pagesWithoutText.length > 0;
+  const source = Object.freeze({
+    filename: coverage.filename, sha256: coverage.sha256, totalPages: coverage.totalPages,
+    pagesWithText: coverage.pagesWithText, pagesWithoutText: Object.freeze([...coverage.pagesWithoutText]), limited,
+  });
+  indexes.set(source, buildFullTextIndex({ passages, warnings, documents: [coverage], limited }));
+  return source;
+}
+
+export function releaseDocumentChat(source: DocumentChatSource | null | undefined): void {
+  if (source) indexes.delete(source);
+}
+
+export function answerDocumentChat(source: DocumentChatSource | null | undefined, question: string): DocumentChatAnswer {
+  const index = source && indexes.get(source);
+  const warning = 'This searches selectable PDF text. It cannot verify authenticity, interpret scans, or confirm that every page was readable.';
+  if (!index) return {
+    heading: 'Attach a PDF first',
+    sentences: ['Attach one PDF with selectable text, then ask your question again.'],
+    citations: [], status: 'not_found', warning,
+  };
+  const trimmed = question.trim();
+  if (trimmed.length < 2 || trimmed.length > MAX_QUESTION_LENGTH) return {
+    heading: 'Enter a question about your PDF',
+    sentences: ['Use a question between 2 and 500 characters.'],
+    citations: [], status: 'not_found', warning,
+  };
+  const intent = parseIntent(trimmed);
+  if (intent.comparisonRequested || intent.requestedRole || intent.findingId) return {
+    heading: 'This chat reads one PDF',
+    sentences: ['Use Compare for original and updated notices, changes, or comparison findings.'],
+    citations: [], status: 'incomplete', warning,
+  };
+  const answer = answerFromFullText(index, trimmed, 4);
+  const citations = answer.citations.map(({ filename, page, text, conditionContext }) =>
+    ({ filename, page, text, conditionContext }));
+  const sentences = citations.length === 0 ? answer.sentences : [
+    'These excerpts from your PDF may help answer the question. Open a page to check the wording in context.',
+    ...answer.sentences.slice(1),
+  ];
+  return { ...answer, citations, sentences, warning };
+}
