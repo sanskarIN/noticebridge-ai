@@ -128,6 +128,7 @@ async function requestComparison(
 }
 
 export default function App() {
+  const [sourceAnnouncement, setSourceAnnouncement] = useState({ message: '', sequence: 0 });
   const [original, setOriginal] = useState<File | null>(null);
   const [revised, setRevised] = useState<File | null>(null);
   const [report, setReport] = useState<Report | null>(null);
@@ -249,10 +250,20 @@ export default function App() {
     }));
   }
 
+  function announceSourceChange(message: string) {
+    setSourceAnnouncement(previous => ({ message, sequence: previous.sequence + 1 }));
+  }
+
   function setSource(role: DocumentRole, file: File | null) {
     if (file && (!file.name.toLowerCase().endsWith('.pdf') || !file.size || file.size > MAX_FILE_BYTES)) {
       rejectUpload(role, t.invalidFile);
       return;
+    }
+    const previous = role === 'original' ? original : revised;
+    if (!previous && !file) return;
+    if (previous) {
+      const label = role === 'original' ? t.original : t.revised;
+      announceSourceChange(`${label} ${file ? 'replaced' : 'removed'}. Run Compare again to review this selection.`);
     }
     // Only accepted changes invalidate findings derived from the selected pair.
     clearComparison();
@@ -267,6 +278,7 @@ export default function App() {
     // Invalidate the request and review before changing both sources.
     clearComparison();
     setUploadErrors({ original: '', revised: '' });
+    announceSourceChange('Original and updated notices swapped. Run Compare again to review this selection.');
     setOriginal(revised);
     setRevised(original);
     // OCR page selections belong to the PDF, not the upload-card position.
@@ -462,6 +474,11 @@ export default function App() {
           <p role="status" className="showcase-intro">Loading the fictional notices and evidence…</p>}
       </section>}
       {!SHOWCASE_ONLY && <section id="upload-notices" className="workspace" aria-label="PDF comparison workspace">
+        <div role="status" aria-label="PDF selection changes" aria-atomic="true">
+          {sourceAnnouncement.message && (
+            <p className="upload-readiness" key={sourceAnnouncement.sequence}>{sourceAnnouncement.message}</p>
+          )}
+        </div>
         <div className="section-heading"><h2>{t.comparisonHeading}</h2></div>
         <p className="workspace-guide">Put the earlier notice on the left and the newer one on the right.
           If you replace a file or change processing options, run the comparison again.</p>

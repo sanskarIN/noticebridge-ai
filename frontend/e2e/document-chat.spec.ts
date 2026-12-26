@@ -338,3 +338,42 @@ test('rejects unsupported or unreadable attachments without an answer', async ({
   await expect(draft).toHaveValue('What is the application fee?');
   await expect(page.getByRole('log', { name: 'Document questions and answers' }).getByRole('article')).toHaveCount(0);
 });
+
+
+test('PDF readiness clears only the stale reading warning and keeps the unsent draft', async ({ page }) => {
+  const name = 'ready-warning-fictional.pdf';
+  await page.addInitScript(filename => {
+    const read = File.prototype.arrayBuffer;
+    const w = window as Window & { releasePdfRead?: () => void };
+    File.prototype.arrayBuffer = function (this: File) {
+      if (this.name !== filename) return read.call(this);
+      return new Promise<ArrayBuffer>((resolve, reject) => {
+        w.releasePdfRead = () => {
+          File.prototype.arrayBuffer = read;
+          read.call(this).then(resolve, reject);
+        };
+      });
+    };
+  }, name);
+  await page.goto('/?view=document-chat');
+  const form = page.getByRole('form', { name: 'Document question' });
+  const draft = form.getByRole('textbox', { name: 'Your question' });
+  const log = page.getByRole('log', { name: 'Document questions and answers' });
+  const release = () => page.evaluate(() => (window as Window & { releasePdfRead?: () => void }).releasePdfRead?.());
+  await form.locator('input[type=file]').setInputFiles(documentFile(450, name));
+  try {
+    await expect.poll(() => page.evaluate(() => 'releasePdfRead' in window)).toBe(true);
+    await draft.fill('What is the application fee?');
+    await draft.press('Enter');
+    await expect(form.getByRole('alert')).toContainText('still being read');
+    await expect(log.getByRole('article')).toHaveCount(0);
+  } finally {
+    await release();
+  }
+  await expect(form.getByRole('status').filter({ hasText: 'pages have searchable text' })).toBeVisible();
+  await expect(form.getByRole('alert')).toHaveCount(0);
+  await expect(draft).toHaveValue('What is the application fee?');
+  await expect(log.getByRole('article')).toHaveCount(0);
+  await draft.press('Enter');
+  await expect(log.locator('blockquote')).toHaveText(['Application fee: Rs. 450']);
+});
