@@ -689,3 +689,53 @@ def test_citation_serialization_contains_exact_role_page_and_no_authentication()
     assert encoded["citations"][0]["page"] == 2
     assert encoded["citations"][0]["document_id"] == "original"
     assert encoded["authority_verified"] is False
+
+
+
+def test_closing_clock_relevance_does_not_answer_from_date_only_even_by_id():
+    for query in ("What is the closing time?", "What is the closing time in finding f1?"):
+        assert ask_report(_report(), query).status == "no_evidence"
+    assert ask_report(_report(), "Compare the deadlines").status == "report_match"
+
+
+def _report_with_clock(*, new="Registration closes at 6 p.m. IST.", support=(),
+                       status="confirmed_change"):
+    return _report([_finding(
+        old="Registration closes at 17:00 IST.", new=new,
+        changes=[_change("time", "17:00", "18:00")], support=support, status=status,
+    )])
+
+
+def test_closing_clock_role_and_comparison_require_printed_canonical_evidence():
+    report = _report_with_clock()
+    comparison = ask_report(report, "Compare the closing time")
+    assert [citation.role for citation in comparison.citations] == ["original", "revised"]
+    direct = ask_report(report, "What is the revised closing time in finding f1?")
+    assert [citation.role for citation in direct.citations] == ["revised"]
+    report = _report_with_clock(new="Deadline: 20 June 2026.")
+    assert ask_report(report, "Compare the closing time").status == "no_evidence"
+    assert ask_report(report, "What is the revised closing time?").status == "no_evidence"
+    fallback = ask_report(report, "What is the closing time?")
+    assert [citation.role for citation in fallback.citations] == ["original"]
+
+
+@pytest.mark.parametrize("quote", [
+    "Registration deadline: 20 June 2026. Help desk opens at 18:00.",
+    "Registration closes at 18:00 to 19:00.", "Registration closes at 19:00.",
+])
+def test_closing_clock_rejects_unrelated_or_ambiguous_values(quote):
+    assert ask_report(_report_with_clock(new=quote),
+                      "What is the revised closing time?").status == "no_evidence"
+
+
+def test_closing_clock_quotes_recorded_context_or_abstains_atomically():
+    condition = _evidence("revised", "The cutoff applies only if the board approves.", page=2)
+    report = _report_with_clock(support=(condition,))
+    question = "What is the revised closing time?"
+    result = ask_report(report, question)
+    assert [citation.role for citation in result.citations] == ["revised", "revised"]
+    assert ask_report(report, question, max_sources=1).status == "no_evidence"
+    assert ask_report(_report_with_clock(status="contradiction"), question).status == "no_evidence"
+    apprentice = _evidence("revised", "Apprentice applications are reviewed separately.", page=2)
+    assert ask_report(_report_with_clock(support=(apprentice,)),
+                      "What is the revised apprentice closing time?").status == "no_evidence"
