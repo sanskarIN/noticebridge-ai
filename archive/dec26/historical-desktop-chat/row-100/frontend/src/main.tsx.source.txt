@@ -1,0 +1,20 @@
+import React from 'react';
+import ReactDOM from 'react-dom/client';
+import App from './App';
+import BatchReview from './BatchReview';
+import { DESKTOP_ONLY } from './desktopSession';
+import './styles.css';
+import './reviewWorkspace.css';
+
+const view = new URLSearchParams(window.location.search).get('view');
+const showcaseOnly = import.meta.env.MODE === 'showcase';
+const DocumentChatWorkspace = React.lazy(() => import('./DocumentChatWorkspace'));
+
+ReactDOM.createRoot(document.getElementById('root')!).render(
+  <React.StrictMode>
+    {view === 'batch' ? <BatchReview /> : showcaseOnly || view === 'compare' ? <App /> :
+      <React.Suspense fallback={<main role="status">Opening document chat…</main>}>
+        <DocumentChatWorkspace sameTabOnly={DESKTOP_ONLY} />
+      </React.Suspense>}
+  </React.StrictMode>
+);
