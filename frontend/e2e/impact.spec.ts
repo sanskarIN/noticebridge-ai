@@ -51,7 +51,7 @@ test('renders first-class examination-date impact with source references', async
     });
   });
 
-  await page.goto('/');
+  await page.goto('/?view=compare');
   await page.locator('#original').setInputFiles({
     name: 'old.pdf', mimeType: 'application/pdf', buffer: placeholderPdf,
   });

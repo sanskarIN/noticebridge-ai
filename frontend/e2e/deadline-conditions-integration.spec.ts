@@ -10,7 +10,7 @@ test('comparison report and full PDF mode preserve the same local deadline condi
     revised: [`Application deadline: ${dates.revised}.`, condition],
   };
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/');
+  await page.goto('/?view=compare');
   for (const role of ['original', 'revised'] as const) {
     await page.locator('#' + role).setInputFiles({
       name: role + '-integration.pdf', mimeType: 'application/pdf', buffer: feePdf(fixture, role),
