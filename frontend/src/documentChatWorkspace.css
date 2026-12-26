@@ -254,6 +254,21 @@
   .document-chat-title p { max-inline-size: 32ch; }
   .document-chat-composer { padding-inline: .5rem; }
   .document-chat-attachment { gap: .35rem; }
+  .app-shell.document-chat-app > .workspace-footer {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: .15rem;
+    padding: .35rem .75rem;
+    font-size: .8rem;
+    line-height: 1.35;
+  }
+  .app-shell.document-chat-app .workspace-footer-links { gap: 0 .6rem; }
+  .app-shell.document-chat-app .workspace-footer-links a {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 2rem;
+  }
+  .document-chat-thread { scroll-padding-block-end: .5rem; }
 }
 @media (forced-colors: active) {
   .document-chat-send { border-color: ButtonText; }

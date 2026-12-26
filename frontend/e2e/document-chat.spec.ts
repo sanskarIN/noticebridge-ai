@@ -130,6 +130,25 @@ test('the empty composer is compact and keyboard-ready, then stays below the rea
 
   await page.setViewportSize({ width: 320, height: 720 });
   await expect(log.getByText('Application fee: Rs. 450', { exact: true })).toBeVisible();
+  const footer = page.getByRole('contentinfo');
+  await expect(footer.getByText('Searches PDF text on this device. No trained model or OCR.')).toBeVisible();
+  const links = footer.getByRole('navigation', { name: 'Site information' }).getByRole('link');
+  await expect(links).toHaveCount(3);
+  const footerRect = await footer.boundingBox();
+  if (!footerRect) throw new Error('Expected the mobile privacy footer');
+  expect(footerRect.height).toBeLessThan(110);
+  for (const link of await links.all()) {
+    const rect = await link.boundingBox();
+    if (!rect) throw new Error('Expected each policy link to remain visible');
+    expect(rect.height).toBeGreaterThanOrEqual(32);
+  }
+  const caveat = log.getByText('These excerpts from your PDF may help answer the question. Open a page to check the wording in context.');
+  await caveat.scrollIntoViewIfNeeded();
+  await expect(caveat).toBeInViewport({ ratio: 1 });
+  const caveatRect = await caveat.boundingBox();
+  const mobileComposerRect = await composer.boundingBox();
+  if (!caveatRect || !mobileComposerRect) throw new Error('Expected a readable caveat above the composer');
+  expect(caveatRect.y + caveatRect.height).toBeLessThanOrEqual(mobileComposerRect.y + 1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
   await send.scrollIntoViewIfNeeded();
   await expect(send).toBeInViewport({ ratio: 1 });
@@ -219,20 +238,7 @@ test('keyboard attachment and real local single-PDF answer can open a literal pa
   await expect(open).toBeEnabled();
 });
 
-test('same-name pending replacement cannot revive stale citations after the new PDF is read', async ({ page, context, baseURL }) => {
-  const calls = unexpectedDocumentRequests(context, baseURL);
-  await page.goto('/');
-  const form = page.getByRole('form', { name: 'Document question' });
-  const input = form.locator('input[type=file]');
-  const question = form.getByRole('textbox', { name: 'Your question' });
-  const log = page.getByRole('log', { name: 'Document questions and answers' });
-  const ready = form.getByRole('status').filter({ hasText: 'pages have searchable text' });
-  await input.setInputFiles(documentFile(100, 'same-name.pdf'));
-  await expect(ready).toBeVisible();
-  await question.fill('What is the application fee?');
-  await question.press('Enter');
-  await expect(log.locator('blockquote')).toHaveText(['Application fee: Rs. 100']);
-
+async function delayNextDocumentRead(page: Page) {
   // Delay only the next real File read. The native File is then passed back
   // to PDF.js unchanged. No worker result, backend response or quote is mocked.
   await page.evaluate(() => {
@@ -249,6 +255,50 @@ test('same-name pending replacement cannot revive stale citations after the new 
       return original.call(this);
     }});
   });
+}
+
+test('reading completion clears the obsolete wait warning without sending the draft', async ({ page, context, baseURL }) => {
+  const calls = unexpectedDocumentRequests(context, baseURL);
+  await page.goto('/');
+  const form = page.getByRole('form', { name: 'Document question' });
+  const question = form.getByRole('textbox', { name: 'Your question' });
+  const log = page.getByRole('log', { name: 'Document questions and answers' });
+  const alert = form.getByRole('alert');
+  await delayNextDocumentRead(page);
+  await form.locator('input[type=file]').setInputFiles(documentFile(200, 'same-name.pdf'));
+  await expect(form.getByRole('status')).toContainText('Reading this PDF');
+  await expect.poll(() => page.evaluate(() => Boolean((window as Window & {
+    releaseNoticeBridgeTestRead?: () => void;
+  }).releaseNoticeBridgeTestRead))).toBe(true);
+  await question.fill('What is the application fee?');
+  await question.press('Enter');
+  await expect(alert).toContainText('still being read');
+  await expect(log.getByRole('article')).toHaveCount(0);
+  await page.evaluate(() => (window as Window & { releaseNoticeBridgeTestRead?: () => void }).releaseNoticeBridgeTestRead?.());
+  await expect(form.getByRole('status')).toContainText('pages have searchable text');
+  await expect(alert).toHaveCount(0);
+  await expect(question).toHaveValue('What is the application fee?');
+  await expect(log.getByRole('article')).toHaveCount(0);
+  await question.press('Enter');
+  await expect(log.locator('blockquote')).toHaveText(['Application fee: Rs. 200']);
+  expect(calls).toEqual([]);
+});
+
+test('same-name pending replacement cannot revive stale citations after the new PDF is read', async ({ page, context, baseURL }) => {
+  const calls = unexpectedDocumentRequests(context, baseURL);
+  await page.goto('/');
+  const form = page.getByRole('form', { name: 'Document question' });
+  const input = form.locator('input[type=file]');
+  const question = form.getByRole('textbox', { name: 'Your question' });
+  const log = page.getByRole('log', { name: 'Document questions and answers' });
+  const ready = form.getByRole('status').filter({ hasText: 'pages have searchable text' });
+  await input.setInputFiles(documentFile(100, 'same-name.pdf'));
+  await expect(ready).toBeVisible();
+  await question.fill('What is the application fee?');
+  await question.press('Enter');
+  await expect(log.locator('blockquote')).toHaveText(['Application fee: Rs. 100']);
+
+  await delayNextDocumentRead(page);
   await input.setInputFiles(documentFile(200, 'same-name.pdf'));
   await expect(form.getByRole('status')).toContainText('Reading this PDF');
   await expect(log.getByRole('article')).toHaveCount(0);
