@@ -246,3 +246,46 @@
   border: 1px solid var(--control-line);
 }
 .app-shell.conversation-shell .live-compare-header .showcase-actions .primary-button:hover:not(:disabled) { background: var(--panel); }
+/* Keep every link and the native Appearance disclosure in the same keyboard order. */
+@media (max-width: 35rem) {
+  .app-shell.conversation-shell .topbar { gap: .25rem; padding-block: .5rem; }
+  .conversation-shell .topbar .brand { gap: .55rem; }
+  .conversation-shell .topbar .brand-mark { inline-size: 2.125rem; block-size: 2.125rem; }
+  .conversation-shell .top-links {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .125rem .5rem;
+    align-items: start;
+  }
+  .conversation-shell .top-links > a {
+    display: flex;
+    align-items: center;
+    min-block-size: 2.75rem;
+    margin-inline: 0;
+    padding: .2rem .3rem;
+  }
+  .conversation-shell .top-links > .workspace-theme > summary {
+    min-block-size: 2.75rem;
+    padding: .64rem .3rem;
+  }
+  .conversation-shell .top-links > .workspace-theme[open] { grid-column: 1 / -1; }
+}
+
+.conversation-shell .chat-sources ol {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+}
+.conversation-shell .chat-sources li { min-inline-size: 0; }
+.conversation-shell .chat-citation {
+  display: flex;
+  flex-direction: column;
+  block-size: 100%;
+  padding: .65rem .75rem;
+}
+.conversation-shell .chat-citation .chat-source-file { margin-block: .25rem; }
+.conversation-shell .chat-citation blockquote { margin-block: .35rem .6rem; }
+.conversation-shell .chat-citation .source-button {
+  align-self: flex-start;
+  margin-block-start: auto;
+  min-block-size: 2.75rem;
+  max-inline-size: 100%;
+}

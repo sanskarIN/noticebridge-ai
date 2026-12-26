@@ -104,6 +104,22 @@ test('desktop demo presents the sample and comparison action without scrolling',
   await page.screenshot({ path: visualDir + '/opening-desktop.png', animations: 'disabled' });
   await page.setViewportSize({ width: 320, height: 720 });
   await expect(sample).toBeVisible();
+  const header = page.getByRole('banner');
+  const compactNav = header.getByRole('navigation', { name: 'Primary navigation' });
+  const bounds = await header.boundingBox();
+  expect(bounds?.height ?? Infinity).toBeLessThanOrEqual(160);
+  const links = compactNav.getByRole('link');
+  await expect(links).toHaveCount(3);
+  for (const link of await links.all()) {
+    await expect(link).toBeVisible();
+    expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+  }
+  const appearance = compactNav.getByText('Appearance', { exact: true });
+  await appearance.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByLabel('Workspace theme')).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.getByLabel('Workspace theme')).toBeHidden();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
   await page.screenshot({ path: visualDir + '/opening-mobile.png', animations: 'disabled' });
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -146,6 +162,18 @@ test('paper workspace carries the design through findings, PDF evidence, and rep
   const visualDir = 'test-results/noticebridge-visual-review';
   await mkdir(visualDir, { recursive: true });
   await expect(page.getByRole('log')).toContainText('Referenced source passages');
+  const sourceCards = page.locator('.chat-sources .chat-citation');
+  await expect(sourceCards).toHaveCount(4);
+  await expect(sourceCards.nth(2)).toContainText('19 December 2026');
+  await expect(sourceCards.nth(3)).toContainText('13 December 2026');
+  const first = await sourceCards.nth(0).boundingBox();
+  const second = await sourceCards.nth(1).boundingBox();
+  expect(first && second && Math.abs(first.y - second.y) <= 1 && second.x > first.x).toBe(true);
+  await page.setViewportSize({ width: 320, height: 720 });
+  const firstMobile = await sourceCards.nth(0).boundingBox();
+  const secondMobile = await sourceCards.nth(1).boundingBox();
+  expect(firstMobile && secondMobile && Math.abs(firstMobile.x - secondMobile.x) <= 1 && secondMobile.y > firstMobile.y).toBe(true);
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.locator('.chat-workbench').screenshot({ path: visualDir + '/fictional-chat.png', animations: 'disabled' });
   await page.setViewportSize({ width: 1280, height: 900 });
   const openingAbout = page.waitForEvent('popup');
