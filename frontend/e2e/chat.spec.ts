@@ -156,14 +156,14 @@ test.describe('Evidence-first document question answering', () => {
     const log = page.getByRole('log', { name: 'Local PDF text questions' });
     await expect(log).toContainText('Matching excerpts are shown from only one document');
     await expect(log.getByRole('listitem')).toHaveCount(1);
-    await expect(log.getByRole('listitem').first()).toContainText('Original ┬╖ Page 1');
+    await expect(log.getByRole('listitem').first()).toContainText('Original \u00b7 Page 1');
     await expect(log.getByRole('listitem').first()).toContainText('500');
 
     await input.fill('Compare application fee');
     await page.getByRole('button', { name: 'Search text' }).click();
     const second = log.getByRole('article').last();
-    await expect(second).toContainText('Original ┬╖ Page 1');
-    await expect(second).toContainText('Revised ┬╖ Page 1');
+    await expect(second).toContainText('Original \u00b7 Page 1');
+    await expect(second).toContainText('Revised \u00b7 Page 1');
 
     const pending = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Export text Q&A (JSON)' }).click();
