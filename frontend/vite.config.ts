@@ -1,5 +1,4 @@
-import { basename } from 'node:path';
-import { defineConfig, type HtmlTagDescriptor } from 'vite';
+import { defineConfig, loadEnv, type HtmlTagDescriptor } from 'vite';
 import react from '@vitejs/plugin-react';
 import { publicationMetadata, publicPreviewFields } from './public-metadata.ts';
 
@@ -11,8 +10,11 @@ export default defineConfig(({ mode }) => ({
       // Only a specifically configured showcase BUILD may be indexed. The
       // dev server must not become indexable even if run with showcase mode.
       const publishMode = context.server ? 'development' : mode;
-      const policy = publicationMetadata(publishMode, basename(context.filename),
-        process.env.NOTICEBRIDGE_PUBLIC_SHOWCASE_URL);
+      const filename = context.filename.split(/[/\\]/u).at(-1) ?? '';
+      const publishBase = publishMode === 'showcase'
+        ? loadEnv(mode, '.', 'NOTICEBRIDGE_PUBLIC_SHOWCASE_URL').NOTICEBRIDGE_PUBLIC_SHOWCASE_URL
+        : undefined;
+      const policy = publicationMetadata(publishMode, filename, publishBase);
       const tags: HtmlTagDescriptor[] = [
         { tag: 'meta', attrs: { name: 'robots', content: policy.robots } },
       ];
