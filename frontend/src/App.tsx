@@ -139,6 +139,7 @@ export default function App() {
   });
   const [enableSemantic, setEnableSemantic] = useState(false);
   const [error, setError] = useState('');
+  const [uploadErrors, setUploadErrors] = useState<Record<DocumentRole, string>>({ original: '', revised: '' });
   const [dragTarget, setDragTarget] = useState<DocumentRole | null>(null);
   const [checked, setChecked] = useState<ReadonlySet<string>>(() => new Set());
   const [activePreview, setPreview] = useState<Preview[] | null>(null);
@@ -226,14 +227,24 @@ export default function App() {
     setError('Comparison canceled in this browser. Server processing may continue; selected PDFs remain available.');
   }
 
+  function rejectUpload(role: DocumentRole, message: string) {
+    const selected = role === 'original' ? original : revised;
+    const label = role === 'original' ? t.original : t.revised;
+    setUploadErrors(errors => ({
+      ...errors,
+      [role]: `${label}: ${message}${selected ? ' Previous selection kept.' : ''}`,
+    }));
+  }
+
   function setSource(role: DocumentRole, file: File | null) {
-    clearComparison();
-    setOcrPages(pages => ({ ...pages, [role]: '' }));
     if (file && (!file.name.toLowerCase().endsWith('.pdf') || !file.size || file.size > MAX_FILE_BYTES)) {
-      setError(t.invalidFile);
-      if (role === 'original') setOriginal(null); else setRevised(null);
+      rejectUpload(role, t.invalidFile);
       return;
     }
+    // Only accepted changes invalidate findings derived from the selected pair.
+    clearComparison();
+    setUploadErrors(errors => ({ ...errors, [role]: '' }));
+    setOcrPages(pages => ({ ...pages, [role]: '' }));
     if (role === 'original') setOriginal(file); else setRevised(file);
   }
 
@@ -242,6 +253,7 @@ export default function App() {
     // The meaning of every existing finding changes when the PDF roles flip.
     // Invalidate the request and review before changing both sources.
     clearComparison();
+    setUploadErrors({ original: '', revised: '' });
     setOriginal(revised);
     setRevised(original);
     // OCR page selections belong to the PDF, not the upload-card position.
@@ -251,7 +263,7 @@ export default function App() {
   function onDropSource(role: DocumentRole, files: FileList) {
     setDragTarget(null);
     if (files.length !== 1) {
-      setError('Drop exactly one PDF into each notice card.');
+      rejectUpload(role, 'Drop exactly one PDF into each notice card.');
       return;
     }
     setSource(role, files[0]);
@@ -373,6 +385,7 @@ export default function App() {
       const { loadShowcase } = await import('./showcase/load');
       const fixture = loadShowcase();
       signal.throwIfAborted();
+      setUploadErrors({ original: '', revised: '' });
       setOriginal(fixture.original);
       setRevised(fixture.revised);
       setEnableOcr(false);
@@ -483,12 +496,16 @@ export default function App() {
                       file ? t.replaceFile : t.browseFile}
                   </span>
                   <input id={id} type="file" accept=".pdf,application/pdf"
-                    aria-describedby={`${id}-upload-help`} onChange={event => {
+                    aria-describedby={`${id}-upload-help${uploadErrors[id] ? ` ${id}-upload-error` : ''}`}
+                    aria-invalid={Boolean(uploadErrors[id]) || undefined} onChange={event => {
                       const selected = event.currentTarget.files?.[0];
                       event.currentTarget.value = '';
                       if (selected) setSource(id, selected);
                     }} />
                 </label>
+                {uploadErrors[id] && <p id={`${id}-upload-error`} role="alert" className="error-banner">
+                  {uploadErrors[id]}
+                </p>}
                 <div className="upload-file-toolbar" id={`${id}-upload-help`}>
                   {file ? <>
                     <span className="upload-file-ready" role="status">

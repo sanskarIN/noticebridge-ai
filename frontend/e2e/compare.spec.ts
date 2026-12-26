@@ -1467,8 +1467,54 @@ test('dragging a PDF uses the same validation path and never preserves stale com
 
   await dispatchPdfDrop('wrong.txt', originalPdf.toString('base64'));
   await expect(page.getByRole('alert')).toContainText('Choose a nonempty PDF');
-  await expect(page.locator('.upload-detail').first()).toContainText('Select a PDF');
-  await expect(page.getByRole('button', { name: /Compare documents/ })).toBeDisabled();
+  await expect(page.locator('.upload-detail').first()).toHaveText('replacement.pdf');
+  await expect(page.getByRole('button', { name: /Compare documents/ })).toBeEnabled();
+});
+
+test('rejecting a replacement preserves current findings and manual review', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await addSources(page);
+  await page.getByRole('button', { name: /Compare documents/ }).click();
+  await expect(page.locator('.finding')).toHaveCount(1);
+  const reviewed = page.locator('.finding .checklist-item input').first();
+  await reviewed.check();
+
+  const input = page.locator('#original');
+  const slot = page.locator('.upload-slot').filter({ has: input });
+  await input.setInputFiles({
+    name: 'unsupported.txt', mimeType: 'text/plain', buffer: Buffer.from('Not a notice.'),
+  });
+  await expect(slot.locator('.upload-detail')).toHaveText('original.pdf');
+  await expect(slot.getByRole('alert')).toHaveText(/Choose a nonempty PDF up to 10 MiB.*Previous selection kept/);
+  await expect(input).toHaveAccessibleDescription(/Choose a nonempty PDF up to 10 MiB/);
+  await expect(reviewed).toBeChecked();
+
+  await input.setInputFiles({ name: 'accepted.pdf', mimeType: 'application/pdf', buffer: originalPdf });
+  await expect(slot.getByRole('alert')).toHaveCount(0);
+  await expect(slot.locator('.upload-detail')).toHaveText('accepted.pdf');
+  await expect(page.locator('.results')).toHaveCount(0);
+});
+
+test('rejecting a multi-file drop preserves both selected PDFs and their findings', async ({ page }) => {
+  await addSources(page);
+  await page.getByRole('button', { name: /Compare documents/ }).click();
+  await expect(page.locator('.finding')).toHaveCount(1);
+  const input = page.locator('#revised');
+  const slot = page.locator('.upload-slot').filter({ has: input });
+  const drop = await page.evaluateHandle(() => {
+    const transfer = new DataTransfer();
+    for (const name of ['one.pdf', 'two.pdf']) {
+      transfer.items.add(new File(['Fictional fixture'], name, { type: 'application/pdf' }));
+    }
+    return transfer;
+  });
+  await slot.locator('.upload-card').dispatchEvent('drop', { dataTransfer: drop });
+  await drop.dispose();
+
+  await expect(slot.getByRole('alert')).toHaveText(/Drop exactly one PDF.*Previous selection kept/);
+  await expect(input).toHaveAccessibleDescription(/Drop exactly one PDF/);
+  await expect(page.locator('.upload-detail')).toHaveText(['original.pdf', 'revised.pdf']);
+  await expect(page.locator('.finding')).toHaveCount(1);
 });
 
 test('swap control remains usable on a 320px viewport without horizontal overflow', async ({ page }) => {
