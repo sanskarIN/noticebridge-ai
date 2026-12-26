@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import type { DocumentRole, Evidence, Report } from './comparison';
 import FullTextWorkbench from './FullTextWorkbench';
+import PdfOverviewCard, { type PdfOverviewRequest } from './PdfOverview';
+import { OVERVIEW_QUESTION, parseOverviewQuestion } from './chat/pdfOverview.ts';
 import { answerQuestion } from './chat/answers.ts';
 import { buildChatIndex } from './chat/index.ts';
 import { suggestedQuestions } from './chat/suggestions.ts';
@@ -23,10 +25,12 @@ export default function ChatWorkbench({ report, checked, onOpen, sourceFilesAvai
   const index = useMemo(() => buildChatIndex(report), [report]);
   const suggestions = useMemo(() => suggestedQuestions(report), [report]);
   const [question, setQuestion] = useState('');
+  const [overview, setOverview] = useState<PdfOverviewRequest | null>(null);
+  const overviewId = useRef(0);
   const [history, setHistory] = useState<ChatExchange[]>([]);
   const [notice, setNotice] = useState('');
   const inputRef = useRef<HTMLTextAreaElement>(null);
-  const answerRef = useRef<HTMLDivElement>(null);
+  const latestAnswerRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const idRef = useRef(0);
   const restoreVersionRef = useRef(0);
@@ -39,6 +43,7 @@ export default function ChatWorkbench({ report, checked, onOpen, sourceFilesAvai
     restoreVersionRef.current += 1;
     setQuestion('');
     setHistory([]);
+    setOverview(null);
     setNotice('');
     idRef.current = 0;
   }, [report]);
@@ -52,6 +57,13 @@ export default function ChatWorkbench({ report, checked, onOpen, sourceFilesAvai
     }
     // A new question wins over an older, in-flight transcript import.
     restoreVersionRef.current += 1;
+    if (parseOverviewQuestion(trimmed)) {
+      setOverview({ id: ++overviewId.current, question: trimmed });
+      setQuestion('');
+      setNotice('');
+      return;
+    }
+    setOverview(null);
     const previous = history.at(-1) ?? null;
     const answer = answerQuestion(index, trimmed, { previous, reviewed: checked });
     idRef.current += 1;
@@ -100,6 +112,7 @@ export default function ChatWorkbench({ report, checked, onOpen, sourceFilesAvai
       const restored = await restoreChatFile(sourceReport, file);
       if (token !== restoreVersionRef.current || activeReportRef.current !== sourceReport) return;
       setHistory(restored.history);
+      setOverview(null);
       idRef.current = restored.restoredExchangeCount;
       setNotice(restored.warnings.join(' '));
       inputRef.current?.focus();
@@ -112,6 +125,7 @@ export default function ChatWorkbench({ report, checked, onOpen, sourceFilesAvai
   function clearHistory() {
     restoreVersionRef.current += 1;
     setHistory([]);
+    setOverview(null);
     setNotice('');
     inputRef.current?.focus();
   }
@@ -120,36 +134,55 @@ export default function ChatWorkbench({ report, checked, onOpen, sourceFilesAvai
     <div className="chat-header">
       <div>
         <h3 id="chat-heading" tabIndex={-1}>Ask about this comparison</h3>
-        <p>Ask what changed. Answers use recorded findings and point back to PDF pages.</p>
+        <p>See answers alongside the source passages they use.</p>
       </div>
-      <span className="chat-local-label">Local · No model call</span>
+      <span className="chat-local-label">Runs on this device</span>
     </div>
-    <p className="chat-boundary">
-      This is report-grounded Q&amp;A, not a chat with the complete PDF. It cannot answer from
-      unchanged or unreadable text. A referenced finding is not an official verification.
+    <p className="chat-boundary" id="chat-scope">
+      Ask what changed in this comparison. For a PDF topic, we look at the opening pages of the notice you choose.
+      {sourceFilesAvailable && original && revised && <>
+        {' '}For details not covered by the comparison, <a href="#fulltext-qa-heading">search the PDFs</a>.
+      </>}
     </p>
     {index.limited && <p className="chat-index-warning" role="status">
       This report exceeds the interactive search limit. {index.omittedFindings} later
       finding(s) were not indexed; use the complete findings list for them.
     </p>}
-    <div className="chat-suggestions" aria-label="Suggested questions">
-      {suggestions.map(suggestion => <button type="button" className="chat-suggestion"
-        key={suggestion} onClick={() => ask(suggestion)}>{suggestion}</button>)}
+    <div className="chat-prompt-tray">
+      <p id="chat-suggestions-heading">Try a question</p>
+      <div className="chat-suggestions" role="group" aria-labelledby="chat-suggestions-heading">
+        {[OVERVIEW_QUESTION, ...suggestions].map(suggestion => <button type="button" className="chat-suggestion"
+          key={suggestion} onClick={() => ask(suggestion)}>{suggestion}</button>)}
+      </div>
     </div>
-    {history.length > 0 && <div className="chat-history" ref={answerRef} role="log"
+    {history.length > 0 && <div className="chat-history" role="log"
       aria-label="Questions and evidence-grounded answers" aria-live="polite" aria-relevant="additions">
-      {history.map(exchange => <div className="chat-exchange" key={exchange.id}>
+      {history.map((exchange, index) => <div className="chat-exchange" key={exchange.id}
+        ref={index === history.length - 1 ? latestAnswerRef : undefined}
+        tabIndex={index === history.length - 1 ? -1 : undefined}>
         <p className="chat-user-question"><strong>Question:</strong> {exchange.question}</p>
         <AnswerCard answer={exchange.answer} onOpen={onOpen}
           sourceFilesAvailable={sourceFilesAvailable} />
+        {index === history.length - 1 && exchange.answer.kind === 'no_evidence' && (
+          <div className="chat-recovery">
+            <p>This answer does not tell you whether the detail is missing from the notices.</p>
+            {sourceFilesAvailable && original && revised ? <>
+              <p>Looking for an unchanged detail? Search both PDFs for words in the notice.
+                This searches selectable text only, not images or scans.</p>
+              <a href="#fulltext-qa-heading">Search the PDFs</a>
+            </> : <p>Attach both PDFs to search their text for an unchanged detail.</p>}
+          </div>
+        )}
       </div>)}
     </div>}
+    {overview && <PdfOverviewCard key={overview.id} request={overview} report={report}
+      original={original} revised={revised} onOpenPage={onOpenPage} />}
     <form className="chat-input-form" onSubmit={onSubmit}>
       <label htmlFor="noticebridge-chat-question">Your question</label>
       <textarea id="noticebridge-chat-question" ref={inputRef} rows={2}
         placeholder="Example: Which registration deadlines changed?"
         value={question} maxLength={MAX_QUESTION_LENGTH} onChange={event => setQuestion(event.target.value)}
-        onKeyDown={onQuestionKeyDown} aria-describedby="chat-help chat-length" />
+        onKeyDown={onQuestionKeyDown} aria-describedby="chat-scope chat-help chat-length" />
       <div className="chat-controls">
         <span id="chat-help">Enter to ask · Shift+Enter for a new line</span>
         <span id="chat-length" className="chat-length">{question.length}/{MAX_QUESTION_LENGTH}</span>
@@ -157,23 +190,19 @@ export default function ChatWorkbench({ report, checked, onOpen, sourceFilesAvai
       </div>
       {notice && <p role="alert" className="chat-warning">{notice}</p>}
     </form>
-    {history.length > 0 && <>
-      <div className="chat-actions">
-        <button className="review-button" type="button" onClick={() => saveHistory('evidence')}>
-          Export chat evidence (JSON)
-        </button>
+    {history.length > 0 && <div className="chat-actions">
+      <button className="review-button" type="button" onClick={() => latestAnswerRef.current?.focus()}>
+        Go to latest comparison answer
+      </button>
+      <button className="review-button" type="button" onClick={() => saveHistory('evidence')}>Export chat evidence (JSON)</button>
         <button className="review-button" type="button" onClick={() => saveHistory('questions')}
-          aria-describedby="chat-questions-export-note">
-          Export questions for restore (JSON)
-        </button>
-        <button className="review-button" type="button" onClick={clearHistory}>Clear conversation</button>
-      </div>
-      <p id="chat-questions-export-note" className="chat-boundary">
-        Questions export downloads your typed questions and the comparison filenames and fingerprints,
-        but no generated answers, source quotations, citations or PDF files. Keep the download private
-        if those details are sensitive. Clear conversation does not delete downloaded files.
-      </p>
-    </>}
+          aria-describedby="chat-questions-export-note">Export questions for restore (JSON)</button>
+        <p id="chat-questions-export-note" className="chat-boundary">
+          This includes your questions, comparison filenames and fingerprints, not answers, source quotations, citations or PDFs.
+          Keep the download private if those details are sensitive. Clearing chat does not delete downloads.
+        </p>
+      <button className="review-button" type="button" onClick={clearHistory}>Clear conversation</button>
+    </div>}
     <div className="chat-restore">
       <label htmlFor="noticebridge-chat-restore">Restore your local chat export (JSON)</label>
       <input id="noticebridge-chat-restore" type="file" accept=".json,application/json"
@@ -195,10 +224,11 @@ function AnswerCard({ answer, onOpen, sourceFilesAvailable }: {
 }) {
   return <div className="chat-answer">
     <h4>{answer.heading}</h4>
-    {answer.paragraphs.map((paragraph, index) => <p key={index}>{paragraph}</p>)}
+    {answer.kind !== 'findings' && answer.paragraphs.map((paragraph, index) => <p key={index}>{paragraph}</p>)}
     {answer.bullets.length > 0 && <ul className="chat-answer-points">
       {answer.bullets.map((bullet, index) => <li key={index}>{bullet}</li>)}
     </ul>}
+    {answer.kind === 'findings' && answer.paragraphs.map((paragraph, index) => <p key={index}>{paragraph}</p>)}
     {answer.citations.length > 0 && <div className="chat-sources">
       <h5>Referenced source passages</h5>
       <ol>{answer.citations.map(citation => <li key={citation.id}>
@@ -206,7 +236,9 @@ function AnswerCard({ answer, onOpen, sourceFilesAvailable }: {
           sourceFilesAvailable={sourceFilesAvailable} />
       </li>)}</ol>
     </div>}
-    <p className="chat-limitation"><strong>Verify:</strong> {answer.limitation}</p>
+    {answer.limitation && <p className="chat-limitation">
+      {answer.citations.length > 0 && <strong>Verify against the notice: </strong>}{answer.limitation}
+    </p>}
   </div>;
 }
 
@@ -215,14 +247,16 @@ function CitationCard({ citation, onOpen, sourceFilesAvailable }: {
   onOpen: (evidence: Evidence) => void;
   sourceFilesAvailable: boolean;
 }) {
+  const sourceId = useId();
   return <div className="chat-citation">
     <div className="chat-citation-head">
-      <strong>{citation.documentId === 'original' ? 'Original' : 'Revised'} · Page {citation.page}</strong>
-      <span>{citation.findingId} · {citation.method === 'ocr' ? 'OCR (review transcription)' : 'Extracted text'}</span>
+      <strong id={sourceId + "-page"}>{citation.documentId === 'original' ? 'Original' : 'Revised'} · Page {citation.page}</strong>
+      <span id={sourceId + "-finding"}>{citation.findingId} · {citation.method === 'ocr' ? 'OCR (review transcription)' : 'Extracted text'}</span>
     </div>
-    <p className="chat-source-file" title={citation.filename}>{citation.filename}</p>
+    <p id={sourceId + "-file"} className="chat-source-file" title={citation.filename}>{citation.filename}</p>
     <blockquote>{citation.text}</blockquote>
     <button type="button" className="source-button" disabled={!sourceFilesAvailable}
+      aria-describedby={sourceId + "-page " + sourceId + "-file " + sourceId + "-finding"}
       onClick={() => onOpen(citation.evidence)}>
       {sourceFilesAvailable ? 'Open cited PDF page' : 'PDF source not attached'}
     </button>

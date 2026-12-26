@@ -14,7 +14,7 @@ test('static showcase opens the evidence and exports a labeled report without an
   await expect(example).toContainText('Moved 6 days earlier');
   await expect(example.locator('time')).toHaveText(['19 December 2026', '13 December 2026']);
   await page.getByRole('button', { name: 'Try a fictional notice' }).click();
-  await expect(page.getByText('Saved comparison from the NoticeBridge engine · Fictional notices')).toBeVisible();
+  await expect(page.getByText('Saved comparison from the NoticeBridge engine ┬╖ Fictional notices')).toBeVisible();
   await page.getByRole('button', { name: /Inspect finding: Deadline moved 6 days earlier/ }).click();
   const target = page.locator('#finding-f1');
   await expect(target).toBeFocused();

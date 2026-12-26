@@ -12,6 +12,7 @@ type Loaded={audit:Audit;reportName:string;transcriptName:string};
 type CitationView='all'|'exact'|'unsupported';
 type RoleFilter='all'|'original'|'revised';
 const STATUS_LABEL={exact_report_citation:'Exact saved-report quotation',
+ report_excerpt_citation:'Saved-report display excerpt',
  unknown_report_finding:'Unknown report finding ID',
  citation_not_in_finding:'Citation not present in this finding',
  unsupported_citation:'Unsupported evidence link'};
@@ -41,6 +42,7 @@ function Metrics({value}:{value:Audit}){
   ['Question exchanges',value.exchange_count],
   ['Recorded citations',value.citation_count],
   ['Exact report quotations',value.exact_report_citation_count],
+  ['Display excerpts',value.report_excerpt_citation_count],
   ['Unsupported citations',value.unsupported_citation_count],
   ['Unknown finding IDs',value.unrecognized_finding_id_count],
  ];
@@ -50,13 +52,15 @@ function Metrics({value}:{value:Audit}){
 }
 function CitationCard({row}:{row:CheckedCitation}){
  const exact=row.citation_result==='exact_report_citation';
- return <li className={`chat-audit-citation ${exact?'exact':'unsupported'}`}>
+ const excerpt=row.citation_result==='report_excerpt_citation';
+ return <li className={`chat-audit-citation ${exact||excerpt?'exact':'unsupported'}`}>
   <div className="chat-audit-citation-head"><strong>{STATUS_LABEL[row.citation_result]}</strong>
    <span>Exchange {row.exchange_index} · source {row.citation_index}</span></div>
   <p>Finding <code>{row.finding_id}</code> · {row.source_role} PDF · page {row.page}</p>
   <p>SHA-256 of quoted text <code title={row.quote_sha256}>{brief(row.quote_sha256)}</code></p>
   <small>{exact?
    'This quotation and source location match the saved comparison. Not a PDF-byte replay.':
+   excerpt?'The displayed excerpt and its location match the saved comparison, not a full quotation.':
    'This citation is unsupported by the saved comparison and requires review.'}</small>
  </li>;
 }
@@ -69,6 +73,7 @@ function ExchangeCard({item}:{item:CheckedExchange}){
   <p>Question SHA-256 <code title={item.question_sha256}>{brief(item.question_sha256)}</code></p>
   <dl><div><dt>Recorded citations</dt><dd>{item.citation_count}</dd></div>
    <div><dt>Exact report matches</dt><dd>{item.exact_citation_count}</dd></div>
+   <div><dt>Display excerpts</dt><dd>{item.report_excerpt_citation_count}</dd></div>
    <div><dt>Unsupported</dt><dd>{item.unsupported_citation_count}</dd></div></dl>
   {item.unrecognized_finding_ids.length>0&&<p className="chat-audit-danger">
    Unrecognized finding IDs: {item.unrecognized_finding_ids.join(', ')}</p>}
@@ -88,7 +93,8 @@ export default function ChatAuditApp(){
  const heading=useRef<HTMLHeadingElement>(null);
  const filtered=useMemo(()=>loaded?.audit.citations.filter(item=>{
   if(citationView==='exact'&&item.citation_result!=='exact_report_citation')return false;
-  if(citationView==='unsupported'&&item.citation_result==='exact_report_citation')return false;
+  if(citationView==='unsupported'&&(item.citation_result==='exact_report_citation'||
+   item.citation_result==='report_excerpt_citation'))return false;
   if(role!=='all'&&item.source_role!==role)return false;
   if(questionFilter!==0&&item.exchange_index!==questionFilter)return false;
   return true;

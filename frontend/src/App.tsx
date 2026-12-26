@@ -419,6 +419,11 @@ export default function App() {
 
   const shellClass = `app-shell paper-workspace${SHOWCASE_ONLY ? ' showcase-shell' : ''}`;
   const theme = useWorkspaceTheme();
+  const preserveWorkspace = Boolean(original || revised || pending || report);
+  const navigationTarget = preserveWorkspace ? '_blank' : undefined;
+  const navigationRel = preserveWorkspace ? 'noopener' : undefined;
+  const targetHint = preserveWorkspace ? ' (opens in a new tab)' : '';
+
   return <div className={shellClass} style={theme.style}>
     <a className="skip-link" href="#main-content">Skip to main content</a>
     <header className="topbar" inert={Boolean(activePreview)}>
@@ -691,6 +696,17 @@ export default function App() {
         </div>
       </section>
     </div>}
-    <footer inert={Boolean(activePreview)}><span>NoticeBridge AI · Open-source / Apache-2.0</span><span>Understand change. Verify evidence.</span></footer>
+    <footer className="workspace-footer" inert={Boolean(activePreview)}>
+      <span>NoticeBridge AI · Open-source / Apache-2.0</span>
+      <nav className="workspace-footer-links" aria-label="Site information">
+        <a href="./about.html" target={navigationTarget} rel={navigationRel}>About{targetHint}</a>
+        <a href="./privacy.html" target={navigationTarget} rel={navigationRel}>Privacy &amp; Data Handling{targetHint}</a>
+        <a href="./terms.html" target={navigationTarget} rel={navigationRel}>Terms of Use{targetHint}</a>
+        {!SHOWCASE_ONLY && <a href="?view=document-chat" target={navigationTarget} rel={navigationRel}>
+          Single-PDF chat{targetHint}
+        </a>}
+      </nav>
+      <span>Understand change. Verify evidence.</span>
+    </footer>
   </div>;
 }

@@ -22,7 +22,7 @@ test('busy comparison reports retry guidance without clearing selected PDFs', as
     });
   });
 
-  await page.goto('/');
+  await page.goto('/?view=compare');
   await uploadPair(page);
   await page.getByRole('button', { name: /Compare documents/ }).click();
 
@@ -30,7 +30,7 @@ test('busy comparison reports retry guidance without clearing selected PDFs', as
   await expect(alert).toContainText('PDF processing capacity is busy; retry shortly');
   await expect(alert).toContainText('Retry after 2 seconds.');
   await expect(page.getByText('PDF selected', { exact: false })).toHaveCount(2);
-  await expect(page.getByRole('button', { name: /Compare documents/ })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Retry comparison' })).toBeEnabled();
 });
 
 test('result metrics expose source-backed structured impact count', async ({ page }) => {
@@ -97,13 +97,13 @@ test('result metrics expose source-backed structured impact count', async ({ pag
     });
   });
 
-  await page.goto('/');
+  await page.goto('/?view=compare');
   await uploadPair(page);
   await page.getByRole('button', { name: /Compare documents/ }).click();
 
   const metrics = page.locator('.metrics');
   await expect(metrics).toContainText('1Structured impacts');
-  await expect(metrics).toContainText('1Matched text changes');
+  await expect(metrics).toContainText('1Changes found in the text');
   await expect(page.getByText('Fee increased by INR 150.00.')).toBeVisible();
 
   await page.setViewportSize({ width: 900, height: 900 });

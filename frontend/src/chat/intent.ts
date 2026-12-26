@@ -107,7 +107,11 @@ export function parseIntent(question: string, previous?: ChatExchange | null): Q
       important.push(...previousIntent.important.slice(0, 8));
     }
   }
-  const valueRequested = includesAny(normalized, [
+  const closingClock = (category === 'deadline' || category === 'time' || !category) &&
+    includesAny(normalized, ['closing time', 'closing hour', 'deadline time', 'time of the deadline']) &&
+    !includesAny(normalized, ['date', 'dates']);
+  if (closingClock) category = 'deadline';
+  const valueRequested = closingClock ? 'time' : includesAny(normalized, [
     'date', 'dates', 'deadline', 'closing', 'correction window', 'correction period',
     'correction deadline', 'last date for correction', 'rectification window',
   ])
@@ -136,7 +140,7 @@ export function parseIntent(question: string, previous?: ChatExchange | null): Q
               ) ? 'modality' : null;
   return {
     raw, normalized, tokens, important, focus, category, status,
-    requestedRole, findingId, comparisonRequested, valueRequested,
+    requestedRole, findingId, comparisonRequested, valueRequested, closingClock,
     isSpecific: important.some(token => ![
       'deadline', 'exam', 'examination', 'correction', 'rectification', 'fee', 'eligibility', 'vacancy', 'time', 'instruction',
       'amount', 'date', 'percentage', 'percent', 'age', 'qualification', 'degree', 'experience', 'count', 'post', 'position', 'modality',

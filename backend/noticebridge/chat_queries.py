@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Literal
 
 from .deadline_conditions import is_deadline_condition
+from .facts import parse_clock, single_clock_token
 
 if TYPE_CHECKING:
     from .models import ComparisonReport, Evidence, Finding
@@ -167,6 +168,7 @@ class Query:
     comparison: bool
     is_count: bool
     inherited_context: bool
+    closing_time: bool = False
 
 
 @dataclass(frozen=True)
@@ -434,7 +436,15 @@ def parse_query(question: str, *, preceding: str | None = None) -> Query:
             if not important:
                 important = previous_query.important[:MAX_CONTEXT_TOKENS]
             inherited = True
-    specific = tuple(word for word in important if word not in BROAD_WORDS)
+    closing_time = (
+        category == "deadline"
+        and _has(clean, ("closing time", "closing hour", "deadline time", "time of the deadline"))
+        and not _has(clean, ("date", "dates"))
+    )
+    specific = tuple(
+        word for word in important if word not in BROAD_WORDS
+        and (not closing_time or word not in (finding_id, "finding", "case", "item"))
+    )
     return Query(
         question,
         clean,
@@ -449,6 +459,7 @@ def parse_query(question: str, *, preceding: str | None = None) -> Query:
         comparison,
         is_count,
         inherited,
+        closing_time,
     )
 
 
@@ -573,6 +584,101 @@ def index_report(report: ComparisonReport, limit: int = MAX_REPORT_INDEX) -> Rep
     )
 
 
+_PRINTED_CLOSING_CUE = re.compile(
+    r"\b(?:(?:closing (?:time|hour)|deadline time|deadline|"
+    r"(?:applications?|registration|submissions?|filing)\s+(?:close[sd]?|ends?))"
+    r"(?:\s+on\s+\d{1,2}\s+[a-z]{3,12}\s+\d{4})?\s*(?::|\bat|\bby)"
+    r"|(?:application|registration)\s+deadline\s*:\s*\d{1,2}\s+[a-z]{3,12}\s+\d{4}"
+    r"\s+(?:at|by))\s*$",
+    re.IGNORECASE,
+)
+
+
+def _closing_clock_evidence(entry: FindingEntry, query: Query) -> list[Evidence]:
+    finding = entry.finding
+    if (finding.category != "deadline" or finding.status != "confirmed_change"
+            or finding.match_method != "deterministic"):
+        return []
+    changes = [change for change in finding.field_changes if change.kind == "time"]
+    if len(changes) != 1 or changes[0].outcome == "uncertain":
+        return []
+    anchors = []
+    for source in (finding.original, finding.revised):
+        if (source is None or source not in entry.source or source.extraction_method != "native"
+                or (query.role is not None and not query.comparison
+                    and source.document_id != query.role)):
+            continue
+        match = single_clock_token(source.text)
+        if (match is None or (match["minute"] and ":" not in match["clock"])
+                or not _PRINTED_CLOSING_CUE.search(source.text[:match.start()])):
+            continue
+        clock = parse_clock(match)
+        value = changes[0].original if source.document_id == "original" else changes[0].revised
+        if (clock.confidence != "parsed" or value.confidence != "parsed"
+                or clock.canonical != value.canonical):
+            continue
+        evidence_terms = zip(entry.source, entry.quote_terms, strict=True)
+        terms = next((terms for evidence, (_, terms) in evidence_terms
+                      if evidence == source), frozenset())
+        if all(term in terms for term in query.specific):
+            anchors.append(source)
+    roles = {anchor.document_id for anchor in anchors}
+    if not roles or (query.comparison and len(roles) != 2):
+        return []
+    for source in finding.supporting_evidence:
+        if source.document_id in roles and source not in anchors:
+            anchors.append(source)
+    if any(source not in entry.source or len(source.text) > MAX_SOURCE_QUOTE for source in anchors):
+        return []
+    return anchors
+
+
+def _clock_blocked_by_date_conflict(index: ReportSearchIndex, query: Query) -> bool:
+    """Do not pick a clock while its source records conflicting deadline dates."""
+    if not query.closing_time:
+        return False
+    target = next(
+        (entry for entry in index.entries
+         if query.finding_id and entry.finding.id.casefold() == query.finding_id),
+        None,
+    )
+    if query.finding_id and target is None:
+        return False
+    role = query.role if not query.comparison else None
+
+    def identity(source: Evidence) -> tuple:
+        return (source.document_id, source.filename, source.page, source.text, tuple(source.bbox))
+
+    anchors = {identity(source) for source in target.source} if target else set()
+    for entry in index.entries:
+        finding = entry.finding
+        if finding.status != "contradiction" or finding.category != "deadline":
+            continue
+        if query.status and query.status != "contradiction":
+            continue
+        scoped = [
+            (source, terms)
+            for source, (_, terms) in zip(entry.source, entry.quote_terms, strict=True)
+            if role is None or source.document_id == role
+        ]
+        if len(scoped) != 2 or not any(all(term in terms for term in query.specific)
+                                       for _, terms in scoped):
+            continue
+        (first, _), (second, _) = scoped
+        if (
+            first.extraction_method != "native" or second.extraction_method != "native"
+            or first.document_id != second.document_id or first.filename != second.filename
+            or first.page != second.page or normalize(first.text) == normalize(second.text)
+        ):
+            continue
+        if target and target.finding.id != finding.id and not any(
+            identity(source) in anchors for source, _ in scoped
+        ):
+            continue
+        return True
+    return False
+
+
 def _score(index: ReportSearchIndex, query: Query) -> list[tuple[float, FindingEntry]]:
     terms = tuple(dict.fromkeys(query.important))
     total = len(index.entries)
@@ -582,6 +688,8 @@ def _score(index: ReportSearchIndex, query: Query) -> list[tuple[float, FindingE
         if query.category and finding.category != query.category:
             continue
         if query.status and finding.status != query.status:
+            continue
+        if query.closing_time and not _closing_clock_evidence(entry, query):
             continue
         if (
             query.role
@@ -768,11 +876,19 @@ def _value_summary(finding: Finding) -> list[str]:
     return lines
 
 
-def _render_finding(finding: Finding) -> str:
+def _render_finding(finding: Finding, selected: Evidence | None = None) -> str:
     prefix = (
         f"{finding.id}: {STATUS_NAMES.get(finding.status, 'Unverified finding')} "
         f"· {finding.category}."
     )
+    if selected is not None:
+        # A role-specific answer must not appear to assert a fact from the
+        # opposite PDF, whose quotation and qualifications are not cited.
+        role = selected.document_id.capitalize()
+        prefix += f" {role} passage: '{_safe_excerpt(selected.text, 190)}'."
+        if selected.extraction_method == "ocr":
+            prefix += " Machine OCR transcription must be checked visually."
+        return prefix
     details = _value_summary(finding)
     if details:
         prefix += " " + " ".join(details)
@@ -811,6 +927,18 @@ def _answer_found(
     )
     for entry in entries:
         finding = entry.finding
+        role_scoped = query.role is not None and not query.comparison
+        if query.closing_time:
+            sources = _closing_clock_evidence(entry, query)
+            if not sources or len(answer.citations) + len(sources) > max_sources:
+                continue
+            answer.citations.extend(_citation(finding.id, source) for source in sources)
+            answer.finding_ids.append(finding.id)
+            answer.bullets.append(
+                f"{finding.id}: See the quoted closing clock and any recorded qualifications. "
+                "No effective cutoff was selected."
+            )
+            continue
         # A narrow citation budget must cite the quotation that actually
         # contains the requested topic before generic counterpart passages.
         candidates = [
@@ -844,9 +972,8 @@ def _answer_found(
             answer.bullets.append(f"{finding.id}: Read both date quotations together.")
             answer.citations.extend(_citation(finding.id, source) for source in conflict)
             continue
-        answer.finding_ids.append(finding.id)
-        answer.bullets.append(_render_finding(finding))
         required: list[Evidence] = []
+        qualified_roles: list[Role] = []
         if finding.category == "deadline":
             eligible = [source for source, _ in candidates]
             for anchor in (finding.original, finding.revised):
@@ -859,6 +986,7 @@ def _answer_found(
                 ]
                 if related:
                     required.extend([anchor, *related])
+                    qualified_roles.append(anchor.document_id)
             if required:
                 # In comparison mode preserve both date quotations as well as
                 # their qualifications; never cite only half the comparison.
@@ -870,11 +998,18 @@ def _answer_found(
                         "The citation limit cannot show the conditional deadline in full.",
                         limited=index.truncated,
                     )
+                labels = " and ".join(qualified_roles)
+                subject = "deadlines are" if len(qualified_roles) > 1 else "deadline is"
                 answer.lines.append(
-                    f"{finding.id}: The cited deadline is conditional. "
+                    f"{finding.id}: The cited {labels} {subject} conditional. "
                     "Read the quoted qualification before relying on the date."
                 )
         order = required + [source for source, _ in candidates if source not in required]
+        if role_scoped and (not order or len(answer.citations) >= max_sources):
+            # Do not display source prose for a finding we cannot cite.
+            continue
+        answer.finding_ids.append(finding.id)
+        answer.bullets.append(_render_finding(finding, order[0] if role_scoped else None))
         for source in order:
             if len(answer.citations) < max_sources:
                 answer.citations.append(_citation(finding.id, source))
@@ -890,6 +1025,11 @@ def _answer_found(
     if not answer.citations:
         return _unknown(
             "No source quotation was recorded for the requested PDF role.", limited=index.truncated
+        )
+    if query.closing_time:
+        answer.lines.append(
+            "These times come from the comparison findings, which may omit conditions "
+            "printed elsewhere. Check the complete notice before relying on a time."
         )
     answer.limitations.append(VERIFY_NOTICE)
     return answer
@@ -1022,10 +1162,16 @@ def ask_report(
         return _review(report, actions=True)
     if query.focus == "review":
         return _review(report, actions=False)
-    if query.is_count:
+    if query.is_count and not query.closing_time:
         return _count(index, query, max_findings, max_sources)
     if query.focus == "overview" and not query.category and not query.status:
         return _overview(report, index.truncated, index.omitted)
+    if _clock_blocked_by_date_conflict(index, query):
+        return _unknown(
+            "The report records conflicting dates for the requested cutoff. "
+            "No closing time or date was selected. Review the source pages.",
+            limited=index.truncated,
+        )
     if query.finding_id:
         match = next(
             (item for item in index.entries if item.finding.id.casefold() == query.finding_id),
@@ -1035,6 +1181,10 @@ def ask_report(
             return _unknown(
                 f"The finding ID {query.finding_id} is not available in this source index.",
                 limited=index.truncated,
+            )
+        if query.closing_time and not _closing_clock_evidence(match, query):
+            return _unknown(
+                "No closing clock is supported for that finding.", limited=index.truncated
             )
         return _answer_found(index, query, [match], max_sources)
     ranking = _score(index, query)

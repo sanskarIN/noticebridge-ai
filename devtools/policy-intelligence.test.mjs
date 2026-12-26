@@ -6,6 +6,22 @@ import { buildChatIndex } from '../frontend/src/chat/index.ts';
 import { parseIntent } from '../frontend/src/chat/intent.ts';
 import { finding, report, valueChange } from './chat-fixtures.mjs';
 
+// The compact display puts the original value before the arrow and the
+// updated value after it. Verify both the displayed order and citation roles.
+function assertCitedValueChange(answer, sourceFinding, label, before, after) {
+  const prefix = `${label}: “${before}” → “${after}”.`;
+  assert.equal(answer.bullets[0]?.slice(0, prefix.length), prefix);
+  assert.deepEqual(answer.citations.map(({ findingId, documentId, filename, page, text }) =>
+    ({ findingId, documentId, filename, page, text })),
+  [sourceFinding.original, sourceFinding.revised].map(evidence => ({
+    findingId: sourceFinding.id,
+    documentId: evidence.document_id,
+    filename: evidence.filename,
+    page: evidence.page,
+    text: evidence.text,
+  })));
+}
+
 test('examination-date questions map to the first-class category', () => {
   const intent = parseIntent('Which examination dates changed?');
   assert.equal(intent.category, 'exam_date');
@@ -54,16 +70,14 @@ test('qualification and experience answers expose source-linked values', () => {
     'What changed in the qualification?',
   );
   assert.deepEqual(qualification.findingIds, ['f1']);
-  assert.match(qualification.bullets[0], /educational qualification: original/);
-  assert.equal(qualification.citations.length, 2);
+  assertCitedValueChange(qualification, source.findings[0], 'educational qualification', 'B.Tech', 'M.Tech');
 
   const experience = answerQuestion(
     buildChatIndex(source),
     'What changed in the work experience?',
   );
   assert.deepEqual(experience.findingIds, ['f2']);
-  assert.match(experience.bullets[0], /experience requirement: original/);
-  assert.equal(experience.citations.length, 2);
+  assertCitedValueChange(experience, source.findings[1], 'experience requirement', '2 years', '3 years');
 });
 
 test('structured-value counts do not include sibling eligibility fields', () => {
@@ -123,9 +137,8 @@ test('eligibility answers label percentage values instead of generic amounts', (
     'What changed about the minimum percentage?',
   );
   assert.deepEqual(answer.findingIds, ['f1']);
-  assert.match(answer.bullets[0], /percentage: original/);
-  assert.doesNotMatch(answer.bullets[0], /amount: original/);
-  assert.equal(answer.citations.length, 2);
+  assertCitedValueChange(answer, source.findings[0], 'percentage', '60%', '65%');
+  assert.doesNotMatch(answer.bullets[0], /\bamount:/);
 });
 
 test('instruction answers expose modality syntax without authority claims', () => {
@@ -143,7 +156,7 @@ test('instruction answers expose modality syntax without authority claims', () =
     'Did the instruction become permitted?',
   );
   assert.deepEqual(answer.findingIds, ['f1']);
-  assert.match(answer.bullets[0], /instruction modality: original/);
+  assertCitedValueChange(answer, source.findings[0], 'instruction modality', 'must', 'may');
   assert.match(answer.limitation, /not a verified official notice/);
 });
 
@@ -169,8 +182,7 @@ test('vacancy answers expose source-linked counts without authority claims', () 
     'Did the vacancy count change?',
   );
   assert.deepEqual(answer.findingIds, ['f1']);
-  assert.match(answer.bullets[0], /vacancy count: original/);
-  assert.equal(answer.citations.length, 2);
+  assertCitedValueChange(answer, source.findings[0], 'vacancy count', '120', '150');
   assert.match(answer.limitation, /not a verified official notice/);
 });
 
@@ -196,7 +208,6 @@ test('correction-window answers stay source-linked and evidence-grounded', () =>
     'Did the correction window change?',
   );
   assert.deepEqual(answer.findingIds, ['f1']);
-  assert.match(answer.bullets[0], /date: original/);
-  assert.equal(answer.citations.length, 2);
+  assertCitedValueChange(answer, source.findings[0], 'date', '28 May 2026', '30 May 2026');
   assert.match(answer.limitation, /not a verified official notice/);
 });

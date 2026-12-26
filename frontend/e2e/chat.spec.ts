@@ -19,7 +19,7 @@ test.describe('Evidence-first document question answering', () => {
     const chat = page.locator('.chat-workbench');
     await expect(chat).toHaveCSS('background-color', 'rgb(255, 254, 251)');
     await expect(chat).toHaveCSS('color', 'rgb(34, 44, 37)');
-    await expect(page.getByText('Local · No model call')).toBeVisible();
+    await expect(page.getByText('Local ┬╖ No model call')).toBeVisible();
     await page.getByLabel('Your question').fill('Which deadlines changed?');
     await page.getByRole('button', { name: 'Ask', exact: true }).click();
     await expect(page.getByRole('log', { name: 'Questions and evidence-grounded answers' }))
@@ -28,7 +28,7 @@ test.describe('Evidence-first document question answering', () => {
   });
 
   test('report chat is available without opting into PDF text indexing', async ({ page }) => {
-    await expect(page.getByText('Local · No model call')).toBeVisible();
+    await expect(page.getByText('Local ┬╖ No model call')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Index both PDF text layers' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Ask about this comparison' })).toBeVisible();
   });
@@ -153,14 +153,14 @@ test.describe('Evidence-first document question answering', () => {
     const log = page.getByRole('log', { name: 'Local PDF text questions' });
     await expect(log).toContainText('Matching excerpts are shown from only one document');
     await expect(log.getByRole('listitem')).toHaveCount(1);
-    await expect(log.getByRole('listitem').first()).toContainText('Original · Page 1');
+    await expect(log.getByRole('listitem').first()).toContainText('Original ┬╖ Page 1');
     await expect(log.getByRole('listitem').first()).toContainText('500');
 
     await input.fill('Compare application fee');
     await page.getByRole('button', { name: 'Search text' }).click();
     const second = log.getByRole('article').last();
-    await expect(second).toContainText('Original · Page 1');
-    await expect(second).toContainText('Revised · Page 1');
+    await expect(second).toContainText('Original ┬╖ Page 1');
+    await expect(second).toContainText('Revised ┬╖ Page 1');
 
     const pending = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Export text Q&A (JSON)' }).click();

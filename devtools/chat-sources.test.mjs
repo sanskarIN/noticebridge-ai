@@ -467,8 +467,18 @@ test('completed extraction without indexable passages shows an empty search stat
   const { source } = await indexed();
   const empty = buildFullTextIndex({ ...source, passages: [] });
   const populated = buildFullTextIndex(source);
-  assert.deepEqual(pdfSearchPresentation(empty.entries.length, false), { canSearch: false, empty: true });
-  assert.deepEqual(pdfSearchPresentation(populated.entries.length, false), { canSearch: true, empty: false });
-  assert.deepEqual(pdfSearchPresentation(undefined, false), { canSearch: false, empty: false });
-  assert.deepEqual(pdfSearchPresentation(0, true), { canSearch: false, empty: false });
+  const emptyPresentation = pdfSearchPresentation(empty.entries.length, false);
+  assert.equal(emptyPresentation.canSearch, false);
+  assert.equal(emptyPresentation.empty, true);
+  assert.equal(emptyPresentation.blocked, true);
+  assert.match(emptyPresentation.status, /No searchable PDF text/);
+  const ready = pdfSearchPresentation(populated.entries.length, false);
+  assert.equal(ready.canSearch, true);
+  assert.equal(ready.empty, false);
+  assert.equal(ready.blocked, false);
+  for (const state of [pdfSearchPresentation(undefined, false), pdfSearchPresentation(0, true)]) {
+    assert.equal(state.canSearch, false);
+    assert.equal(state.empty, false);
+  }
+  assert.equal(pdfSearchPresentation(0, true).blocked, true);
 });

@@ -1,3 +1,5 @@
+import { closingClockEvidence } from './closingClock.ts';
+import { answerReportDateConflict } from './reportConflicts.ts';
 /**
  * Grounded, extractive responses over an existing NoticeBridge comparison report.
  *
@@ -19,7 +21,7 @@ import type {
 import { MAX_ANSWER_FINDINGS, MAX_CITATIONS, MAX_CITATION_LENGTH, MAX_QUESTION_LENGTH } from './types.ts';
 
 const VERIFY_NOTICE = 'These are passages from a comparison report, not a verified official notice. Check the cited PDF pages and the issuing organization before acting.';
-const ABSENCE_NOTICE = 'The report contains differences and unmatched statements, not the full unchanged text of either PDF. A missing answer does not mean the requirement is absent.';
+const ABSENCE_NOTICE = 'The report contains differences and unmatched statements, not the full unchanged text of either PDF. That does not mean the PDFs omit the information.';
 
 const CATEGORY_LABEL: Record<FindingCategory, string> = {
   deadline: 'deadline', exam_date: 'examination date', correction_window: 'correction window',
@@ -227,9 +229,9 @@ function summarizeFieldChanges(finding: Finding, intent: QueryIntent): string[] 
       experience: 'experience requirement',
       modality: 'instruction modality',
     }[change.kind];
-    const outcome = change.outcome === 'changed' ? 'different recorded values' :
-      change.outcome === 'same_value' ? 'same parsed value' : 'uncertain interpretation';
-    return `${source}: original “${quotedExcerpt(change.original.raw, 75)}”; revised “${quotedExcerpt(change.revised.raw, 75)}” (${outcome}).`;
+    const outcome = change.outcome === 'changed' ? '' : change.outcome === 'same_value'
+      ? ' (same value as read from the text)' : ' (uncertain interpretation; check the format in the PDFs)';
+    return `${source}: “${quotedExcerpt(change.original.raw, 75)}” → “${quotedExcerpt(change.revised.raw, 75)}”${outcome}.`;
   });
 }
 
@@ -279,7 +281,7 @@ function entryDescription(finding: Finding, intent: QueryIntent, report: Report)
   if (original && revised) {
     const values = summarizeFieldChanges(finding, intent);
     if (values.length) {
-      description += ` ${values.join(' ')}`;
+      description = `${values.join(' ')} ${description}`;
     } else if (intent.requestedRole === 'original' && !intent.comparisonRequested) {
       description += ` Original passage: “${quotedExcerpt(original.text, 130)}”.`;
     } else if (intent.requestedRole === 'revised' && !intent.comparisonRequested) {
@@ -299,6 +301,15 @@ function entryDescription(finding: Finding, intent: QueryIntent, report: Report)
   return description;
 }
 
+function scopedEntryDescription(finding: Finding, citation: SourceCitation, report: Report): string {
+  const role = citation.documentId === 'original' ? 'Original' : 'Revised';
+  const topic = CATEGORY_LABEL[finding.category];
+  const checkOcr = citation.method === 'ocr' ? ' Machine OCR must be checked visually on the PDF.' : '';
+  const label = citablePair(finding, report) ? languageForStatus(finding) : 'Partial source evidence';
+  const unmatched = !finding.revised && citation.documentId === 'original' ? ' The unmatched passage does not prove cancellation.' : '';
+  return `${label} · ${topic} · finding ${finding.id}. ${role} passage: “${quotedExcerpt(citation.evidence.text, 190)}”.${checkOcr}${unmatched}`;
+}
+
 /** Exact ID lookup supports reviewers referencing the existing findings list. */
 export function findingByIdAnswer(index: ChatIndex, query: QueryIntent, maxCitations = MAX_CITATIONS): ChatAnswer {
   const id = query.findingId;
@@ -314,6 +325,9 @@ export function findingByIdAnswer(index: ChatIndex, query: QueryIntent, maxCitat
   const finding = match.finding;
   const pair = citablePair(finding, index.report);
   const limit = Math.max(1, Math.min(16, maxCitations));
+  const conflict = answerReportDateConflict(index, query, { maxFindings: 1, maxCitations: limit },
+    citationFor, VERIFY_NOTICE, finding);
+  if (conflict) return conflict;
   const paired = requestsPairedCitations(query);
   if (paired && (!pair || !(limit >= 2))) {
     return comparisonFallback(index, query, limit);
@@ -323,11 +337,19 @@ export function findingByIdAnswer(index: ChatIndex, query: QueryIntent, maxCitat
   answer.inspectedFindings = 1;
   answer.findingIds = [finding.id];
   answer.paragraphs.push(`${citablePair(finding, index.report) ? STATUS_LABEL[finding.status] : 'Partial source evidence'} · ${CATEGORY_LABEL[finding.category]}. The recorded match method is “${finding.match_method}”; its label is not proof of official authority.`);
-  answer.bullets.push(entryDescription(finding, query, index.report));
-  const sources = paired && pair ? pair
+
+  const sources = paired && pair ? [...pair, ...(finding.category === 'deadline'
+    ? sourceEvidence(finding, index.report).filter(evidence => !pair.includes(evidence)) : [])]
     : sourcesFor(finding, index.report, query.comparisonRequested ? 'both' : query.requestedRole ?? 'both');
+  if (paired && sources.length > limit) return comparisonFallback(index, query, limit);
   answer.citations = sources.slice(0, limit)
     .map((source, order) => citationFor(finding.id, source, order + 1));
+  if (query.requestedRole && !query.comparisonRequested && answer.citations[0]) {
+    answer.bullets.push(scopedEntryDescription(finding, answer.citations[0], index.report));
+  } else if (answer.citations.length) {
+    answer.bullets.push(entryDescription(finding, query, index.report));
+  }
+
   if (!answer.citations.length) {
     answer.certainty = 'not_found';
     answer.bullets = [];
@@ -343,7 +365,7 @@ export function findingByIdAnswer(index: ChatIndex, query: QueryIntent, maxCitat
 }
 
 function failureAnswer(index: ChatIndex, query: QueryIntent): ChatAnswer {
-  const answer = base('no_evidence', 'No supporting finding located');
+  const answer = base('no_evidence', 'This comparison does not answer that');
   answer.certainty = 'not_found';
   answer.paragraphs = [
     `I could not locate a relevant recorded finding for “${quotedExcerpt(query.raw, 110)}”.`,
@@ -443,12 +465,20 @@ function countAnswer(index: ChatIndex, query: QueryIntent, maxCitations = MAX_CI
 
 function gatherCitations(
   matches: readonly ScoredFinding[], index: ChatIndex, maxCitations: number, mode: CitationMode,
-  specific: readonly string[],
+  specific: readonly string[], closingClock?: QueryIntent,
 ): SourceCitation[] {
   const citations: SourceCitation[] = [];
   const seen = new Set<string>();
   for (const match of matches) {
     const finding = match.entry.finding;
+    if (closingClock) {
+      const sources = closingClockEvidence(finding, index.report, closingClock, specific);
+      if (sources.length > maxCitations - citations.length ||
+          (requestsPairedCitations(closingClock) && new Set(sources.map(source => source.document_id)).size !== 2)) continue;
+      // A clock quotation and its report-recorded context are one citation group.
+      for (const evidence of sources) citations.push(citationFor(finding.id, evidence, citations.length + 1));
+      continue;
+    }
     // Under a short citation budget, a source passage containing the whole
     // named topic must precede an otherwise generic counterpart quotation.
     const ordered = sourcesFor(finding, index.report, mode).map(evidence => ({
@@ -501,13 +531,66 @@ export function answerQuestion(index: ChatIndex, question: string, options: Answ
   if (intent.focus === 'review' && !intent.category) return reviewAnswer(index.report);
   if (intent.focus === 'next_steps') return nextStepsAnswer(index.report, options.reviewed);
   if (intent.focus === 'authority') return authorityAnswer(index.report);
-  if (intent.findingId) return findingByIdAnswer(index, intent, options.maxCitations);
-  if (questionIsCount(intent)) return countAnswer(index, intent, options.maxCitations);
+  if (intent.findingId && !intent.closingClock) return findingByIdAnswer(index, intent, options.maxCitations);
+  if (!intent.closingClock && questionIsCount(intent)) return countAnswer(index, intent, options.maxCitations);
   if (intent.focus === 'overview' && !intent.category && !intent.status) {
     return overviewAnswer(index.report, index.limited, index.omittedFindings);
   }
   const maxFindings = Math.max(1, Math.min(10, options.maxFindings ?? MAX_ANSWER_FINDINGS));
   const maxCitations = Math.max(1, Math.min(16, options.maxCitations ?? MAX_CITATIONS));
+  const conflict = answerReportDateConflict(index, intent, { maxFindings, maxCitations }, citationFor, VERIFY_NOTICE);
+  if (conflict) return conflict;
+  if (intent.closingClock) {
+  const matches = relevantFindings(index, intent, maxFindings);
+  if (!matches.length) return failureAnswer(index, intent);
+
+  const answer = base('findings', `Findings about ${intent.category ?? 'your question'}`);
+  answer.certainty = 'report_finding';
+  answer.inspectedFindings = matches.length;
+  const selected = matches.map(match => match.entry.finding);
+  const mode: CitationMode = intent.requestedRole && !intent.comparisonRequested
+    ? intent.requestedRole : 'both';
+  answer.citations = gatherCitations(
+    matches, index, maxCitations, mode,
+    intent.important.filter(token => !genericQueryTerm(token) &&
+      (!intent.closingClock || ![intent.findingId, 'finding', 'case', 'item', 'hour'].includes(token))),
+    intent.closingClock ? intent : undefined,
+  );
+  if (!answer.citations.length) return failureAnswer(index, intent);
+  if (intent.closingClock) {
+    answer.paragraphs.push(
+      'These times come from the comparison findings, which may omit conditions printed elsewhere. ' +
+      'Check the complete notice before relying on a time.',
+    );
+  }
+  const firstCitation = new Map<string, SourceCitation>();
+  for (const citation of answer.citations) {
+    if (!firstCitation.has(citation.findingId)) firstCitation.set(citation.findingId, citation);
+  }
+  const displayed = mode === 'both' && !intent.closingClock
+    ? selected : selected.filter(finding => firstCitation.has(finding.id));
+  answer.findingIds = deduplicate(displayed.map(finding => finding.id));
+  answer.bullets = displayed.flatMap(finding => {
+    if (intent.closingClock) {
+      return ["Finding " + finding.id + ": See the quoted closing clock and any recorded qualifications. No effective cutoff was selected."];
+    }
+
+    const cited = firstCitation.get(finding.id);
+    return cited ? [quotedExcerpt(cited.evidence.text, 190)] : [];
+  });
+  const unverified = displayed.some(finding =>
+    finding.status !== 'confirmed_change' || finding.match_method !== 'deterministic');
+  if (unverified) answer.paragraphs.push('Some results are proposed, unmatched, or uncertain; do not interpret them as confirmed official changes.');
+  if (displayed.some(finding => finding.original === null || finding.revised === null)) {
+    answer.paragraphs.push('An unmatched statement does not prove a rule was added or removed.');
+  }
+  if (index.limited) answer.paragraphs.push(`${plural(index.omittedFindings, 'finding')} were not searched because of the browser index cap.`);
+  if (firstCitation.size < selected.length) {
+    answer.paragraphs.push('Not every matching finding has a displayed citation; inspect the main findings list for the full evidence.');
+  }
+  answer.limitation = VERIFY_NOTICE;
+  return answer;
+  }
   const searchIndex = intent.comparisonRequested ? { ...index, entries: index.entries.filter(
     ({ finding }) => citablePair(finding, index.report),
   ) } : index;
@@ -530,7 +613,11 @@ export function answerQuestion(index: ChatIndex, question: string, options: Answ
     for (const finding of selected) {
       const pair = citablePair(finding, index.report);
       if (!pair) return comparisonFallback(index, intent, maxCitations);
-      for (const evidence of pair) answer.citations.push(citationFor(finding.id, evidence, answer.citations.length + 1));
+      const context = finding.category === 'deadline'
+        ? sourceEvidence(finding, index.report).filter(evidence => !pair.includes(evidence)) : [];
+      const group = [...pair, ...context];
+      if (group.length > maxCitations - answer.citations.length) continue;
+      for (const evidence of group) answer.citations.push(citationFor(finding.id, evidence, answer.citations.length + 1));
     }
     if (selected.length < matches.length) {
       answer.paragraphs.push('Some matching findings are not shown because both source pages would exceed the citation limit.');
@@ -541,6 +628,13 @@ export function answerQuestion(index: ChatIndex, question: string, options: Answ
       intent.important.filter(token => !genericQueryTerm(token)),
     );
   }
+  const displayed = selected.filter(finding => answer.citations.some(c => c.findingId === finding.id));
+  answer.findingIds = deduplicate(displayed.map(finding => finding.id));
+  answer.bullets = displayed.map(finding => {
+    const citations = answer.citations.filter(c => c.findingId === finding.id);
+    return mode !== 'both' || new Set(citations.map(c => c.documentId)).size < 2
+      ? scopedEntryDescription(finding, citations[0], index.report) : entryDescription(finding, intent, index.report);
+  });
   const unverified = selected.some(finding =>
     finding.status !== 'confirmed_change' || finding.match_method !== 'deterministic');
   if (unverified) answer.paragraphs.push('Some results are proposed, unmatched, or uncertain; do not interpret them as confirmed official changes.');

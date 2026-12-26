@@ -37,7 +37,7 @@ function noticePdf(withImage: boolean): Buffer {
 }
 
 test('opens image-heavy pages and points users to the right OCR settings', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/?view=compare');
   for (const [role, withImage] of [['original', true], ['revised', false]] as const) {
     await page.locator(`#${role}`).setInputFiles({
       name: `${role}.pdf`, mimeType: 'application/pdf', buffer: noticePdf(withImage),

@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="description" content="See when NoticeBridge reads PDFs in the browser, sends them to a comparison server, uses optional local model assistance, and saves exports." />
+    <meta http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'" />
+    <title>Privacy &amp; Data Handling | NoticeBridge AI</title>
+    <link rel="stylesheet" href="./src/trust-pages.css" />
+  </head>
+  <body class="trust-page">
+    <a class="skip-link" href="#content">Skip to content</a>
+    <header class="trust-header">
+      <div class="trust-header-inner">
+        <a class="trust-brand" href="./index.html">
+          <span class="trust-mark" aria-hidden="true">NB</span>
+          <span>NoticeBridge AI</span>
+        </a>
+        <div class="trust-header-actions">
+          <nav aria-label="Site information" class="trust-global-nav">
+            <a href="./about.html">About</a>
+            <a href="./privacy.html" aria-current="page">Privacy &amp; Data Handling</a>
+            <a href="./terms.html">Terms of Use</a>
+          </nav>
+          <fieldset class="trust-appearance" aria-describedby="trust-appearance-note">
+            <legend>Page appearance</legend>
+            <span class="trust-appearance-note" id="trust-appearance-note">This page only. Does not change workspace settings.</span>
+            <label for="trust-appearance-dark"><input id="trust-appearance-dark" name="trust-appearance" type="radio" value="dark" autocomplete="off" checked /><span>Dark</span></label>
+            <label for="trust-appearance-light"><input id="trust-appearance-light" name="trust-appearance" type="radio" value="light" autocomplete="off" /><span>Light</span></label>
+          </fieldset>
+        </div>
+      </div>
+    </header>
+    <main id="content" tabindex="-1">
+      <div class="trust-shell">
+        <div class="trust-intro">
+          <p class="trust-kicker">Data guide</p>
+          <h1>Privacy &amp; Data Handling</h1>
+          <p class="trust-lead">Know where your files go before you compare them. The public demo, browser review and comparison service handle data differently.</p>
+        </div>
+        <div class="trust-layout">
+          <nav aria-label="On this page" class="trust-toc">
+            <p class="trust-kicker">On this page</p>
+            <ul>
+              <li><a href="#data-paths">What happens in each mode</a></li>
+              <li><a href="#processing">Temporary processing and OCR</a></li>
+              <li><a href="#semantic">Optional local model assistance</a></li>
+              <li><a href="#saved-copies">Preferences, exports and saved copies</a></li>
+              <li><a href="#hosted-copies">Before using a hosted copy</a></li>
+            </ul>
+          </nav>
+          <div class="trust-article">
+            <aside class="trust-callout" aria-label="Your files and the app">
+              <p class="trust-kicker">Your files and the app</p>
+              <p>If you do not know who runs the comparison service, do not send it confidential files. Try the fictional showcase instead.</p>
+            </aside>
+            <section id="data-paths" tabindex="-1" aria-labelledby="data-paths-heading" class="trust-section">
+              <h2 id="data-paths-heading">What happens in each mode</h2>
+              <dl class="trust-data">
+              <div><dt>Public fictional showcase</dt><dd>The site serves sample PDFs and a saved report. It has no upload
+                form and does not send files to a comparison API. Opening it still requests the page and its assets from the site host.</dd></div>
+              <div><dt>Browser preview and text search</dt><dd>Preview and embedded PDF text search read selected files in your browser. Report questions work from the findings already on the page. These actions do not send the documents or questions to a model.</dd></div>
+              <div><dt>Compare documents</dt><dd>Clicking <strong>Compare documents</strong> sends both selected PDFs and comparison options to the configured API. The standard local setup runs that API on your machine; a hosted copy may send them to its operator’s server.</dd></div>
+            </dl>
+            </section>
+            <section id="processing" tabindex="-1" aria-labelledby="processing-heading" class="trust-section">
+              <h2 id="processing-heading">Temporary processing and OCR</h2>
+              <p>The comparison service may temporarily write uploaded data to disk while handling multipart requests and worker output. If you select OCR and the comparison service supports it, that backend performs the OCR. Ordinary browser search does not use OCR.</p>
+            <p>The service is designed around the comparison request rather than creating a document account. Logs, cleanup, access and backups still depend on the deployment. Do not assume a fixed deletion period.</p>
+            </section>
+            <section id="semantic" tabindex="-1" aria-labelledby="semantic-heading" class="trust-section">
+              <h2 id="semantic-heading">Optional local model assistance</h2>
+              <p>If you turn on semantic assistance, the comparison backend may send selected unmatched text passages, not the PDFs, to an Ollama endpoint on the backend's loopback address. It helps match passages and is not a hosted PDF question-answering service.</p>
+            <p>Leave it off if you do not want that separate process to receive excerpts. “Loopback” means the machine running the backend, which is not necessarily your computer. NoticeBridge cannot tell you what that other process logs or how it is configured.</p>
+            </section>
+            <section id="saved-copies" tabindex="-1" aria-labelledby="saved-copies-heading" class="trust-section">
+              <h2 id="saved-copies-heading">Preferences, exports and saved copies</h2>
+              <p>The browser can remember appearance preferences in local storage. Files you choose to export are separate from those settings and can contain source filenames, quotations and review details.</p>
+            <p>Review exports before sharing them. Clearing browser data does not delete saved downloads or copies already shared.</p>
+            </section>
+            <section id="hosted-copies" tabindex="-1" aria-labelledby="hosted-copies-heading" class="trust-section">
+              <h2 id="hosted-copies-heading">Before using a hosted copy</h2>
+              <p>Check who runs its comparison server, which people can access the files, and how it handles logs, temporary files and deletion. This page describes the project’s paths, not another operator’s practices. See the <a href="./terms.html">Terms of Use</a> for guidance about files and exports.</p>
+            </section>
+          </div>
+        </div>
+      </div>
+    </main>
+    <footer class="trust-footer">
+      <div class="trust-footer-inner">
+        <a href="./index.html">Back to NoticeBridge</a>
+        <span>Document review, not official verification.</span>
+      </div>
+    </footer>
+  </body>
+</html>

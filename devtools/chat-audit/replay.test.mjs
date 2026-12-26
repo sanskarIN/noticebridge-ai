@@ -1,6 +1,8 @@
 /** Cross-language transcript replay over identical fictional evidence. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {quotedExcerpt} from '../../frontend/src/chat/language.ts';
+import {MAX_CITATION_LENGTH} from '../../frontend/src/chat/types.ts';
 import {readFile} from 'node:fs/promises';
 import {
  normalizeComparison,validateTranscript,auditTranscript,importChatAudit,safeChatSummary,
@@ -135,4 +137,27 @@ test('duplicate chat citation is not scored twice',async()=>{
 });
 test('chat transcript cannot invent a different PDF hash',async()=>{
  await changed((r,t)=>{t.documents[0].sha256='f'.repeat(64);});
+});
+
+
+test('real browser display excerpt is supported but not an exact quotation',async()=>{
+ const {r,t}=await fixture();
+ const cited=t.exchanges[0].answer.citations[0];
+ const text='Application  deadline: 17 February 2027. '+'A'.repeat(850);
+ r.findings[0][cited.document_id].text=text;
+ cited.text=quotedExcerpt(text,MAX_CITATION_LENGTH);
+ const report=normalizeComparison(r);
+ const result=async()=>auditTranscript(t,report,new TextEncoder().encode(JSON.stringify(t)));
+ const supported=await result();
+ assert.equal(supported.report_excerpt_citation_count,1);
+ assert.equal(supported.unsupported_citation_count,0);
+ assert.equal(supported.exact_report_citation_count,1);
+ assert.equal(supported.citations[0].citation_result,'report_excerpt_citation');
+ assert.equal(supported.citation_matches_independent_pdf_bytes,false);
+ assert.equal(safeChatSummary(supported).report_excerpt_citations,1);
+ cited.text='X'+cited.text.slice(1);
+ assert.equal((await result()).unsupported_citation_count,1);
+ cited.text=quotedExcerpt(text,MAX_CITATION_LENGTH);
+ cited.bbox[0]+=1;
+ assert.equal((await result()).unsupported_citation_count,1);
 });

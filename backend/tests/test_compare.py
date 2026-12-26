@@ -635,3 +635,109 @@ def test_application_deadline_condition_does_not_cross_pages(pdf_bytes):
     old = extract_pdf(old_data, document_id="original", filename="a.pdf")
     new = extract_pdf(new_data, document_id="revised", filename="b.pdf")
     assert not compare_documents(old, new).findings[0].supporting_evidence
+
+
+@pytest.mark.parametrize("conditional_role", ["original", "revised", None])
+def test_report_deadline_answer_is_role_scoped(pdf_bytes, conditional_role):
+    from noticebridge.chat_queries import ask_report
+
+    dates = {"original": "10 February 2027", "revised": "17 February 2027"}
+    documents = []
+    qualifier = None
+    for role, date in dates.items():
+        lines = [f"Application deadline: {date}."]
+        if role == conditional_role:
+            qualifier = f"The {role} deadline applies only if the council approves."
+            lines.append(qualifier)
+        documents.append(
+            extract_pdf(pdf_bytes([lines]), document_id=role, filename=f"{role}.pdf")
+        )
+
+    report = compare_documents(*documents)
+    for role, date in dates.items():
+        opposite = "revised" if role == "original" else "original"
+        answer = ask_report(report, f"What is the application deadline in the {role} notice?")
+        assert answer.status == "report_match"
+        assert set(c.role for c in answer.citations) == {role}
+        assert any(date in bullet for bullet in answer.bullets)
+        assert all(dates[opposite] not in bullet for bullet in answer.bullets)
+        assert any("conditional" in line for line in answer.lines) == (role == conditional_role)
+        if qualifier:
+            assert any(c.quote == qualifier for c in answer.citations) == (
+                role == conditional_role
+            )
+
+    comparison = ask_report(report, "How did the application deadline change?")
+    assert set(c.role for c in comparison.citations) == set(dates)
+    assert all(any(date in bullet for bullet in comparison.bullets) for date in dates.values())
+    if qualifier:
+        assert any(c.quote == qualifier for c in comparison.citations)
+        assert any(
+            conditional_role in line and "conditional" in line for line in comparison.lines
+        )
+
+
+@pytest.mark.parametrize("max_findings,max_sources", [(8, 1), (1, 2), (8, 12)])
+def test_report_deadline_conflict_never_selects_just_one_date(pdf_bytes, max_findings, max_sources):
+    from noticebridge.chat_queries import ask_report
+
+    old_text = "Application deadline: 10 February 2027."
+    revised_dates = ["Application deadline: 17 February 2027.",
+                     "Application deadline: 24 February 2027."]
+    housing_text = "Housing application deadline: 25 February 2027."
+    old = extract_pdf(pdf_bytes([[old_text]]), document_id="original", filename="a.pdf")
+    new = extract_pdf(
+        pdf_bytes([[*revised_dates, housing_text]]), document_id="revised", filename="b.pdf"
+    )
+    report = compare_documents(old, new)
+    limits = dict(max_findings=max_findings, max_sources=max_sources)
+    disputed = ask_report(report, "What is the application deadline in the revised notice?",
+                          **limits)
+    if max_sources == 1:
+        assert disputed.status == "no_evidence"
+        assert not disputed.citations
+    else:
+        assert disputed.status == "report_match"
+        assert [c.quote for c in disputed.citations][:2] == revised_dates
+    assert any("conflicting dates" in line.lower() for line in disputed.lines)
+
+    original = ask_report(report, "What is the application deadline in the original notice?",
+                           **limits)
+    assert original.status == "report_match"
+    assert {c.quote for c in original.citations} == {old_text}
+    assert not any("conflicting dates" in line.lower() for line in original.lines)
+    housing = ask_report(report, "What is the revised housing application deadline?", **limits)
+    assert {c.quote for c in housing.citations} == {housing_text}
+    unsupported = ask_report(report, "What is the revised scholarship application deadline?",
+                             **limits)
+    assert unsupported.status == "no_evidence"
+    assert not unsupported.citations
+
+
+def test_report_closing_time_names_scope_when_unchanged_condition_is_on_later_page(pdf_bytes):
+    from noticebridge.chat_queries import ask_report
+
+    original_line = "Registration closes at 14:20 IST."
+    revised_line = "Registration closes at 16:35 IST."
+    condition = "The registration closing time applies only after the atlas board approves it."
+    old = extract_pdf(
+        pdf_bytes([[original_line], [condition]]), document_id="original", filename="atlas-a.pdf"
+    )
+    revised = extract_pdf(
+        pdf_bytes([[revised_line], [condition]]), document_id="revised", filename="atlas-b.pdf"
+    )
+    assert any(line.evidence.page == 2 and line.text == condition for line in revised.lines)
+    report = compare_documents(old, revised)
+    warning = "comparison findings, which may omit conditions printed elsewhere"
+    for role, expected in (("original", original_line), ("revised", revised_line)):
+        question = f"What is the closing time in the {role} notice?"
+        answer = ask_report(report, question)
+        assert answer.status == "report_match"
+        assert [(c.role, c.page, c.quote) for c in answer.citations] == [(role, 1, expected)]
+        assert any(warning in line and "Check the complete notice" in line for line in answer.lines)
+        assert any("No effective cutoff was selected" in bullet for bullet in answer.bullets)
+
+    missed = ask_report(report, "What is the revised scholarship closing time?")
+    assert missed.status == "no_evidence"
+    assert not missed.citations
+    assert not any(warning in line for line in missed.lines)

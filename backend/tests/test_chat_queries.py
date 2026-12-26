@@ -689,3 +689,114 @@ def test_citation_serialization_contains_exact_role_page_and_no_authentication()
     assert encoded["citations"][0]["page"] == 2
     assert encoded["citations"][0]["document_id"] == "original"
     assert encoded["authority_verified"] is False
+
+
+
+def test_closing_clock_relevance_does_not_answer_from_date_only_even_by_id():
+    for query in ("What is the closing time?", "What is the closing time in finding f1?"):
+        assert ask_report(_report(), query).status == "no_evidence"
+    assert ask_report(_report(), "Compare the deadlines").status == "report_match"
+
+
+def _report_with_clock(*, new="Registration closes at 6 p.m. IST.", support=(),
+                       status="confirmed_change"):
+    return _report([_finding(
+        old="Registration closes at 17:00 IST.", new=new,
+        changes=[_change("time", "17:00", "18:00")], support=support, status=status,
+    )])
+
+
+def test_closing_clock_role_and_comparison_require_printed_canonical_evidence():
+    report = _report_with_clock()
+    comparison = ask_report(report, "Compare the closing time")
+    assert [citation.role for citation in comparison.citations] == ["original", "revised"]
+    direct = ask_report(report, "What is the revised closing time in finding f1?")
+    assert [citation.role for citation in direct.citations] == ["revised"]
+    report = _report_with_clock(new="Deadline: 20 June 2026.")
+    assert ask_report(report, "Compare the closing time").status == "no_evidence"
+    assert ask_report(report, "What is the revised closing time?").status == "no_evidence"
+    fallback = ask_report(report, "What is the closing time?")
+    assert [citation.role for citation in fallback.citations] == ["original"]
+
+
+@pytest.mark.parametrize("quote", [
+    "Registration deadline: 20 June 2026. Help desk opens at 18:00.",
+    "Registration closes at 18:00 to 19:00.", "Registration closes at 19:00.",
+])
+def test_closing_clock_rejects_unrelated_or_ambiguous_values(quote):
+    assert ask_report(_report_with_clock(new=quote),
+                      "What is the revised closing time?").status == "no_evidence"
+
+
+def test_closing_clock_quotes_recorded_context_or_abstains_atomically():
+    condition = _evidence("revised", "The cutoff applies only if the board approves.", page=2)
+    report = _report_with_clock(support=(condition,))
+    question = "What is the revised closing time?"
+    result = ask_report(report, question)
+    assert [citation.role for citation in result.citations] == ["revised", "revised"]
+    assert ask_report(report, question, max_sources=1).status == "no_evidence"
+    assert ask_report(_report_with_clock(status="contradiction"), question).status == "no_evidence"
+    proposed = _report_with_clock(status="possible_change")
+    assert ask_report(proposed, question).status == "no_evidence"
+    uncertain = _report_with_clock()
+    uncertain.findings[0].field_changes[0].outcome = "uncertain"
+    assert ask_report(uncertain, question).status == "no_evidence"
+    apprentice = _evidence("revised", "Apprentice applications are reviewed separately.", page=2)
+    assert ask_report(_report_with_clock(support=(apprentice,)),
+                      "What is the revised apprentice closing time?").status == "no_evidence"
+
+
+def test_closing_time_is_withheld_for_same_role_date_conflict():
+    old = "Application deadline: 10 February 2027 at 17:00 IST."
+    revised = "Application deadline: 17 February 2027 at 18:00 IST."
+    competing = "Application deadline: 24 February 2027 at 18:00 IST."
+    matched = _finding(
+        "f1", old=old, new=revised,
+        changes=[_change("date", "10 February 2027", "17 February 2027"),
+                 _change("time", "17:00", "18:00")],
+    )
+    conflict = _finding(
+        "f3", status="contradiction",
+        support=[_evidence("revised", revised), _evidence("revised", competing)],
+    )
+    report = _report([matched, conflict])
+    for question in (
+        "What is the application closing time in the revised notice?",
+        "What is the revised closing time in finding f1?",
+        "What is the closing time in finding f3?",
+        "Compare the application closing time",
+    ):
+        answer = ask_report(report, question)
+        assert answer.status == "no_evidence"
+        assert not answer.citations
+        assert any("No closing time or date was selected" in line for line in answer.lines)
+
+    date = ask_report(report, "What is the application deadline in the revised notice?",
+                      max_findings=1, max_sources=2)
+    assert [citation.quote for citation in date.citations] == [revised, competing]
+    assert not any("18:00" in bullet for bullet in date.bullets)
+    assert not ask_report(
+        report, "What is the application deadline in the revised notice?", max_sources=1,
+    ).citations
+
+    original = ask_report(report, "What is the original application closing time?")
+    assert [(c.role, c.quote) for c in original.citations] == [("original", old)]
+
+
+def test_clock_conflict_does_not_override_an_unrelated_explicit_finding():
+    ordinary = _finding(
+        "f4", old="Housing application deadline: 10 February 2027 at 15:00 IST.",
+        new="Housing application deadline: 11 February 2027 at 16:00 IST.",
+        changes=[_change("time", "15:00", "16:00")],
+    )
+    conflict = _finding(
+        "f3", status="contradiction",
+        support=[_evidence("revised", "Application deadline: 17 February 2027 at 18:00 IST."),
+                 _evidence("revised", "Application deadline: 24 February 2027 at 18:00 IST.")],
+    )
+    report = _report([ordinary, conflict])
+    for question in ("What is the revised housing application closing time?",
+                     "What is the revised closing time in finding f4?"):
+        answer = ask_report(report, question)
+        assert answer.status == "report_match"
+        assert [c.finding_id for c in answer.citations] == ["f4"]

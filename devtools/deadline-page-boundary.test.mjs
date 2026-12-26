@@ -12,7 +12,8 @@ test('deadline context lookup never crosses a PDF page boundary', () => {
         text: 'The revised deadline applies only if council approves.', textLayerOnly: true },
     ],
   }), 'What is the application deadline in the revised notice?');
-  assert.equal(actual.status, 'sources_found');
+  assert.equal(actual.status, 'incomplete');
+  assert.match(actual.sentences.join(' '), /has not linked it to the printed date/);
   assert.equal(actual.citations.length, 1);
   assert.equal(actual.citations[0].page, 1);
   assert.equal(actual.citations[0].conditionContext, undefined);

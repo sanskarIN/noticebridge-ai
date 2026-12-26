@@ -1,9 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import type { DocumentRole, Report } from './comparison';
 import CitationAuditPanel from './CitationAuditPanel';
 import { buildBrowserSourceIndex, makeBrowserPdfLoader, type BrowserSourceIndex } from './chat/pdfText.ts';
+import { answerFromFullText, buildFullTextIndex, type FullTextAnswer, type FullTextCitation, type FullTextIndex } from './chat/sourceAnswers.ts';
+
 import { pdfSearchPresentation } from './chat/pdfSearchPresentation.ts';
-import { answerFromFullText, buildFullTextIndex, type FullTextAnswer, type FullTextIndex } from './chat/sourceAnswers.ts';
 
 type Exchange = { id: number; question: string; answer: FullTextAnswer };
 const MAX_EXCHANGES = 20;
@@ -17,7 +18,6 @@ export default function FullTextWorkbench({ report, original, revised, onOpenPag
   const [index, setIndex] = useState<FullTextIndex | null>(null);
   const [source, setSource] = useState<BrowserSourceIndex | null>(null);
   const [loading, setLoading] = useState(false);
-  const search = pdfSearchPresentation(index?.entries.length, loading);
   const [error, setError] = useState('');
   const [question, setQuestion] = useState('');
   const [history, setHistory] = useState<Exchange[]>([]);
@@ -25,7 +25,7 @@ export default function FullTextWorkbench({ report, original, revised, onOpenPag
   const controller = useRef<AbortController | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const indexActionRef = useRef<HTMLButtonElement>(null);
-  const queryReady = (index?.entries.length ?? 0) > 0;
+  const search = pdfSearchPresentation(index?.entries.length, loading);
 
   useEffect(() => {
     controller.current?.abort();
@@ -43,10 +43,10 @@ export default function FullTextWorkbench({ report, original, revised, onOpenPag
   useLayoutEffect(() => {
     // The action stays mounted while PDF.js works. If the user has already
     // moved elsewhere, do not pull them back into this panel on completion.
-    if (queryReady && document.activeElement === indexActionRef.current) {
+    if (search.canSearch && document.activeElement === indexActionRef.current) {
       inputRef.current?.focus();
     }
-  }, [queryReady]);
+  }, [search.canSearch]);
 
   async function indexFiles() {
     if (!original || !revised || loading || controller.current) return;
@@ -116,34 +116,39 @@ export default function FullTextWorkbench({ report, original, revised, onOpenPag
   }
 
   return <section className="chat-fulltext" aria-labelledby="fulltext-qa-heading">
-    <h4 id="fulltext-qa-heading" tabIndex={-1}>Ask about the PDF text layers (optional)</h4>
-    <p>Search printed text, including passages that did not change. This browser checks that both PDFs match the comparison before reading them. This step does not send the PDFs to a server or model.</p>
-    <p>Scanned pages without embedded text still need OCR. Multi-column layouts can have misleading reading order. The results quote passages; they do not automatically determine the meaning of a policy.</p>
+    <h4 id="fulltext-qa-heading" tabIndex={-1}>Search inside the PDFs</h4>
+    <p>Use words from the notice to find passages, including text that did not change. The browser checks that both PDFs match the comparison, then searches their text on this device without uploading either file.</p>
+    <p>This search reads selectable text, not words visible only in a scanned image. Multiple columns can change the order of extracted words. Check the quoted page before relying on a result.</p>
     <div className="local-search-entry">
       <button type="button" className="review-button" ref={indexActionRef}
-        onClick={() => { if (queryReady) inputRef.current?.focus(); else void indexFiles(); }}
-        disabled={!original || !revised} aria-disabled={loading || undefined}
-        aria-controls={queryReady ? 'noticebridge-fulltext-question' : undefined}>
-        {queryReady ? 'Go to PDF text search' : 'Index both PDF text layers'}
+        onClick={() => {
+          if (search.blocked) return;
+          if (search.canSearch) inputRef.current?.focus();
+          else void indexFiles();
+        }}
+        disabled={!original || !revised} aria-disabled={search.blocked || undefined}
+        aria-describedby="pdf-text-search-status"
+        aria-controls={search.canSearch ? 'printed-pdf-search' : undefined}>
+        {search.action}
       </button>
-      <p className="local-search-status" role="status">
-        {loading ? 'Reading both PDFs locally…' : queryReady ? 'Ready to search the printed text.' : ''}
+      <p id="pdf-text-search-status" className="local-search-status" role="status">
+        {search.status}
       </p>
     </div>
     {!original || !revised ? <p className="chat-warning">Both local PDF files must be attached to use this feature.</p> : null}
     {error && <p role="alert" className="chat-warning">{error}</p>}
-    {source && <div className="chat-source-coverage" role="status">
+    {search.empty && <p className="chat-warning">Check the source pages directly. This browser search does not run OCR.</p>}
+    {source && <div className="chat-source-coverage">
       {source.documents.map(document => <p key={document.role}>
         <strong>{document.role === 'original' ? 'Original' : 'Revised'}:</strong>
         {' '}{document.pagesWithText}/{document.totalPages} pages with browser-extracted text;
         {' '}{document.extractedPassages} indexed passage(s).
       </p>)}
-      {search.empty && <p>No searchable PDF text was found in the pages checked.</p>}
       {source.warnings.map(warning => <p className="chat-warning" key={warning}>{warning}</p>)}
     </div>}
     {index && source && <CitationAuditPanel report={report} source={source} onOpenPage={onOpenPage} />}
     {search.canSearch && <>
-      <form className="chat-input-form" onSubmit={submit}>
+      <form id="printed-pdf-search" className="chat-input-form" onSubmit={submit}>
         <label htmlFor="noticebridge-fulltext-question">Question about printed PDF text</label>
         <textarea id="noticebridge-fulltext-question" ref={inputRef} rows={2}
           value={question} maxLength={500} onChange={event => setQuestion(event.target.value)}
@@ -164,18 +169,8 @@ export default function FullTextWorkbench({ report, original, revised, onOpenPag
             <h4>{exchange.answer.heading}</h4>
             {exchange.answer.sentences.map((sentence, i) => <p key={i}>{sentence}</p>)}
             {exchange.answer.citations.length > 0 && <ol className="chat-fulltext-quotes">
-              {exchange.answer.citations.map((citation, i) => <li key={`${citation.role}-${citation.page}-${i}`}>
-                <strong>{citation.role === 'original' ? 'Original' : 'Revised'} · Page {citation.page}</strong>
-                <blockquote>{citation.text}</blockquote>
-                {citation.conditionContext && <div className="chat-deadline-context">
-                  <strong>Nearby deadline wording on this page</strong>
-                  {citation.conditionContext.map(text => <blockquote key={text}>{text}</blockquote>)}
-                </div>}
-                <button type="button" className="source-button"
-                  onClick={() => onOpenPage(citation.role, citation.page, citation.filename)}>
-                  Open source PDF page
-                </button>
-              </li>)}
+              {exchange.answer.citations.map((citation, i) => <FullTextCitationItem
+                key={citation.role + '-' + citation.page + '-' + i} citation={citation} onOpenPage={onOpenPage} />)}
             </ol>}
             <p className="chat-limitation"><strong>Verify:</strong> {exchange.answer.warning}</p>
           </div>
@@ -187,4 +182,24 @@ export default function FullTextWorkbench({ report, original, revised, onOpenPag
       </div>}
     </>}
   </section>;
+}
+
+function FullTextCitationItem({ citation, onOpenPage }: {
+  citation: FullTextCitation;
+  onOpenPage: (role: DocumentRole, page: number, filename: string) => void;
+}) {
+  const sourceId = useId();
+  return <li>
+    <strong id={sourceId + "-page"}>{citation.role === 'original' ? 'Original' : 'Revised'} · Page {citation.page}</strong>
+    <p id={sourceId + "-file"} className="chat-source-file" title={citation.filename}>{citation.filename}</p>
+    <blockquote>{citation.text}</blockquote>
+    {citation.conditionContext && <div className="chat-deadline-context">
+      <strong>Nearby deadline wording on this page</strong>
+      {citation.conditionContext.map(text => <blockquote key={text}>{text}</blockquote>)}
+    </div>}
+    <button type="button" className="source-button" aria-describedby={sourceId + "-page " + sourceId + "-file"}
+      onClick={() => onOpenPage(citation.role, citation.page, citation.filename)}>
+      Open source PDF page
+    </button>
+  </li>;
 }
