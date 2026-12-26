@@ -1,0 +1,29 @@
+1
+00:00:01,000 --> 00:00:09,000
+NoticeBridge AI: saved fictional comparison.
+No upload or sign-in required.
+
+2
+00:00:14,000 --> 00:00:22,000
+Open the fictional example and find
+the application deadline change.
+
+3
+00:00:23,000 --> 00:00:30,000
+The deadline moved six days earlier:
+19 to 13 December 2026.
+
+4
+00:00:40,000 --> 00:00:50,000
+Open “Compare source pages.”
+Both excerpts point to physical Page 1.
+
+5
+00:00:54,000 --> 00:01:03,000
+The saved report helps readers check evidence.
+It does not verify the issuer.
+
+6
+00:01:05,000 --> 00:01:14,000
+No trained model or live comparison runs here.
+Source code is linked in the project entry.
