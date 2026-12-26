@@ -223,3 +223,8 @@
 @media (prefers-reduced-motion: reduce) {
   .chat-suggestion { transition: none; }
 }
+
+.local-search-entry { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; }
+.local-search-status { margin: 0; font-size: .85rem; }
+.local-search-entry button[aria-disabled="true"] { opacity: .7; cursor: wait; }
+.chat-fulltext .chat-history:empty { padding: 0; }
