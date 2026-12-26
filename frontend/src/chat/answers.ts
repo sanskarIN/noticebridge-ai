@@ -9,6 +9,7 @@
  */
 import type { Evidence, Finding, FindingCategory, Report, ValueChange } from '../comparison';
 import { sourceEvidence } from './index.ts';
+import { answerReportDateConflict } from './reportConflicts.ts';
 import { actionQueueSummary } from './actionPlan.ts';
 import { parseIntent } from './intent.ts';
 import { canonicalTokens, plural, quotedExcerpt, splitTokens } from './language.ts';
@@ -302,6 +303,10 @@ export function findingByIdAnswer(index: ChatIndex, query: QueryIntent, maxCitat
     return answer;
   }
   const finding = match.finding;
+  const conflict = answerReportDateConflict(index, query,
+    { maxFindings: 1, maxCitations: Math.max(1, Math.min(16, maxCitations)) },
+    citationFor, VERIFY_NOTICE, finding);
+  if (conflict) return conflict;
   const answer = base('findings', `Finding ${finding.id}`);
   answer.certainty = 'report_finding';
   answer.inspectedFindings = 1;
@@ -473,6 +478,8 @@ export function answerQuestion(index: ChatIndex, question: string, options: Answ
   }
   const maxFindings = Math.max(1, Math.min(10, options.maxFindings ?? MAX_ANSWER_FINDINGS));
   const maxCitations = Math.max(1, Math.min(16, options.maxCitations ?? MAX_CITATIONS));
+  const conflict = answerReportDateConflict(index, intent, { maxFindings, maxCitations }, citationFor, VERIFY_NOTICE);
+  if (conflict) return conflict;
   const matches = relevantFindings(index, intent, maxFindings);
   if (!matches.length) return failureAnswer(index, intent);
 
