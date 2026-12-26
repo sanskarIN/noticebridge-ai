@@ -161,7 +161,8 @@ test('compares both exact source pages and releases their browser URLs', async (
   const launch = finding.getByRole('button', { name: 'Compare source pages' });
   await expect(page.locator('.finding').filter({ hasText: 'Candidates must bring identification' })
     .getByRole('button', { name: 'Compare source pages' })).toHaveCount(0);
-  await launch.click();
+  // Some activation paths do not focus the source button before firing the click.
+  await launch.evaluate(button => (button as HTMLButtonElement).click());
   const dialog = page.getByRole('dialog', { name: 'Compare source pages' });
   const original = dialog.getByRole('region', { name: /Original notice.*Page 1/ });
   const updated = dialog.getByRole('region', { name: /Updated notice.*Page 2/ });
