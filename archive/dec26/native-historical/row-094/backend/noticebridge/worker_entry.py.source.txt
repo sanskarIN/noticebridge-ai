@@ -1,0 +1,20 @@
+"""Subprocess bootstrap: apply POSIX limits before importing the PDF parser."""
+
+import sys
+
+from .worker_limits import apply_worker_limits
+
+
+def main(argv=None, *, desktop_native=False) -> int:
+    argv = tuple(sys.argv[1:] if argv is None else argv)
+    if argv not in (("--native",), ("--ocr",)) or (desktop_native and argv != ("--native",)):
+        return 2
+    apply_worker_limits(enable_ocr=argv[0] == "--ocr")
+    # Import PDF dependencies only after applying process limits.
+    from .worker import main as run_worker
+
+    return run_worker(desktop_native=True) if desktop_native else run_worker()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

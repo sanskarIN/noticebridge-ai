@@ -1,0 +1,38 @@
+"""Private entrypoint for a future *live* one-directory native package."""
+
+import sys
+
+from noticebridge.desktop_frozen_contract import (
+    FROZEN_NATIVE_ARGS, frozen_root, register_frozen_desktop,
+)
+
+
+def main(argv=None):
+    argv = tuple(sys.argv[1:] if argv is None else argv)
+    # Parse before loading the web app, browser launcher, or build data.
+    if argv and argv != FROZEN_NATIVE_ARGS:
+        return 2
+    try:
+        root = frozen_root()
+    except (OSError, ValueError):
+        return 2
+    if argv == FROZEN_NATIVE_ARGS:
+        # Treat a frozen child as an internal stdio program, never another UI.
+        from noticebridge.worker_entry import main as worker
+        return worker(["--native"], desktop_native=True)
+    from noticebridge_desktop_build_identity import ASSETS_SHA256
+    from noticebridge.desktop_assets import check_assets
+
+    path = root / "noticebridge-desktop-ui"
+    try:
+        check_assets(path, ASSETS_SHA256)
+        register_frozen_desktop()
+    except (OSError, ValueError):
+        print("NoticeBridge desktop distribution could not be verified.", file=sys.stderr)
+        return 2
+    from noticebridge.desktop import run_desktop
+    return run_desktop(path)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

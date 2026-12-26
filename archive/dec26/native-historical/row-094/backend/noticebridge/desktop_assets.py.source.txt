@@ -1,0 +1,94 @@
+"""Deterministic, bounded identity for trusted desktop build assets."""
+
+import hashlib
+import json
+import os
+import re
+import stat
+from pathlib import Path
+
+from .desktop_policy import DesktopApp, MARKER
+
+MAX_FILES = 1024
+MAX_BYTES = 96 * 1024 * 1024
+MAX_DEPTH = 5
+HEX_SHA256 = re.compile(r"[0-9a-f]{64}", re.ASCII)
+
+
+def _kind(path):
+    info = path.lstat()
+    if stat.S_ISLNK(info.st_mode) or (
+        getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+    ):
+        raise ValueError("Linked desktop assets are not permitted")
+    if not (stat.S_ISREG(info.st_mode) or stat.S_ISDIR(info.st_mode)):
+        raise ValueError("Unexpected desktop asset type")
+    return info
+
+
+def inventory(root: Path) -> tuple[bytes, str]:
+    if not stat.S_ISDIR(_kind(root).st_mode):
+        raise ValueError("Expected desktop asset directory")
+    used = 0
+    entries = []
+    seen = set()
+    pending = [root]
+    while pending:
+        folder = pending.pop()
+        # Do not materialize a directory's potentially unbounded contents.
+        with os.scandir(folder) as files:
+            for item in files:
+                path = Path(item.path)
+                relative = path.relative_to(root)
+                name = relative.as_posix()
+                key = name.casefold()
+                if key in seen or len(seen) >= MAX_FILES or len(relative.parts) > MAX_DEPTH:
+                    raise ValueError("Ambiguous or excessive desktop assets")
+                seen.add(key)
+                info = _kind(path)
+                if stat.S_ISDIR(info.st_mode):
+                    if relative.parts[0] != "assets":
+                        raise ValueError("Unexpected desktop asset directory")
+                    if not DesktopApp._static_path("/" + name + "/check.js"):
+                        raise ValueError("Unsafe desktop asset directory")
+                    entries.append((name, 0, 'directory'))
+                    pending.append(path)
+                    continue
+                if not DesktopApp._static_path("/" + name) or not info.st_size:
+                    raise ValueError("Unexpected or empty desktop asset")
+                digest = hashlib.sha256()
+                remaining = info.st_size
+                used += remaining
+                if used > MAX_BYTES:
+                    raise ValueError("Desktop asset size exceeds limit")
+                with path.open("rb") as f:
+                    if name == "index.html":
+                        head = f.read(min(128 * 1024, remaining))
+                        if MARKER not in head:
+                            raise ValueError("Expected live desktop index marker")
+                        digest.update(head)
+                        remaining -= len(head)
+                    while remaining:
+                        part = f.read(min(256 * 1024, remaining))
+                        if not part:
+                            raise ValueError("Desktop asset changed during inventory")
+                        digest.update(part)
+                        remaining -= len(part)
+                    if f.read(1):
+                        raise ValueError("Desktop asset changed during inventory")
+                entries.append((name, info.st_size, digest.hexdigest()))
+    names = {item[0] for item in entries}
+    if ("index.html" not in names
+            or not any(name.startswith("assets/") and name.endswith((".js", ".mjs"))
+                       for name in names)):
+        raise ValueError("Incomplete live desktop build")
+    encoded = json.dumps({"format": 1, "assets": sorted(entries)}, separators=(",", ":")).encode()
+    return encoded, hashlib.sha256(encoded).hexdigest()
+
+
+def check_assets(root: Path, expected_digest: str) -> None:
+    if not isinstance(expected_digest, str) or not HEX_SHA256.fullmatch(expected_digest):
+        raise ValueError("Frozen desktop asset pin is invalid")
+    _, actual = inventory(root)
+    if actual != expected_digest:
+        raise ValueError("Frozen desktop asset inventory does not match its build identity")

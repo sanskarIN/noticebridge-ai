@@ -1,0 +1,127 @@
+import importlib.util
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from noticebridge import desktop_frozen_contract as contract, worker_entry
+from noticebridge.desktop_assets import check_assets, inventory
+from noticebridge.desktop_policy import MARKER
+
+TOOLS = Path(__file__).resolve().parents[2] / "tools" / "desktop-qualification"
+
+
+def load_tool(name):
+    spec = importlib.util.spec_from_file_location(name, TOOLS / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class FrozenDesktopTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.ui = self.root / "dist"
+        self.ui.mkdir()
+        (self.ui / "assets").mkdir()
+        (self.ui / "assets" / "app.js").write_bytes(b"fixture")
+        (self.ui / "index.html").write_bytes(b"<meta " + MARKER + b">")
+
+    def test_source_command_is_unchanged(self):
+        argv, options = contract.worker_launch(ocr=True, semantic=True, source_env={"PATH": "test"})
+        self.assertEqual(argv, [sys.executable, "-m", "noticebridge.worker_entry", "--ocr"])
+        self.assertEqual(options, {"env": {"PATH": "test"}})
+
+    def test_frozen_command_closes_inherited_settings_and_incompatible_modes(self):
+        environment = {"SYSTEMROOT": "windows", "TMP": "testtmp", "PATH": "untrusted",
+                       "PYTHONPATH": "untrusted", "NOTICEBRIDGE_LOCAL_MODEL": "private",
+                       "NOTICEBRIDGE_SESSION": "secret", "_PYI_APPLICATION_HOME_DIR": "stale",
+                       "DYLD_LIBRARY_PATH": "untrusted"}
+        exec_path = str(self.root / "noticebridge.exe")
+        with patch.object(sys, "frozen", True, create=True), patch.object(
+            sys, "_MEIPASS", str(self.root), create=True,
+        ), patch.object(sys, "executable", exec_path), patch.dict(os.environ, environment, clear=True):
+            with patch.object(contract, "REGISTERED_ROOT", None):
+                with self.assertRaises(ValueError):
+                    contract.worker_launch(ocr=False, semantic=False, source_env={})
+                contract.register_frozen_desktop()
+                args, options = contract.worker_launch(ocr=False, semantic=False, source_env={})
+                self.assertEqual(args, [exec_path, *contract.FROZEN_NATIVE_ARGS])
+                self.assertEqual(options["cwd"], str(self.root.resolve()))
+                self.assertEqual(options["env"], {
+                    "SYSTEMROOT": "windows", "TMP": "testtmp", "PYINSTALLER_RESET_ENVIRONMENT": "1",
+                })
+                for ocr, semantic in [(True, False), (False, True), (True, True)]:
+                    with self.assertRaises(ValueError):
+                        contract.worker_launch(ocr=ocr, semantic=semantic, source_env={})
+
+    def test_malformed_invocations_cannot_open_browser_or_load_worker(self):
+        entry = load_tool("frozen_live_entry")
+        with patch.object(entry, "frozen_root", side_effect=AssertionError("must not dispatch")):
+            for argv in [(contract.WORKER_FLAG,), (contract.WORKER_FLAG, "--ocr"),
+                         (*contract.FROZEN_NATIVE_ARGS, "extra"), ("--frontend-dist", "outside"),
+                         ("--help",)]:
+                with self.subTest(argv=argv):
+                    self.assertEqual(entry.main(argv), 2)
+        self.assertEqual(worker_entry.main(["--ocr"], desktop_native=True), 2)
+
+    def test_valid_worker_dispatch_uses_native_only_and_no_desktop_path(self):
+        entry = load_tool("frozen_live_entry")
+        with patch.object(entry, "frozen_root", return_value=self.root), patch.object(
+            entry, "register_frozen_desktop", side_effect=AssertionError("must not start app"),
+        ), patch.object(worker_entry, "main", return_value=17) as worker:
+            self.assertEqual(entry.main(contract.FROZEN_NATIVE_ARGS), 17)
+        worker.assert_called_once_with(["--native"], desktop_native=True)
+
+    def test_nonfrozen_script_lifecycle_exits_promptly_without_stdout(self):
+        proc = subprocess.run([sys.executable, "-B", str(TOOLS / "frozen_live_entry.py"),
+                               *contract.FROZEN_NATIVE_ARGS],
+                              capture_output=True, check=False, input=b"", timeout=8)
+        self.assertEqual((proc.returncode, proc.stdout, proc.stderr), (2, b"", b""))
+
+    def test_pin_rejects_tampering_extra_assets_and_showcase(self):
+        _, digest = inventory(self.ui)
+        check_assets(self.ui, digest)
+        path = self.ui / "assets" / "app.js"
+        path.write_bytes(b"tamper!")
+        with self.assertRaisesRegex(ValueError, "inventory"):
+            check_assets(self.ui, digest)
+        path.write_bytes(b"fixture")
+        extras = self.ui / "assets" / "parser.js.map"
+        extras.write_bytes(b"unshipped source")
+        with self.assertRaisesRegex(ValueError, "Unexpected"):
+            check_assets(self.ui, digest)
+        extras.unlink()
+        (self.ui / "index.html").write_bytes(b"<html>fictional only</html>")
+        with self.assertRaisesRegex(ValueError, "index marker"):
+            check_assets(self.ui, digest)
+
+    def test_plan_copies_only_verified_inventory_to_new_output(self):
+        output = self.root / "qualify"
+        prepare = load_tool("prepare_live_freeze").prepare
+        digest = prepare(self.ui, output, "1" * 40)
+        check_assets(output / "noticebridge-desktop-ui", digest)
+        self.assertEqual((output / "frontend-inventory.json").read_bytes(), inventory(self.ui)[0])
+        with self.assertRaises(OSError):
+            prepare(self.ui, output, "1" * 40)
+        with self.assertRaisesRegex(ValueError, "outside"):
+            prepare(self.ui, self.ui / "nested", "1" * 40)
+
+    def test_inventory_rejects_casefold_collisions(self):
+        a = self.ui / "assets" / "Case.js"
+        b = self.ui / "assets" / "case.js"
+        a.write_bytes(b"one")
+        if b.exists():
+            self.skipTest("Filesystem already prevents this collision")
+        b.write_bytes(b"two")
+        with self.assertRaisesRegex(ValueError, "Ambiguous"):
+            inventory(self.ui)
+
+
+if __name__ == "__main__":
+    unittest.main()

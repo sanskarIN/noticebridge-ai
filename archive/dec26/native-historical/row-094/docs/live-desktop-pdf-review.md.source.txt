@@ -1,0 +1,83 @@
+# Live desktop PDF dependency: audit and owner decision
+
+This engineering audit is not legal advice or redistribution clearance. It applies
+to the live desktop source, not the existing unsigned fictional showcase.
+No package license, backend dependency, web behavior, or existing download was changed.
+
+## Code and package evidence
+
+- At live freeze source tree `7f8c56df80d750cc074065798720c72715276724`,
+  `backend/pyproject.toml` requires `pymupdf>=1.24,<2`; CPython 3.12 CI
+  constrains it to 1.28.2. That file is a version constraint, not a wheel hash lock.
+- There is **no pypdf alternate backend**: no package declaration, repository import,
+  or selector. The comparison API loads the existing worker/extractor, which uses
+  sorted native text dictionaries, measured line/span boxes, block geometry and page
+  rotation. Table row formation, image-coverage warnings, evidence rechecks and
+  auxiliary document/quote tools also use PyMuPDF. The immutable report contract
+  retains source role, real filename, one-based page, text, bounding box, dimensions,
+  rotation and extraction method. OCR is disabled in this desktop profile but does
+  not remove any native text or geometry dependency. PDF.js 5.4.x is already used on
+  the client for display/highlighting; it is not an equivalent comparison worker.
+- The existing showcase-only wheel pins are for CPython 3.14 and do **not** cover the
+  API/backend wheel set. The PyPI 1.28.2 record publishes the four relevant wheel SHA-256
+  values now pinned in the build gate: Windows x64 (cp310-abi3/win_amd64), Linux x64
+  (cp310-abi3/manylinux_2_28_x86_64), macOS arm64 (cp310-abi3/macosx_11_0_arm64) and
+  macOS Intel (cp310-abi3/macosx_10_15_x86_64). PyPI reports no upload provenance
+  attestations for this version. These are wheel tags, **not** minimum app OS guarantees.
+  Metadata inspection only: no wheel downloaded, installed, extracted, or run.
+  [Official PyPI version and files](https://pypi.org/project/PyMuPDF/1.28.2/#files)
+- The [exact upstream COPYING text](https://github.com/pymupdf/PyMuPDF/blob/1.28.2/COPYING)
+  is AGPLv3; [upstream docs](https://pymupdf.readthedocs.io/en/latest/about.html)
+  and [Artifex licensing](https://artifex.com/licensing/) describe AGPLv3 and commercial
+  options for PyMuPDF/MuPDF. Review both the actual wheel and its native bundled
+  third-party components, explicit scope and terms for the desired distribution,
+  and any source/notice obligations with qualified counsel or the rights holder
+  before shipping. No contact was initiated. Not using OCR, going offline, bundling
+  in a subprocess, or signing the app does not answer that review.
+- Re-run vulnerability/advisory review on the exact wheel and production lock before
+  any qualification build. Capture the transitive Python/native library/JS inventory,
+  vendored license and notice files, hashes and resolver/check receipts. The pinned
+  PDF wheel here is only one input, not the entire supply chain.
+
+## Options
+
+1. **Keep the exact engine and existing citation behavior** if the owner documents
+   the reviewed distribution basis (AGPL compliance plan or a commercial agreement
+   explicitly covering this exact product and artifact). Rebuild from approved locked
+   input and qualify all platforms. If licensing supplies a different wheel, review those
+   exact bytes and intentionally extend the policy; no filename/hash override.
+2. **Intentional permissive replacement track:** [pypdf’s BSD-3-Clause license](https://github.com/py-pdf/pypdf/blob/main/LICENSE)
+   is attractive, but [upstream text-extraction documentation](https://pypdf.readthedocs.io/en/stable/user/extract-text.html)
+   explicitly notes coordinate limitations, scan limitations and content-stream memory cost.
+   Text strings and visitor-origin positions alone cannot recreate reliable line boxes or
+   table cells. [Mozilla's Apache-2.0 PDF.js](https://mozilla.github.io/pdf.js/) is a useful
+   second candidate because the frontend already renders with it, but a separately reviewed
+   offline worker would still need actual extraction and geometry parity. Neither is selected.
+   An opt-in prototype should use unchanged input/resource limits, withhold findings
+   without independently verified evidence and pass assertions on rotated/cropped pages,
+   nested transforms, font encodings/ligatures, tables/multi-column notices, image-only
+   pages, exact quote replay, and large malformed inputs. No full engine parity established.
+3. **Hold live installer publication** while review is open. Keep exact tested fictional
+   showcase clearly separate and unsigned, with no real uploaded PDF claims.
+
+## Private freeze gate
+
+`live_one_dir.spec` accepts only explicit `pymupdf-native-reviewed`; no automatic
+fallback, source build, or alternate native engine. For the matched native host set
+`NOTICEBRIDGE_LIVE_PDF_WHEEL` to the absolute, separately reviewed wheel and
+`NOTICEBRIDGE_LIVE_PDF_REVIEW` to an absolute JSON record from the release controller.
+Required keys (all strings, no duplicates):
+
+- `profile`: `pymupdf-native-reviewed`
+- `target`: `windows-x64`, `linux-x64`, `macos-arm64`, or `macos-x64`
+- `source_revision`, `frontend_sha256`: exact freeze-plan inputs
+- `wheel`, `wheel_sha256`: exactly the matching official wheel and documented SHA-256
+- `license_basis`: `agpl-reviewed-distribution` or `artifex-commercial-reviewed`
+- `owner_review_ref`: non-secret reference to the approved record held separately
+
+No real approval record is provided in this repository. Syntax and matching checks
+do not authenticate the person or decision, prove installed module bytes came from
+the local wheel, or verify legal compliance. Use a fresh private environment that
+installs the exact reviewed full platform lock with hashes/offline; archive resolver
+and install proof separately. This gate verifies reviewed inputs, installed PDF
+package version and local pinned wheel bytes, not the final package or signature.

@@ -1,0 +1,55 @@
+# Private live desktop freeze contract
+
+This is a source-only, console, one-directory qualification recipe. It is **not**
+a signed download, CI showcase, stable installer or product release. Do not run
+this spec from the existing fictional native workflow, and never substitute that
+workflow's 3.14 static dependency lock for the live API. Bundled parser libraries
+have a separate redistribution review; backend/constraints-py312.txt pins versions
+but is not a transitive wheel hash lock. Provision a matching CPython 3.12/OS/arch,
+approve redistribution, hash-lock all native backend and packager wheels, and
+record a clean build checkout and frontend lock/provenance before using the spec.
+
+In a prepared clean qualification environment, build the trusted frontend using
+npm run build:desktop. Set PYTHONPATH to the checkout's backend for the prep tool
+and invoke:
+
+```text
+python tools/desktop-qualification/prepare_live_freeze.py --dist ABSOLUTE_DESKTOP_DIST --output NEW_PLAN_DIRECTORY --source-revision EXACT_GIT_SHA
+```
+
+This inventories and bounded-stream copies only the approved desktop files into
+a new directory. Record the resulting inventory digest, and independently match
+the stated Git SHA to the actual build checkout; the SHA label is not itself a
+provenance assertion. Under private CI set NOTICEBRIDGE_LIVE_FREEZE_PLAN to the
+absolute path of this plan. The additional exact-wheel and owner-review profile in
+[live PDF dependency review](live-desktop-pdf-review.md) is mandatory. Only after those
+inputs and the platform lock are approved, use:
+
+```text
+python -m PyInstaller --noconfirm --clean tools/desktop-qualification/live_one_dir.spec
+```
+
+Direct all build/dist/temp output to a disposable qualification location. Exact
+frozen data directory and SHA-256 inventory are checked by the binary at startup
+before creating a desktop listener. The installed binary cannot take an arbitrary
+frontend path. Integrity checks assume a package installed in a trusted directory,
+not concurrent malicious modification. The artifact is a **console** build so the
+worker owns stdin/stdout; do not change to a GUI/no-console bootstrap or a one-file
+recipe without testing stdio and cleanup independently on every platform.
+
+The same executable takes exactly one internal dispatch shape, then invokes the
+existing worker after POSIX resource limits. It never falls back to a Python
+interpreter or starts another UI on malformed worker arguments. Its child receives
+document JSON through stdin, no filenames or session secrets in arguments/environment.
+OCR/semantic modes are rejected again inside the worker. Frozen child process starts
+in the installed bundle with a minimal environment and fresh PyInstaller bootloader
+context. It uses the existing worker supervision: attach Windows Job before sending
+PDF bytes; POSIX independent process group; bounded wall time/output; kill/reap and
+handle close. This remains isolation, not an OS sandbox.
+
+No final build has been run. Before sign-off, exercise the exact frozen package on
+Windows x64, Linux x64, and macOS arm64/x64 separately: normal authenticated upload
+of two generated PDFs, malformed worker args and payload, missing or modified assets,
+Host/Origin/token failures, restart/token change, worker nonzero/timeout/crash and
+no surviving children, temp/disk failures, no external traffic, restricted user
+permissions, installed signing/package behavior and verified offline use.
