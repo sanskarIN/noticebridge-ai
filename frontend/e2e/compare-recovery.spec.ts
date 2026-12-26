@@ -124,3 +124,43 @@ test('a failed connection offers a retry without forcing either PDF to be resele
   await expect(page.getByRole('button', { name: 'Retry comparison' })).toBeFocused();
   await expect(page.locator('.upload-readiness')).toHaveText('Both PDFs are still selected.');
 });
+
+for (const moveFocus of [false, true]) {
+  test(`live comparison ${moveFocus ? 'preserves intervening keyboard focus' : 'focuses Findings when the user waits'}`, async ({ page }) => {
+    let release!: () => void;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    await page.route('**/api/compare', async route => {
+      await held;
+      await route.continue();
+    });
+    await page.setViewportSize({ width: 320, height: 760 });
+    await page.goto('/');
+    for (const role of roles) await page.locator('#' + role).setInputFiles(good(role));
+    const compare = page.locator('button[type="submit"]').filter({ hasText: 'Compare documents' });
+    const settings = page.locator('.ocr-recovery summary');
+    try {
+      const started = page.waitForRequest(request =>
+        request.method() === 'POST' && new URL(request.url()).pathname === '/api/compare');
+      await compare.press('Enter');
+      await started;
+      if (moveFocus) {
+        await page.keyboard.press('Shift+Tab'); // local semantic option
+        await page.keyboard.press('Shift+Tab'); // collapsed selected-page OCR settings
+        await expect(settings).toBeFocused();
+      }
+    } finally {
+      release();
+    }
+
+    const findings = page.getByRole('heading', { name: 'Findings', exact: true, level: 2 });
+    await expect(findings).toBeVisible();
+    if (moveFocus) {
+      await expect(page.locator('.upload-readiness[role="status"]'))
+        .toHaveText('Comparison complete. Findings are available below.');
+      await expect(settings).toBeFocused();
+    } else {
+      await expect(findings).toBeFocused();
+      await expect(page.getByText('Comparison complete. Findings are available below.')).toHaveCount(0);
+    }
+  });
+}
