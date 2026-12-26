@@ -150,13 +150,22 @@ export default function App() {
   const previewReturnFocusRef = useRef<HTMLElement | null>(null);
   const resultsHeadingRef = useRef<HTMLHeadingElement>(null);
   const ocrRecoveryRef = useRef<HTMLDetailsElement>(null);
+  const liveUploadFocusOrigin = useRef<Element | null>(null);
+  const [announceComparisonReady, setAnnounceComparisonReady] = useState(false);
 
   useEffect(() => {
     return () => { activePreview?.forEach(item => URL.revokeObjectURL(item.url)); };
   }, [activePreview]);
   useEffect(() => () => controllerRef.current?.abort(), []);
   useEffect(() => {
-    if (report) resultsHeadingRef.current?.focus();
+    if (!report) return;
+    const origin = liveUploadFocusOrigin.current;
+    liveUploadFocusOrigin.current = null;
+    if (origin && (document.activeElement !== origin || !document.hasFocus())) {
+      setAnnounceComparisonReady(true);
+      return;
+    }
+    resultsHeadingRef.current?.focus();
   }, [report]);
 
   useEffect(() => {
@@ -206,6 +215,8 @@ export default function App() {
   }, [activePreview]);
 
   function clearComparison() {
+    liveUploadFocusOrigin.current = null;
+    setAnnounceComparisonReady(false);
     // Reports are valid only for the exact pair of files AND the options used
     // at submission. Prevent stale OCR/AI findings from being re-exported
     // after the user changes any comparison input.
@@ -219,6 +230,8 @@ export default function App() {
   }
 
   function cancelComparison() {
+    liveUploadFocusOrigin.current = null;
+    setAnnounceComparisonReady(false);
     // Invalidate the current request before React processes any late response.
     controllerRef.current?.abort();
     controllerRef.current = null;
@@ -322,6 +335,7 @@ export default function App() {
   ) {
     if (retry) setError('');
     else clearComparison();
+    if (source === 'live_upload' && !retry) liveUploadFocusOrigin.current = document.activeElement;
     const controller = new AbortController();
     controllerRef.current = controller;
     setComparisonSource(source);
@@ -527,12 +541,13 @@ export default function App() {
           <label className="ocr-option"><input type="checkbox" checked={enableSemantic} onChange={(e) => { clearComparison(); setEnableSemantic(e.target.checked); }} /><span><strong>{t.semantic}</strong><small>{t.semanticNote}</small></span></label>
           <div className="upload-footer">
             <div><p>{t.note}</p><p className="upload-readiness" role="status">
-              {original && revised ? 'Both PDFs selected. Ready to compare.' : original
+              {report && announceComparisonReady ? 'Comparison complete. Findings are available below.'
+                : original && revised ? 'Both PDFs selected. Ready to compare.' : original
                 ? 'Next: select the updated notice.' : revised
                   ? 'Next: select the original notice.' : 'Select both PDFs to start.'}
             </p></div>
             <div className="upload-cta">
-              <button type="submit" disabled={!original || !revised || pending}
+              <button type="submit" disabled={!original || !revised} aria-disabled={pending || undefined}
                 className="primary-button">{pending ? t.comparing : t.button}
                 <span aria-hidden="true">→</span>
               </button>

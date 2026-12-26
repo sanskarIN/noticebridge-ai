@@ -1479,3 +1479,48 @@ test('swap control remains usable on a 320px viewport without horizontal overflo
   await expect(page.locator('.upload-detail').first()).toHaveText('revised.pdf');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
 });
+
+for (const moveFocus of [false, true]) {
+  test(`live comparison ${moveFocus ? 'preserves intervening keyboard focus' : 'focuses Findings when the user waits'}`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 760 });
+    await addSources(page);
+    let release!: () => void;
+    let requests = 0;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    await page.route('**/api/compare', async route => {
+      requests += 1;
+      await held;
+      await route.continue();
+    });
+    const compare = page.locator('button[type="submit"]').filter({ hasText: 'Compare documents' });
+    const settings = page.locator('.ocr-recovery summary');
+    try {
+      const started = page.waitForRequest(request =>
+        request.method() === 'POST' && new URL(request.url()).pathname === '/api/compare');
+      await compare.press('Enter');
+      await started;
+      const pendingCompare = page.locator('button[type="submit"][aria-disabled="true"]');
+      await expect(pendingCompare).toBeFocused();
+      // Keeping focus does not permit a second submission.
+      await page.keyboard.press('Enter');
+      if (moveFocus) {
+        await page.keyboard.press('Shift+Tab');
+        await page.keyboard.press('Shift+Tab');
+        await expect(settings).toBeFocused();
+      }
+    } finally {
+      release();
+    }
+    const findings = page.getByRole('heading', { name: 'Findings', exact: true, level: 2 });
+    await expect(findings).toBeVisible();
+    expect(requests).toBe(1);
+    if (moveFocus) {
+      await expect(page.locator('.upload-readiness[role="status"]'))
+        .toHaveText('Comparison complete. Findings are available below.');
+      await expect(settings).toBeFocused();
+    } else {
+      await expect(findings).toBeFocused();
+      await expect(page.getByText('Comparison complete. Findings are available below.')).toHaveCount(0);
+    }
+  });
+}
