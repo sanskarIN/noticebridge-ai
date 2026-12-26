@@ -1,0 +1,35 @@
+import { defineConfig } from '@playwright/test';
+
+const outputDir = process.env.NB_CHAT_OWNED_OUTPUT;
+const executablePath = process.env.NB_CHAT_BROWSER;
+if (!outputDir || !executablePath) {
+  throw new Error('Use the guarded Windows launcher with an approved isolated output folder and browser.');
+}
+
+export default defineConfig({
+  testDir: './e2e',
+  testMatch: 'document-chat.spec.ts',
+  grep: /one-PDF recovery via|overview suggestion uses|source review returns focus/,
+  timeout: 45_000,
+  expect: { timeout: 20_000 },
+  fullyParallel: false,
+  workers: 1,
+  retries: 0,
+  reporter: 'list',
+  outputDir,
+  use: {
+    baseURL: 'http://127.0.0.1:4188',
+    browserName: 'chromium',
+    headless: true,
+    launchOptions: { executablePath },
+    trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
+  },
+  webServer: {
+    command: 'node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 4188 --strictPort',
+    url: 'http://127.0.0.1:4188/',
+    reuseExistingServer: false,
+    timeout: 40_000,
+  },
+});
+
