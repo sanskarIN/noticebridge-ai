@@ -9,7 +9,9 @@
  */
 import type { Evidence, Finding, FindingCategory, Report, ValueChange } from '../comparison';
 import { sourceEvidence } from './index.ts';
+import { answerReportDateConflict } from './reportConflicts.ts';
 import { actionQueueSummary } from './actionPlan.ts';
+import { closingClockEvidence } from './closingClock.ts';
 import { parseIntent } from './intent.ts';
 import { canonicalTokens, plural, quotedExcerpt, splitTokens } from './language.ts';
 import { genericQueryTerm, relevantFindings } from './retrieve.ts';
@@ -302,6 +304,10 @@ export function findingByIdAnswer(index: ChatIndex, query: QueryIntent, maxCitat
     return answer;
   }
   const finding = match.finding;
+  const conflict = answerReportDateConflict(index, query,
+    { maxFindings: 1, maxCitations: Math.max(1, Math.min(16, maxCitations)) },
+    citationFor, VERIFY_NOTICE, finding);
+  if (conflict) return conflict;
   const answer = base('findings', `Finding ${finding.id}`);
   answer.certainty = 'report_finding';
   answer.inspectedFindings = 1;
@@ -426,12 +432,19 @@ function countAnswer(index: ChatIndex, query: QueryIntent, maxCitations = MAX_CI
 
 function gatherCitations(
   matches: readonly ScoredFinding[], index: ChatIndex, maxCitations: number, mode: CitationMode,
-  specific: readonly string[],
+  specific: readonly string[], closingClock?: QueryIntent,
 ): SourceCitation[] {
   const citations: SourceCitation[] = [];
   const seen = new Set<string>();
   for (const match of matches) {
     const finding = match.entry.finding;
+    if (closingClock) {
+      const sources = closingClockEvidence(finding, index.report, closingClock, specific);
+      if (sources.length > maxCitations - citations.length) continue;
+      // A clock quotation and its report-recorded context are one citation group.
+      for (const evidence of sources) citations.push(citationFor(finding.id, evidence, citations.length + 1));
+      continue;
+    }
     // Under a short citation budget, a source passage containing the whole
     // named topic must precede an otherwise generic counterpart quotation.
     const ordered = sourcesFor(finding, index.report, mode).map(evidence => ({
@@ -466,13 +479,15 @@ export function answerQuestion(index: ChatIndex, question: string, options: Answ
   if (intent.focus === 'review' && !intent.category) return reviewAnswer(index.report);
   if (intent.focus === 'next_steps') return nextStepsAnswer(index.report, options.reviewed);
   if (intent.focus === 'authority') return authorityAnswer(index.report);
-  if (intent.findingId) return findingByIdAnswer(index, intent, options.maxCitations);
-  if (questionIsCount(intent)) return countAnswer(index, intent, options.maxCitations);
+  if (intent.findingId && !intent.closingClock) return findingByIdAnswer(index, intent, options.maxCitations);
+  if (!intent.closingClock && questionIsCount(intent)) return countAnswer(index, intent, options.maxCitations);
   if (intent.focus === 'overview' && !intent.category && !intent.status) {
     return overviewAnswer(index.report, index.limited, index.omittedFindings);
   }
   const maxFindings = Math.max(1, Math.min(10, options.maxFindings ?? MAX_ANSWER_FINDINGS));
   const maxCitations = Math.max(1, Math.min(16, options.maxCitations ?? MAX_CITATIONS));
+  const conflict = answerReportDateConflict(index, intent, { maxFindings, maxCitations }, citationFor, VERIFY_NOTICE);
+  if (conflict) return conflict;
   const matches = relevantFindings(index, intent, maxFindings);
   if (!matches.length) return failureAnswer(index, intent);
 
@@ -485,16 +500,22 @@ export function answerQuestion(index: ChatIndex, question: string, options: Answ
     ? intent.requestedRole : 'both';
   answer.citations = gatherCitations(
     matches, index, maxCitations, mode,
-    intent.important.filter(token => !genericQueryTerm(token)),
+    intent.important.filter(token => !genericQueryTerm(token) &&
+      (!intent.closingClock || ![intent.findingId, 'finding', 'case', 'item', 'hour'].includes(token))),
+    intent.closingClock ? intent : undefined,
   );
   if (!answer.citations.length) return failureAnswer(index, intent);
   const firstCitation = new Map<string, SourceCitation>();
   for (const citation of answer.citations) {
     if (!firstCitation.has(citation.findingId)) firstCitation.set(citation.findingId, citation);
   }
-  const displayed = mode === 'both' ? selected : selected.filter(finding => firstCitation.has(finding.id));
+  const displayed = mode === 'both' && !intent.closingClock
+    ? selected : selected.filter(finding => firstCitation.has(finding.id));
   answer.findingIds = deduplicate(displayed.map(finding => finding.id));
   answer.bullets = displayed.flatMap(finding => {
+    if (intent.closingClock) {
+      return ["Finding " + finding.id + ": See the quoted closing clock and any recorded qualifications. No effective cutoff was selected."];
+    }
     if (mode === 'both') return [entryDescription(finding, intent)];
     const cited = firstCitation.get(finding.id);
     return cited ? [scopedEntryDescription(finding, cited)] : [];
