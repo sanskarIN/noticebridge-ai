@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
-import { answerDocumentChat, loadDocumentChat, releaseDocumentChat, type DocumentChatSource } from './chat/documentChat';
+import { answerDocumentChat, describeDocumentChatReadFailure, loadDocumentChat, releaseDocumentChat,
+  type DocumentChatReadFailure, type DocumentChatSource } from './chat/documentChat';
 import WorkspaceNavigation from './WorkspaceNavigation';
 import { useWorkspaceTheme } from './workspaceTheme';
 import './conversationWorkspace.css';
@@ -11,12 +12,13 @@ const DOCUMENT_LIMIT = 10 * 1024 * 1024;
 const QUESTION_LIMIT = 500;
 const SUPPORTED_FORMATS = 'One PDF with selectable text, up to 10 MiB and 80 pages. Scans and Word documents are not supported.';
 const MAX_EXCHANGES = 20;
+const ATTACHMENT_REQUIRED = 'Attach a supported document before asking a question. Use Attach PDF, then send your question again. ' + SUPPORTED_FORMATS;
 type Answer = ReturnType<typeof answerDocumentChat>;
 type Citation = Answer['citations'][number];
 type Attachment =
   | { phase: 'loading'; file: File }
   | { phase: 'ready'; file: File; source: DocumentChatSource }
-  | { phase: 'failed'; file: File; error: string };
+  | { phase: 'failed'; file: File; failure: DocumentChatReadFailure };
 type Exchange = { id: number; question: string; answer: Answer };
 type Preview = { file: File; citation: Citation; opener: HTMLButtonElement };
 
@@ -73,8 +75,8 @@ export default function DocumentChatWorkspace() {
       } else releaseDocumentChat(source);
     } catch (reason) {
       if (read.current === controller && !controller.signal.aborted) {
-        const message = reason instanceof Error ? reason.message : 'The PDF could not be read on this device.';
-        setAttachment({ phase: 'failed', file, error: message });
+        setWarning('');
+        setAttachment({ phase: 'failed', file, failure: describeDocumentChatReadFailure(reason) });
       }
     } finally {
       if (read.current === controller) read.current = null;
@@ -113,7 +115,7 @@ export default function DocumentChatWorkspace() {
       return;
     }
     if (!attachment) {
-      setWarning('Attach a supported document before asking a question. ' + SUPPORTED_FORMATS);
+      setWarning(ATTACHMENT_REQUIRED);
       return;
     }
     if (attachment.phase === 'loading') {
@@ -121,7 +123,9 @@ export default function DocumentChatWorkspace() {
       return;
     }
     if (attachment.phase === 'failed') {
-      setWarning('Replace the unreadable PDF, then send your question again.');
+      // Keep one file-specific alert and the existing draft. Move focus to the recovery control.
+      setWarning('');
+      attachmentButton.current?.focus();
       return;
     }
     if (sourceRef.current !== attachment.source) {
@@ -158,6 +162,12 @@ export default function DocumentChatWorkspace() {
     setPreview({ file: attachment.file, citation, opener });
   }
 
+  const failureHelp = attachment?.phase === 'failed' ? 'document-chat-attachment-failure' : undefined;
+  const needsAttachment = warning === ATTACHMENT_REQUIRED;
+  const attachmentDescription = ['document-chat-help', failureHelp,
+    needsAttachment ? 'document-chat-warning' : undefined].filter(Boolean).join(' ');
+  const composerDescription = ['document-chat-help', 'document-chat-shortcuts', failureHelp,
+    warning ? 'document-chat-warning' : undefined].filter(Boolean).join(' ');
   const hasExchanges = exchanges.length > 0;
   const keepWorkspace = Boolean(attachment || question.trim() || hasExchanges);
   return <div className="app-shell paper-workspace conversation-shell document-chat-app"
@@ -175,7 +185,7 @@ export default function DocumentChatWorkspace() {
           aria-relevant="additions" aria-label="Document questions and answers" tabIndex={exchanges.length ? 0 : undefined}>
           {exchanges.map(exchange => <article className="document-chat-exchange" key={exchange.id}>
             <p className="document-chat-question"><span className="document-chat-sr-only">You: </span>{exchange.question}</p>
-            <div className="document-chat-answer">
+            <div className="document-chat-answer" data-answer-state={exchange.answer.status}>
               <h2>{exchange.answer.heading}</h2>
               {exchange.answer.sentences
                 .filter(sentence => !exchange.answer.citations.some(citation => citation.text === sentence))
@@ -189,11 +199,15 @@ export default function DocumentChatWorkspace() {
           </article>)}
         </div>
         <form className="document-chat-composer" onSubmit={submit} aria-label="Document question">
-          {attachment && <div className="document-chat-attachment" data-phase={attachment.phase}>
+          {attachment && <div className="document-chat-attachment" data-phase={attachment.phase}
+            data-read-failure={attachment.phase === 'failed' ? attachment.failure.kind : undefined}>
             <span className="document-chat-file-badge" aria-hidden="true">PDF</span>
             <div className="document-chat-file-info"><strong><bdi>{attachment.phase === 'ready' ? attachment.source.filename : attachment.file.name}</bdi></strong>
               {attachment.phase === 'loading' && <p role="status">Reading this PDF on your device…</p>}
-              {attachment.phase === 'failed' && <p role="alert">{attachment.error}</p>}
+              {attachment.phase === 'failed' && <div id="document-chat-attachment-failure" role="alert">
+                <p><strong>{attachment.failure.heading}</strong> {attachment.failure.nextStep}</p>
+                {attachment.failure.detail && <p>{attachment.failure.detail}</p>}
+              </div>}
               {attachment.phase === 'ready' && <p role="status">
                 {attachment.source.pagesWithText
                   ? attachment.source.pagesWithText + ' of ' + attachment.source.totalPages + ' pages have searchable text.'
@@ -207,7 +221,7 @@ export default function DocumentChatWorkspace() {
           <label className="document-chat-sr-only" htmlFor="document-chat-question">Your question</label>
           <textarea id="document-chat-question" ref={questionInput} placeholder="Ask a question"
             rows={1} value={question} maxLength={QUESTION_LIMIT} onChange={event => setQuestion(event.target.value)}
-            onKeyDown={enter} aria-describedby={warning ? 'document-chat-help document-chat-shortcuts document-chat-warning' : 'document-chat-help document-chat-shortcuts'} />
+            onKeyDown={enter} aria-describedby={composerDescription} />
           <div className="document-chat-controls">
             <input type="file" accept=".pdf,application/pdf" aria-label="Choose a PDF" hidden ref={attachmentInput}
               onChange={event => {
@@ -219,7 +233,7 @@ export default function DocumentChatWorkspace() {
                 }
               }} />
             <button type="button" className="document-chat-attach" ref={attachmentButton}
-              aria-label={attachment ? 'Replace PDF' : 'Attach PDF'} aria-describedby="document-chat-help"
+              aria-label={attachment ? 'Replace PDF' : 'Attach PDF'} aria-describedby={attachmentDescription}
               onClick={() => attachmentInput.current?.click()}>
               <span className="document-chat-attach-symbol" aria-hidden="true">+</span>
               {attachment ? 'Replace' : 'Attach PDF'}
@@ -231,7 +245,8 @@ export default function DocumentChatWorkspace() {
               </svg>
             </button>
           </div>
-          {warning && <p id="document-chat-warning" className="document-chat-warning" role="alert">{warning}</p>}
+          {warning && <p id="document-chat-warning" className="document-chat-warning" role="alert"
+            data-state={needsAttachment ? 'upload-required' : 'action-message'}>{warning}</p>}
           <p id="document-chat-shortcuts" className="document-chat-sr-only">Enter to send; Shift+Enter for a new line.</p>
           <p id="document-chat-help">{SUPPORTED_FORMATS}</p>
         </form>

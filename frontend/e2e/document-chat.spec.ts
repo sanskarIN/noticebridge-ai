@@ -55,6 +55,8 @@ test('live root is dark document chat; unsupported empty submission keeps the ty
   const alert = page.getByRole('alert');
   await expect(alert).toContainText('Attach a supported document before asking a question.');
   await expect(alert).toContainText(uploadInfo);
+  await expect(alert).toHaveAttribute('data-state', 'upload-required');
+  await expect(page.getByRole('button', { name: 'Attach PDF' })).toHaveAccessibleDescription(/then send your question again/);
   await expect(draft).toHaveValue('What is the application fee?');
   await expect(draft).toBeFocused();
   await expect(page.getByRole('log', { name: 'Document questions and answers' }).getByRole('article')).toHaveCount(0);
@@ -200,6 +202,9 @@ test('keyboard attachment and real local single-PDF answer can open a literal pa
   const unsupported = log.getByRole('article').last();
   await expect(log.getByRole('article')).toHaveCount(2);
   await expect(unsupported.getByRole('heading', { name: 'No matching source passage' })).toBeVisible();
+  await expect(unsupported.locator('[data-answer-state]')).toHaveAttribute('data-answer-state', 'not_found');
+  await expect(unsupported).toContainText('Try asking about one detail');
+  await expect(composer.getByRole('alert')).toHaveCount(0);
   await expect(unsupported.locator('blockquote')).toHaveCount(0);
   await expect(unsupported.getByRole('button', { name: 'Open source PDF page' })).toHaveCount(0);
   expect(calls).toEqual([]);
@@ -301,10 +306,15 @@ test('a valid PDF with a visible drawing and no text is not answered using OCR o
     name: 'fictional-image-only.pdf', mimeType: 'application/pdf', buffer: imageOnlyPdf(),
   });
   await expect(composer.getByRole('alert')).toContainText('No selectable text was found.');
+  await expect(composer.locator('[data-phase="failed"]')).toHaveAttribute('data-read-failure','no_selectable_text');
+  await expect(composer.getByRole('alert')).toContainText('cannot read scans or run OCR');
   const draft = composer.getByRole('textbox', { name: 'Your question' });
   await draft.fill('What is the application fee?');
   await draft.press('Enter');
-  await expect(composer.getByText('Replace the unreadable PDF', { exact: false })).toBeVisible();
+  const replace = composer.getByRole('button', {name:'Replace PDF'});
+  await expect(replace).toBeFocused();
+  await expect(replace).toHaveAccessibleDescription(/No selectable text was found/);
+  await expect(composer.getByRole('alert')).toHaveCount(1);
   await expect(draft).toHaveValue('What is the application fee?');
   await expect(page.getByRole('log', { name: 'Document questions and answers' }).getByRole('article')).toHaveCount(0);
   expect(unexpected).toEqual([]);
@@ -318,11 +328,43 @@ test('rejects unsupported or unreadable attachments without an answer', async ({
   await expect(composer.getByRole('alert')).toContainText('Choose a nonempty PDF');
   await expect(composer.getByRole('button', { name: 'Attach PDF' })).toBeVisible();
   await input.setInputFiles({ name: 'invalid.pdf', mimeType: 'application/pdf', buffer: Buffer.from('not a PDF') });
-  await expect(composer.getByRole('alert')).toContainText(/PDF/i);
+  await expect(composer.getByRole('alert')).toContainText('This PDF could not be read.');
+  await expect(composer.locator('[data-phase="failed"]')).toHaveAttribute('data-read-failure','unreadable_pdf');
   const draft = composer.getByRole('textbox', { name: 'Your question' });
   await draft.fill('What is the application fee?');
   await draft.press('Enter');
-  await expect(composer.getByText('Replace the unreadable PDF', { exact: false })).toBeVisible();
+  const replace = composer.getByRole('button', {name:'Replace PDF'});
+  await expect(replace).toBeFocused();
+  await expect(replace).toHaveAccessibleDescription(/This PDF could not be read/);
+  await expect(composer.getByRole('alert')).toHaveCount(1);
   await expect(draft).toHaveValue('What is the application fee?');
   await expect(page.getByRole('log', { name: 'Document questions and answers' }).getByRole('article')).toHaveCount(0);
+});
+
+
+test('failed same-name replacement clears previous citation and keeps draft for recovery', async ({ page }) => {
+  await page.goto('/');
+  const form = page.getByRole('form', { name: 'Document question' });
+  const draft = form.getByRole('textbox', { name: 'Your question' });
+  const input = form.locator('input[type=file]');
+  const log = page.getByRole('log', { name: 'Document questions and answers' });
+  await input.setInputFiles(documentFile(450,'same-name.pdf'));
+  await expect(form.getByRole('status')).toContainText('pages have searchable text');
+  await draft.fill('What is the application fee?');
+  await draft.press('Enter');
+  await expect(log.getByRole('button', {name:'Open source PDF page'})).toBeVisible();
+  await input.setInputFiles({ name:'same-name.pdf', mimeType:'application/pdf', buffer:imageOnlyPdf() });
+  await expect(form.getByRole('alert')).toContainText('No selectable text was found.');
+  await expect(log.getByRole('article')).toHaveCount(0);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await draft.fill('What is the application fee?');
+  await draft.press('Enter');
+  await expect(form.getByRole('button', {name:'Replace PDF'})).toBeFocused();
+  await input.setInputFiles(documentFile(725,'same-name.pdf'));
+  await expect(form.getByRole('status')).toContainText('pages have searchable text');
+  await expect(form.getByRole('alert')).toHaveCount(0);
+  await expect(draft).toHaveValue('What is the application fee?');
+  await draft.press('Enter');
+  await expect(log.locator('blockquote')).toHaveText(['Application fee: Rs. 725']);
+  await expect(log).not.toContainText('Rs. 450');
 });

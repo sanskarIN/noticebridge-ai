@@ -18,6 +18,41 @@ export type DocumentChatAnswer = Omit<FullTextAnswer, 'citations'> & {
   citations: readonly Readonly<{ filename: string; page: number; text: string; conditionContext?: readonly string[] }>[];
 };
 
+type ReadFailureKind = 'no_selectable_text' | 'password_required' | 'unreadable_pdf';
+export type DocumentChatReadFailure = Readonly<{
+  kind: ReadFailureKind;
+  heading: string;
+  nextStep: string;
+  detail?: string;
+}>;
+
+class DocumentChatReadError extends SourceIndexError {
+  readonly kind: ReadFailureKind;
+  constructor(kind: ReadFailureKind, message: string) {
+    super(message);
+    this.kind = kind;
+  }
+}
+
+export function describeDocumentChatReadFailure(reason: unknown): DocumentChatReadFailure {
+  if (reason instanceof DocumentChatReadError && reason.kind === 'no_selectable_text') return {
+    kind: 'no_selectable_text',
+    heading: 'No selectable text was found.',
+    nextStep: 'Replace this with a text-selectable PDF. This chat cannot read scans or run OCR.',
+  };
+  if (reason instanceof DocumentChatReadError && reason.kind === 'password_required') return {
+    kind: 'password_required',
+    heading: 'This PDF is password-protected.',
+    nextStep: 'Replace it with an unlocked copy that has selectable text.',
+  };
+  return {
+    kind: 'unreadable_pdf',
+    heading: 'This PDF could not be read.',
+    nextStep: 'Check that it opens in a PDF viewer, or replace it with another text-selectable PDF.',
+    ...(reason instanceof SourceIndexError && !(reason instanceof DocumentChatReadError) ? { detail: reason.message } : {}),
+  };
+}
+
 // Only the exact live source object authorizes its in-memory evidence.
 const indexes = new WeakMap<DocumentChatSource, FullTextIndex>();
 
@@ -31,14 +66,14 @@ export async function loadDocumentChat(file: File, signal?: AbortSignal, loader?
     if (signal?.aborted) throw new DOMException('Attachment cancelled', 'AbortError');
     if (error instanceof SourceIndexError) throw error;
     if (error instanceof Error && error.name === 'PasswordException') {
-      throw new SourceIndexError('The PDF is password-protected. Choose an unlocked copy.');
+      throw new DocumentChatReadError('password_required', 'The PDF is password-protected. Choose an unlocked copy.');
     }
-    throw new SourceIndexError('This PDF could not be read. Try opening it in a PDF viewer or choose another copy.');
+    throw new DocumentChatReadError('unreadable_pdf', 'This PDF could not be read. Try opening it in a PDF viewer or choose another copy.');
   }
   if (signal?.aborted) throw new DOMException('Attachment cancelled', 'AbortError');
   const { coverage, passages, warnings } = result;
   if (coverage.pagesWithText === 0) {
-    throw new SourceIndexError('No selectable text was found. Scans and image-only PDFs are not supported here.');
+    throw new DocumentChatReadError('no_selectable_text', 'No selectable text was found. Scans and image-only PDFs are not supported here.');
   }
   const limited = coverage.limitsReached || coverage.truncatedPassages > 0 || coverage.pagesWithoutText.length > 0;
   const source = Object.freeze({
@@ -75,6 +110,14 @@ export function answerDocumentChat(source: DocumentChatSource | null | undefined
   };
   if (isDocumentOverviewQuestion(trimmed)) return answerDocumentOverview(index, warning);
   const answer = answerFromFullText(index, trimmed, 4);
+  if (answer.status === 'not_found' && answer.citations.length === 0) return {
+    ...answer,
+    sentences: [
+      'This PDF is attached, but the text searched did not supply a passage for this question.',
+      'Try asking about one detail using words from the PDF, or check the document directly. This does not prove the information is absent.',
+    ],
+    citations: [], warning,
+  };
   const citations = answer.citations.map(({ filename, page, text, conditionContext }) =>
     ({ filename, page, text, conditionContext }));
   const sentences = citations.length === 0 ? answer.sentences : [

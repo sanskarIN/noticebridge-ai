@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { answerDocumentChat, loadDocumentChat, releaseDocumentChat } from '../src/chat/documentChat.ts';
+import { answerDocumentChat, describeDocumentChatReadFailure, loadDocumentChat, releaseDocumentChat } from '../src/chat/documentChat.ts';
 
 const file = (name = 'notice.pdf', value = '%PDF-1.7 test fixture') =>
   new File([value], name, { type: 'application/pdf' });
@@ -230,4 +230,32 @@ test('later opening pages can veto early excerpts without extending the selectio
     const source = await loadDocumentChat(file(), undefined, fake(pages));
     assert.deepEqual(answerDocumentChat(source, 'What inside this?').citations.map(x => x.text), expected);
   }
+});
+
+test('read failure presentation has distinct actions without raw loader details', async () => {
+  const issue = async loader => {
+    try { await loadDocumentChat(file(), undefined, loader); }
+    catch (error) { return describeDocumentChatReadFailure(error); }
+    assert.fail('expected a read failure');
+  };
+  const empty = await issue(fake([[]]));
+  const unreadable = await issue(async () => { throw new Error('private loader details'); });
+  const locked = await issue(async () => { const e = new Error('private password detail'); e.name = 'PasswordException'; throw e; });
+  assert.equal(empty.kind, 'no_selectable_text');
+  assert.match(empty.nextStep, /text-selectable PDF.*does not|text-selectable PDF.*cannot/u);
+  assert.equal(unreadable.kind, 'unreadable_pdf');
+  assert.match(unreadable.nextStep, /viewer/u);
+  assert.equal(locked.kind, 'password_required');
+  assert.match(locked.nextStep, /unlocked/u);
+  assert.doesNotMatch(JSON.stringify([empty, unreadable, locked]), /private/u);
+});
+
+test('searchable PDF with no match provides a next action, not a false absence or attachment warning', async () => {
+  const source = await loadDocumentChat(file(), undefined, fake([[deadline]]));
+  const answer = answerDocumentChat(source, 'Where is the aquarium?');
+  assert.equal(answer.heading, 'No matching source passage');
+  assert.equal(answer.status, 'not_found');
+  assert.deepEqual(answer.citations, []);
+  assert.match(answer.sentences.join(' '), /Try asking about one detail.*does not prove the information is absent/u);
+  assert.equal(answerDocumentChat(source, question).citations[0]?.text, deadline);
 });
