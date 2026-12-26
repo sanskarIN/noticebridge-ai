@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { Evidence, Finding, FindingCategory, ImpactSummary, Report, ValueChange } from './comparison';
 import { reviewPriorities } from './reviewPriority';
 
@@ -94,12 +94,13 @@ function EvidenceCard({ evidence, changedTokens, onOpen }: {
   onOpen: (evidence: Evidence) => void;
 }) {
   const t = copy;
+  const sourceId = useId();
   return <div className="evidence-card">
-    <div className="evidence-label">{t[evidence.document_id]}</div>
-    <div className="page-ref">{evidence.filename} · {t.page} {evidence.page}</div>
+    <div className="evidence-label" id={`${sourceId}-role`}>{t[evidence.document_id]}</div>
+    <div className="page-ref" id={sourceId}>{evidence.filename} · {t.page} {evidence.page}</div>
     {evidence.extraction_method === 'ocr' && <p className="ocr-source">{t.ocr}</p>}
     <blockquote>{emphasizedQuote(evidence.text, changedTokens)}</blockquote>
-    <button type="button" className="source-button" onClick={() => onOpen(evidence)}>{t.open} ↗</button>
+    <button type="button" className="source-button" aria-describedby={`${sourceId}-role ${sourceId}`} onClick={() => onOpen(evidence)}>{t.open} ↗</button>
   </div>;
 }
 
