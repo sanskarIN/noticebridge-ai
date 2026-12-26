@@ -30,7 +30,7 @@ test('busy comparison reports retry guidance without clearing selected PDFs', as
   await expect(alert).toContainText('PDF processing capacity is busy; retry shortly');
   await expect(alert).toContainText('Retry after 2 seconds.');
   await expect(page.getByText('PDF selected', { exact: false })).toHaveCount(2);
-  await expect(page.getByRole('button', { name: /Compare documents/ })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Retry comparison' })).toBeEnabled();
 });
 
 test('result metrics expose source-backed structured impact count', async ({ page }) => {
