@@ -229,6 +229,7 @@ export default function App() {
   const compareButtonRef = useRef<HTMLButtonElement | null>(null);
   const liveUploadFocusOrigin = useRef<Element | null>(null);
   const [announceComparisonReady, setAnnounceComparisonReady] = useState(false);
+  const [sourcesChangedNotice, setSourcesChangedNotice] = useState('');
 
   useEffect(() => {
     return () => { activePreview?.forEach(item => URL.revokeObjectURL(item.url)); };
@@ -287,7 +288,11 @@ export default function App() {
     return () => {
       document.removeEventListener('keydown', onPreviewKeyDown);
       document.body.style.overflow = previousOverflow;
-      previousFocus?.focus();
+      // A changed input can remove the finding that opened this dialog.
+      // Never try to focus that deleted control or override a new focus target.
+      if (previousFocus?.isConnected && document.activeElement === document.body) {
+        previousFocus.focus();
+      }
     };
   }, [activePreview]);
 
@@ -306,6 +311,7 @@ export default function App() {
     setServiceFailure(null);
     liveUploadFocusOrigin.current = null;
     setAnnounceComparisonReady(false);
+    setSourcesChangedNotice('');
   }
 
   function cancelComparison() {
@@ -331,7 +337,14 @@ export default function App() {
       return;
     }
     // Rejecting a candidate leaves the comparison's actual inputs untouched.
+    const hadReport = Boolean(report);
     clearComparison();
+    if (hadReport) {
+      const label = role === 'original' ? t.original : t.revised;
+      setSourcesChangedNotice(file
+        ? label + ' replaced. Previous comparison cleared. Run Compare again.'
+        : label + ' removed. Previous comparison cleared. Select a replacement before comparing.');
+    }
     setUploadErrors(errors => ({ ...errors, [role]: '' }));
     setSourceProblems(problems => ({ ...problems, [role]: null }));
     setOcrPages(pages => ({ ...pages, [role]: '' }));
@@ -342,7 +355,11 @@ export default function App() {
     if (!original || !revised || pending) return;
     // The meaning of every existing finding changes when the PDF roles flip.
     // Invalidate the request and review before changing both sources.
+    const hadReport = Boolean(report);
     clearComparison();
+    if (hadReport) {
+      setSourcesChangedNotice('Notices swapped. Previous comparison cleared. Run Compare again.');
+    }
     setOriginal(revised);
     setRevised(original);
     setUploadErrors({ original: '', revised: '' });
@@ -361,13 +378,20 @@ export default function App() {
   }
 
   function openSource(...sources: [CoveragePage | Evidence] | [Evidence, Evidence]) {
+    const activeElement = document.activeElement;
+    openSourceFrom(activeElement instanceof HTMLElement ? activeElement : null, ...sources);
+  }
+
+  function openSourceFrom(
+    opener: HTMLElement | null,
+    ...sources: [CoveragePage | Evidence] | [Evidence, Evidence]
+  ) {
     const selected = sources.flatMap(source => {
       const file = source.document_id === 'original' ? original : revised;
       return file ? [{ file, source }] : [];
     });
     if (selected.length !== sources.length) return;
-    previewReturnFocusRef.current = document.activeElement instanceof HTMLElement ?
-      document.activeElement : null;
+    previewReturnFocusRef.current = opener;
     setPreview(selected.map(({ file, source }) => ({
       url: URL.createObjectURL(file), file, source,
       evidence: 'bbox' in source ? source : undefined,
@@ -668,7 +692,7 @@ export default function App() {
           <label className="ocr-option"><input type="checkbox" checked={enableSemantic} onChange={(e) => { clearComparison(); setEnableSemantic(e.target.checked); }} /><span><strong>{t.semantic}</strong><small>{t.semanticNote}</small></span></label>
           <div className="upload-footer">
             <div><p>{t.note}</p><p className="upload-readiness" role="status">
-              {readiness}
+              {sourcesChangedNotice || readiness}
             </p></div>
             <div className="upload-cta">
               <button type="submit" ref={compareButtonRef}
@@ -758,8 +782,8 @@ export default function App() {
             t.semanticRejected}
         </p>}
         {report.findings.length > 0 && <div id="comparison-findings" tabIndex={-1}><ReviewFindings
-          report={report} checked={checked} onCheck={setReviewed} onOpen={openSource}
-          onCompareSources={openSource}
+          report={report} checked={checked} onCheck={setReviewed}
+          onOpen={openSourceFrom} onCompareSources={openSourceFrom}
         /></div>}
         <div id="review-source-coverage" tabIndex={-1} className="review-source-coverage">
           <CoverageReview key={`coverage-${coverageKey}`} report={report} busy={pending} error={ocrRetryError}

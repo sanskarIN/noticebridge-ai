@@ -281,6 +281,48 @@ test('same-name pending replacement cannot revive stale citations after the new 
   expect(calls).toEqual([]);
 });
 
+test('reading alert clears when the current PDF is ready without sending its draft', async ({ page, context, baseURL }) => {
+  const calls = unexpectedDocumentRequests(context, baseURL);
+  await page.goto('/');
+  const form = page.getByRole('form', { name: 'Document question' });
+  const input = form.locator('input[type=file]');
+  const question = form.getByRole('textbox', { name: 'Your question' });
+  const log = page.getByRole('log', { name: 'Document questions and answers' });
+  await page.evaluate(() => {
+    const original = File.prototype.arrayBuffer;
+    const w = window as Window & { releaseNoticeBridgeReadyAlertTestRead?: () => void };
+    let delayed = false;
+    Object.defineProperty(File.prototype, 'arrayBuffer', { configurable: true, value(this: File) {
+      if (this.name === 'ready-alert-fictional.pdf' && !delayed) {
+        delayed = true;
+        return new Promise<ArrayBuffer>((resolve, reject) => {
+          w.releaseNoticeBridgeReadyAlertTestRead = () => { original.call(this).then(resolve, reject); };
+        });
+      }
+      return original.call(this);
+    }});
+  });
+  await input.setInputFiles(documentFile(450, 'ready-alert-fictional.pdf'));
+  await expect.poll(() => page.evaluate(() => Boolean((window as Window & {
+    releaseNoticeBridgeReadyAlertTestRead?: () => void;
+  }).releaseNoticeBridgeReadyAlertTestRead))).toBe(true);
+  await question.fill('What is the application fee?');
+  await question.press('Enter');
+  await expect(form.getByRole('alert')).toContainText('still being read');
+  await expect(log.getByRole('article')).toHaveCount(0);
+  await page.evaluate(() => (window as Window & { releaseNoticeBridgeReadyAlertTestRead?: () => void })
+    .releaseNoticeBridgeReadyAlertTestRead?.());
+  await expect(form.getByRole('status').filter({ hasText: 'pages have searchable text' })).toBeVisible();
+  await expect(form.getByRole('alert')).toHaveCount(0);
+  await expect(question).toHaveValue('What is the application fee?');
+  await expect(log.getByRole('article')).toHaveCount(0);
+  await question.press('Enter');
+  await expect(log.locator('blockquote')).toHaveText(['Application fee: Rs. 450']);
+  await log.getByRole('button', { name: 'Open source PDF page' }).press('Enter');
+  await expect(page.getByRole('dialog')).toContainText('Page 1');
+  expect(calls).toEqual([]);
+});
+
 function imageOnlyPdf(): Buffer {
   const drawing = 'q 0.25 0.45 0.55 rg 70 660 110 48 re f Q\n';
   const objects = [

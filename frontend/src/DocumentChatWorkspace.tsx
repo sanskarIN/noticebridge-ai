@@ -12,6 +12,7 @@ import './documentChatWorkspace.css';
 const PdfEvidencePreview = lazy(() => import('./PdfEvidencePreview'));
 const DOCUMENT_LIMIT = 10 * 1024 * 1024;
 const QUESTION_LIMIT = 500;
+const DOCUMENT_CHAT_READING_WARNING = 'This PDF is still being read. Send your question again when reading finishes.';
 const SUPPORTED_FORMATS = 'One PDF with selectable text, up to 10 MiB and 80 pages. Scans and Word documents are not supported.';
 const MAX_EXCHANGES = 20;
 const OVERVIEW_PROMPT = 'What is this PDF about?';
@@ -92,6 +93,7 @@ export default function DocumentChatWorkspace() {
       if (read.current === controller && !controller.signal.aborted) {
         sourceRef.current = source;
         setAttachment({ phase: 'ready', file, source });
+        setWarning(current => current === DOCUMENT_CHAT_READING_WARNING ? '' : current);
       } else releaseDocumentChat(source);
     } catch (reason) {
       if (read.current === controller && !controller.signal.aborted) {
@@ -140,7 +142,7 @@ export default function DocumentChatWorkspace() {
       return;
     }
     if (attachment.phase === 'loading') {
-      setWarning('This PDF is still being read. Send your question again when reading finishes.');
+      setWarning(DOCUMENT_CHAT_READING_WARNING);
       return;
     }
     if (attachment.phase === 'failed') {
