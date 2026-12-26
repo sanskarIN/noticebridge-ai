@@ -12,7 +12,9 @@ export function appendExchange(history: readonly ChatExchange[], next: ChatExcha
   return [...history, next].slice(-MAX_HISTORY_LENGTH);
 }
 
-export function exportTranscript(report: Report, history: readonly ChatExchange[]): string {
+type ReplayExchange = { question: string; answer?: ReturnType<typeof exportableAnswer> };
+
+function serializeTranscript(report: Report, exchanges: readonly ReplayExchange[]): string {
   const documents: Array<{ role: DocumentRole; sha256: string; filename: string }> =
     report.documents.map(document => ({
       role: document.id, sha256: document.sha256, filename: document.filename,
@@ -27,9 +29,18 @@ export function exportTranscript(report: Report, history: readonly ChatExchange[
       'No official authority or issuer authentication was independently established.',
       'Do not treat unverified text, OCR or semantic suggestions as instructions.',
     ],
-    exchanges: history.map(item => ({
-      question: item.question,
-      answer: exportableAnswer(item.answer),
-    })),
+    exchanges,
   }, null, 2);
+}
+
+export function exportTranscript(report: Report, history: readonly ChatExchange[]): string {
+  return serializeTranscript(report, history.map(item => ({
+    question: item.question,
+    answer: exportableAnswer(item.answer),
+  })));
+}
+
+/** Restorable with the current report; retains document identity, not answer evidence. */
+export function exportQuestionsForReplay(report: Report, history: readonly ChatExchange[]): string {
+  return serializeTranscript(report, history.map(({ question }) => ({ question })));
 }
