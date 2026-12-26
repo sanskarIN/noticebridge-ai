@@ -1,0 +1,975 @@
+diff --git a/backend/noticebridge/classification.py b/backend/noticebridge/classification.py
+index 72f7ac5..899e387 100644
+--- a/backend/noticebridge/classification.py
++++ b/backend/noticebridge/classification.py
+@@ -3,9 +3,13 @@
+ import re
+ import unicodedata
+ 
+-from .facts import WORD_CHAR, experience_tokens
++from .facts import DATE_TOKEN, WORD_CHAR, date_tokens, experience_tokens
+ 
+ SPACE = re.compile(r"\s+")
++DATED_APPLICATIONS_CLOSE = re.compile(
++    rf"(?<!{WORD_CHAR})applications close (?:on|by) "
++)
++
+ 
+ CATEGORIES = (
+     (
+@@ -170,4 +174,10 @@ def category_for(text: str) -> str:
+     for category, expressions in CATEGORY_MATCHERS:
+         if any(expression.search(value) for expression in expressions):
+             return category
++    # A date is required so unrelated uses of "applications close" are not promoted.
++    close = DATED_APPLICATIONS_CLOSE.search(value)
++    if close and DATE_TOKEN.match(value, close.end()):
++        dates = date_tokens(value)
++        if len(dates) == 1 and dates[0].canonical is not None:
++            return "deadline"
+     return "general"
+diff --git a/backend/noticebridge/facts.py b/backend/noticebridge/facts.py
+index ff800a8..6f0a9c1 100644
+--- a/backend/noticebridge/facts.py
++++ b/backend/noticebridge/facts.py
+@@ -68,14 +68,16 @@ YEAR = r"\d{4}"
+ ORDINAL_SUFFIX = r"st|nd|rd|th|ˢᵗ|ⁿᵈ|ʳᵈ|ᵗʰ"
+ DATE_HYPHEN = r"[-‐‑]"
+ MONTH_SEPARATOR = rf"(?:\s+|[ \t]*{DATE_HYPHEN}[ \t]*)"
+-YEAR_SEPARATOR = rf"(?:,?\s+|[ \t]*{DATE_HYPHEN}[ \t]*)"
++COMMA_OR_SPACE = r"(?:,\s*|\s+)"
++YEAR_SEPARATOR = rf"(?:{COMMA_OR_SPACE}|[ \t]*{DATE_HYPHEN}[ \t]*)"
+ DAY_FIRST = (
+     rf"(?P<dmy_day>{DAY})(?:[ \t]*(?P<dmy_suffix>{ORDINAL_SUFFIX}))?"
+     rf"{MONTH_SEPARATOR}(?P<dmy_month>{MONTH_WORDS})\.?{YEAR_SEPARATOR}(?P<dmy_year>{YEAR})"
+ )
+ MONTH_FIRST = (
+     rf"(?P<mdy_month>{ENGLISH_MONTH_WORDS})\.?\s+"
+-    rf"(?P<mdy_day>{DAY})(?:[ \t]*(?P<mdy_suffix>{ORDINAL_SUFFIX}))?,?\s+(?P<mdy_year>{YEAR})"
++    rf"(?P<mdy_day>{DAY})(?:[ \t]*(?P<mdy_suffix>{ORDINAL_SUFFIX}))?"
++    rf"{COMMA_OR_SPACE}(?P<mdy_year>{YEAR})"
+ )
+ NAMED_DATE = re.compile(rf"(?:{DAY_FIRST}|{MONTH_FIRST})", re.IGNORECASE)
+ # Preserve alternatives and endpoints that share a printed year.
+@@ -84,7 +86,7 @@ DATE_RANGE_SEPARATOR = r"(?:[ \t]*[-‐‑–—/&][ \t]*|\s+(?:to|through|and(?
+ NAMED_MONTH = rf"(?:{MONTH_WORDS})\.?"
+ ENGLISH_MONTH = rf"(?:{ENGLISH_MONTH_WORDS})\.?"
+ FULL_NAMED_DATE = rf"{ORDINAL_DAY}{MONTH_SEPARATOR}{NAMED_MONTH}{YEAR_SEPARATOR}{YEAR}"
+-FULL_ENGLISH_DATE = rf"{ENGLISH_MONTH}\s+{ORDINAL_DAY},?\s+{YEAR}"
++FULL_ENGLISH_DATE = rf"{ENGLISH_MONTH}\s+{ORDINAL_DAY}{COMMA_OR_SPACE}{YEAR}"
+ FULL_DATE_RANGE_SEPARATOR = r"(?:[ \t]*[-‐‑–—][ \t]*|\s+(?:to|through)\s+)"
+ COMPACT_DATE_RANGE = re.compile(
+     rf"(?:(?<!from ){FULL_NAMED_DATE}{FULL_DATE_RANGE_SEPARATOR}{FULL_NAMED_DATE}|"
+@@ -92,7 +94,7 @@ COMPACT_DATE_RANGE = re.compile(
+     rf"{ORDINAL_DAY}(?:{MONTH_SEPARATOR}{NAMED_MONTH})?{DATE_RANGE_SEPARATOR}"
+     rf"{ORDINAL_DAY}{MONTH_SEPARATOR}{NAMED_MONTH}{YEAR_SEPARATOR}{YEAR}|"
+     rf"{ENGLISH_MONTH}\s+{ORDINAL_DAY}{DATE_RANGE_SEPARATOR}"
+-    rf"(?:{ENGLISH_MONTH}\s+)?{ORDINAL_DAY},?\s+{YEAR})",
++    rf"(?:{ENGLISH_MONTH}\s+)?{ORDINAL_DAY}{COMMA_OR_SPACE}{YEAR})",
+     re.IGNORECASE,
+ )
+ DATE_TOKEN = re.compile(
+diff --git a/backend/tests/test_compact_application_closing_composition.py b/backend/tests/test_compact_application_closing_composition.py
+new file mode 100644
+index 0000000..058d8e1
+--- /dev/null
++++ b/backend/tests/test_compact_application_closing_composition.py
+@@ -0,0 +1,68 @@
++"""The prose closing label and compact-comma date parser must compose."""
++
++import pytest
++
++from noticebridge.chat_queries import ask_report
++from noticebridge.classification import category_for
++from noticebridge.compare import compare_documents
++from noticebridge.extract import extract_pdf
++from noticebridge.facts import date_tokens
++
++QUESTION = "What is the application deadline in the revised notice?"
++
++
++def _extract(pdf_bytes, role, lines):
++    return extract_pdf(pdf_bytes([lines]), document_id=role, filename=f"{role}.pdf")
++
++
++@pytest.mark.parametrize(
++    ("old_text", "new_text"),
++    [
++        ("Applications close on January 14,2027.", "Applications close on January 16,2027."),
++        ("Applications close by 14 Jan.,2027.", "Applications close by 16 Jan.,2027."),
++    ],
++)
++def test_compact_comma_prose_yields_exact_role_values(pdf_bytes, old_text, new_text):
++    report = compare_documents(
++        _extract(pdf_bytes, "original", [old_text]), _extract(pdf_bytes, "revised", [new_text])
++    )
++    (finding,) = report.findings
++    assert (finding.category, finding.status) == ("deadline", "confirmed_change")
++    (change,) = finding.field_changes
++    assert (change.original.canonical, change.revised.canonical) == ("2027-01-14", "2027-01-16")
++    assert [citation.quote for citation in ask_report(report, QUESTION).citations] == [new_text]
++    assert not finding.authority_verified
++
++
++@pytest.mark.parametrize(
++    "text",
++    [
++        "Applications close on January 14,2027 through January 16,2027.",
++        "Applications close on 14 or 16 January,2027.",
++    ],
++)
++def test_compact_comma_prose_range_stays_ambiguous(pdf_bytes, text):
++    revised = _extract(pdf_bytes, "revised", [text])
++    assert revised.lines[0].text == text
++    (date,) = date_tokens(revised.lines[0].text)
++    assert date.confidence == "ambiguous" and date.canonical is None
++    assert category_for(revised.lines[0].text) == "general"
++
++
++def test_compact_comma_prose_conflict_citations_are_atomic(pdf_bytes):
++    old_text = "Applications close on January 14,2027."
++    first = "Applications close on January 16,2027."
++    second = "Applications close on January 19,2027."
++    report = compare_documents(
++        _extract(pdf_bytes, "original", [old_text]),
++        _extract(pdf_bytes, "revised", [first, second]),
++    )
++    answered = ask_report(report, QUESTION, max_findings=1, max_sources=2)
++    assert [citation.quote for citation in answered.citations] == [first, second]
++    assert all(citation.role == "revised" for citation in answered.citations)
++    assert any("conflicting dates" in line for line in answered.lines)
++
++    narrowed = ask_report(report, QUESTION, max_findings=1, max_sources=1)
++    assert narrowed.status == "no_evidence"
++    assert not narrowed.citations
++    assert any("conflicting dates" in line for line in narrowed.lines)
+diff --git a/backend/tests/test_compare_cli.py b/backend/tests/test_compare_cli.py
+index 0361714..50bc84c 100644
+--- a/backend/tests/test_compare_cli.py
++++ b/backend/tests/test_compare_cli.py
+@@ -477,3 +477,32 @@ def test_atomic_export_is_verifiable_with_saved_report_loader(inputs, tmp_path):
+     assert report.documents[0].sha256 == hashlib.sha256(original.read_bytes()).hexdigest()
+     assert report.documents[1].sha256 == hashlib.sha256(revised.read_bytes()).hexdigest()
+     assert all(not finding.authority_verified for finding in report.findings)
++
++
++
++@pytest.mark.parametrize(("original_text", "revised_text"), [
++    ("Application deadline: December 13,2026", "Application deadline: December 19,2026"),
++    ("Application deadline: 13 Dec.,2026", "Application deadline: 19 Dec.,2026"),
++])
++def test_cli_preserves_compact_comma_deadline_evidence(
++    original_text, revised_text, pdf_bytes, tmp_path, capsys,
++):
++    original = tmp_path / "original.pdf"
++    revised = tmp_path / "revised.pdf"
++    output = tmp_path / "result.json"
++    original.write_bytes(pdf_bytes([[original_text]]))
++    revised.write_bytes(pdf_bytes([[revised_text]]))
++
++    assert compare_cli.main([
++        str(original), str(revised), "--output", str(output), "--summary-json",
++    ]) == 0
++    assert json.loads(capsys.readouterr().out)["status_counts"]["confirmed_change"] == 1
++    report = _load_report(output)
++    verify_saved_report(report, original.read_bytes(), revised.read_bytes())
++    (finding,) = report.findings
++    assert (finding.category, finding.status) == ("deadline", "confirmed_change")
++    assert (finding.original.text, finding.revised.text) == (original_text, revised_text)
++    (delta,) = finding.field_changes
++    assert (delta.kind, delta.outcome) == ("date", "changed")
++    assert (delta.original.canonical, delta.revised.canonical) == ("2026-12-13", "2026-12-19")
++    assert not finding.authority_verified
+diff --git a/backend/tests/test_dated_applications_close.py b/backend/tests/test_dated_applications_close.py
+new file mode 100644
+index 0000000..8587114
+--- /dev/null
++++ b/backend/tests/test_dated_applications_close.py
+@@ -0,0 +1,23 @@
++import pytest
++
++from noticebridge.classification import category_for
++
++
++@pytest.mark.parametrize("text", [
++    "Applications close on 14 January 2027 at 17:00 IST.",
++    "APPLICATIONS CLOSE BY 16 January 2027.",
++])
++def test_dated_plural_application_closing_is_deadline(text):
++    assert category_for(text) == "deadline"
++
++
++@pytest.mark.parametrize("text", [
++    "Applications close to completion are listed below.",
++    "Applications close on short notice.",
++    "Applications close on holidays. Printed 16 January 2027.",
++    "Applications close by another arrangement.",
++    "Applications close on 31 February 2027.",
++    "Applications close on 14 January 2027 or 16 January 2027.",
++])
++def test_unclear_application_closing_is_not_reclassified(text):
++    assert category_for(text) == "general"
+diff --git a/backend/tests/test_facts.py b/backend/tests/test_facts.py
+index e79678b..259e3d3 100644
+--- a/backend/tests/test_facts.py
++++ b/backend/tests/test_facts.py
+@@ -294,3 +294,21 @@ def test_equivalent_clock_formats_match_with_an_explicit_offset():
+     )
+     assert change.outcome == "same_value"
+     assert change.original.canonical == change.revised.canonical == "17:30"
++
++
++
++@pytest.mark.parametrize("written", [
++    "Dec. 13th through 19th,2026",
++    "13-19 December,2026",
++    "December 13,2026 through December 19,2026",
++    "13 December,2026 through 19 December,2026",
++])
++def test_compact_comma_ranges_are_not_single_deadlines(written):
++    (value,) = date_tokens(f"Application deadline: {written}")
++    assert value.raw == written
++    assert value.confidence == "ambiguous"
++    assert value.canonical is None
++
++
++def test_compact_comma_dates_do_not_match_identifier_fragments():
++    assert date_tokens("Refs xDecember 13,2026 and Dec 19,20260 and FORM-13 Dec,2026-REV.") == []
+diff --git a/devtools/chat-fee-qualifiers.test.mjs b/devtools/chat-fee-qualifiers.test.mjs
+new file mode 100644
+index 0000000..a9e4466
+--- /dev/null
++++ b/devtools/chat-fee-qualifiers.test.mjs
+@@ -0,0 +1,23 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import { feeQualifierCases } from '../frontend/e2e/fee-source-fixtures.mjs';
++import { answerFromFullText, buildFullTextIndex } from '../frontend/src/chat/sourceAnswers.ts';
++
++for (const fixture of feeQualifierCases) {
++  test('fee qualifier boundary: ' + fixture.id, () => {
++    const roles = ['original', 'revised'];
++    const source = { limited: false, warnings: [], documents: [],
++      passages: roles.flatMap(role => fixture[role].map((text, ordinal) => ({
++        role, filename: role + '.pdf', page: 1, text, ordinal, textLayerOnly: true,
++      }))),
++    };
++    const result = answerFromFullText(buildFullTextIndex(source), fixture.question);
++    const matched = roles.filter(role => fixture.matches[role].length > 0).length;
++    assert.equal(result.status, ['not_found', 'incomplete', 'sources_found'][matched]);
++    for (const role of roles) {
++      const citations = result.citations.filter(citation => citation.role === role);
++      assert.deepEqual(citations.map(citation => citation.text), fixture.matches[role]);
++      assert.ok(citations.every(citation => citation.page === 1 && citation.filename === role + '.pdf'));
++    }
++  });
++}
+diff --git a/docs/document-chat.md b/docs/document-chat.md
+index 98eaaa7..a4f7133 100644
+--- a/docs/document-chat.md
++++ b/docs/document-chat.md
+@@ -120,6 +120,30 @@ python -m noticebridge.document_search_evaluation \
+ 
+ The evaluator checks exact role/page precision, recall, abstention status and wrong-page citations. The separate `noticebridge.chat_evaluation` entry point evaluates finding-ID and finding-citation retrieval from frozen report labels. Synthetic passing tests do **not** establish accuracy on genuinely independent official notices. Do not create reference answers from the model being evaluated.
+ 
++### Optional model suggestions and offline evaluation
++
++Comparison Q&A and browser PDF text search do not call a model. When local
++semantic assistance is explicitly enabled for a comparison, the backend
++sends bounded unmatched excerpts to Ollama on the backend computer. Ollama
++suggests pairs of existing passage IDs; accepted suggestions are still marked
++unverified. This option is off by default and does not answer questions or
++verify an issuer. The experimental trained-answer model is not enabled.
++
++From the repository root of the
++[published fictional benchmark](https://github.com/sanskarIN/noticebridge-ai/tree/4c32a7ccdb2a699a302c3733a180fb452904663b):
++
++```powershell
++python -B backend/benchmarks/test_local_selector.py
++python -B backend/benchmarks/evaluate_local_selector.py --output lexical-control.json
++```
++
++The lexical control can exit 1 when it fails the safety checks. A separate
++[optional local-model run](https://github.com/sanskarIN/noticebridge-ai/blob/4c32a7ccdb2a699a302c3733a180fb452904663b/docs/local-model-qualification.md)
++uses only built-in fictional snippets and an already-installed model on a
++dedicated loopback Ollama server. The harness does not verify server egress.
++The results do not measure real-PDF or OCR accuracy, prove issuer authority,
++or qualify a trained answer model for release.
++
+ ## 5. Security boundaries
+ 
+ The browser index has no new backend API endpoint, no new authentication assumption, and no external retrieval or model call. PDF.js still parses lower-trust content locally; the browser's normal sandbox applies and is not a complete security guarantee. Host deployments still need HTTPS, content security policy, dependency auditing and appropriate backend authentication and rate limits.
+diff --git a/frontend/about.html b/frontend/about.html
+new file mode 100644
+index 0000000..9d38398
+--- /dev/null
++++ b/frontend/about.html
+@@ -0,0 +1,43 @@
++<!doctype html>
++<html lang="en">
++  <head>
++    <meta charset="utf-8" />
++    <meta name="viewport" content="width=device-width, initial-scale=1" />
++    <meta name="referrer" content="no-referrer" />
++    <meta name="description" content="What NoticeBridge AI helps people review and what it cannot verify." />
++    <meta http-equiv="Content-Security-Policy"
++      content="default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'" />
++    <title>About | NoticeBridge AI</title>
++    <link rel="stylesheet" href="./src/trust-pages.css" />
++  </head>
++  <body>
++    <a class="skip-link" href="#content">Skip to content</a>
++    <header class="trust-header">
++      <a href="./index.html">NoticeBridge AI</a>
++      <nav aria-label="Site information">
++        <a href="./about.html" aria-current="page">About</a>
++        <a href="./privacy.html">Privacy &amp; Data Handling</a>
++      </nav>
++    </header>
++    <main id="content" tabindex="-1">
++      <h1>About NoticeBridge AI</h1>
++      <p>NoticeBridge compares two versions of a notice. It helps you find changes and trace them
++        back to text on the source PDF pages.</p>
++      <h2>Try it with fictional notices</h2>
++      <p>The public showcase uses sample PDFs and a saved report. Open both source passages,
++        ask about recorded changes, or export the evidence. It does not accept uploads.</p>
++      <h2>Compare your own PDFs locally</h2>
++      <p>The local workspace can compare a pair of supported PDFs through its comparison service.
++        Report questions use recorded findings. The separate PDF text search quotes embedded
++        text, including text that did not change. It is not a general-purpose model.</p>
++      <h2>Check consequential details with the issuer</h2>
++      <p class="trust-callout">NoticeBridge cannot confirm whether a notice is authentic or which
++        version is in force. A missing result does not prove a requirement is absent.
++        Check dates, fees and eligibility with the issuing organization.</p>
++      <p>The source code is available under the Apache License 2.0 in the
++        <a href="https://github.com/sanskarIN/noticebridge-ai">NoticeBridge AI repository</a>.
++        Keep personal information and private notice files out of public issue reports.</p>
++    </main>
++    <footer class="trust-footer"><a href="./index.html">Back to NoticeBridge</a></footer>
++  </body>
++</html>
+diff --git a/frontend/e2e/fee-source-fixtures.mjs b/frontend/e2e/fee-source-fixtures.mjs
+index dd5d78e..750f530 100644
+--- a/frontend/e2e/fee-source-fixtures.mjs
++++ b/frontend/e2e/fee-source-fixtures.mjs
+@@ -176,6 +176,233 @@ export const feeCases = [
+   }
+ ];
+ 
++// Fictional disclosures test quote selection, not the applicable fee or an
++// inferred currency. Tests also replay these fixtures through PDF.js.
++export const feeQualifierCases = [
++  {
++    "id": "fee-not-stated-before-label",
++    "title": "Fictional Rose Admission Circle",
++    "question": "Compare the application fee",
++    "original": [
++      "The notice does not disclose the application fee"
++    ],
++    "revised": [
++      "Application fee: INR 380"
++    ],
++    "matches": {
++      "original": [],
++      "revised": [
++        "Application fee: INR 380"
++      ]
++    }
++  },
++  {
++    "id": "fee-not-stated-does-not-remove-explicit-waiver",
++    "title": "Fictional Tamarind Admission Circle",
++    "question": "Compare the registration charge",
++    "original": [
++      "Application fee waived for returning members"
++    ],
++    "revised": [
++      "Registration charge details are not published"
++    ],
++    "matches": {
++      "original": [
++        "Application fee waived for returning members"
++      ],
++      "revised": []
++    }
++  },
++  {
++    "id": "named-us-dollars-keep-explicit-currency",
++    "title": "Fictional North Harbour Workshop",
++    "question": "Compare the application fee in US dollars",
++    "original": [
++      "Application fee: CAD 30",
++      "Application fee: US$ 20"
++    ],
++    "revised": [
++      "Application fee: USD 25",
++      "Application fee: AUD 52"
++    ],
++    "matches": {
++      "original": [
++        "Application fee: US$ 20"
++      ],
++      "revised": [
++        "Application fee: USD 25"
++      ]
++    }
++  },
++  {
++    "id": "currency-cannot-cross-explicit-fee-label",
++    "title": "Fictional Cedarmere Workshop",
++    "question": "Compare the application fee in USD",
++    "original": [
++      "Application fee: CAD 40; examination fee: USD 90"
++    ],
++    "revised": [
++      "Application fee: USD 30"
++    ],
++    "matches": {
++      "original": [],
++      "revised": [
++        "Application fee: USD 30"
++      ]
++    }
++  },
++  {
++    "id": "overseas-and-international-labels-match",
++    "title": "Fictional Spring Training Workshop",
++    "question": "Compare the application fee for overseas applicants",
++    "original": [
++      "Application fee for domestic applicants: INR 20",
++      "International applicants: Application fee: INR 70"
++    ],
++    "revised": [
++      "Application fee for overseas applicants: INR 80",
++      "Application fee for domestic applicants: INR 30"
++    ],
++    "matches": {
++      "original": [
++        "International applicants: Application fee: INR 70"
++      ],
++      "revised": [
++        "Application fee for overseas applicants: INR 80"
++      ]
++    }
++  },
++  {
++    "id": "group-cannot-cross-administrative-clause",
++    "title": "Fictional Valley Training Workshop",
++    "question": "Compare the application fee for domestic applicants",
++    "original": [
++      "Application fee: INR 45; domestic applicants need a separate form"
++    ],
++    "revised": [
++      "Application fee for domestic applicants: INR 90"
++    ],
++    "matches": {
++      "original": [],
++      "revised": [
++        "Application fee for domestic applicants: INR 90"
++      ]
++    }
++  },
++  {
++    "id": "currency-and-group-must-both-bind",
++    "title": "Fictional Coast Training Workshop",
++    "question": "Compare the application fee for international applicants in USD",
++    "original": [
++      "Application fee for overseas applicants: CAD 25",
++      "Application fee for domestic applicants: USD 10",
++      "Application fee for overseas applicants: USD 20"
++    ],
++    "revised": [
++      "Application fee for international applicants: USD 35",
++      "Application fee for domestic applicants: USD 15"
++    ],
++    "matches": {
++      "original": [
++        "Application fee for overseas applicants: USD 20"
++      ],
++      "revised": [
++        "Application fee for international applicants: USD 35"
++      ]
++    }
++  },
++  {
++    "id": "bare-dollar-does-not-establish-usd",
++    "title": "Fictional Green Training Workshop",
++    "question": "Compare the application fee in USD",
++    "original": [
++      "Application fee: $19"
++    ],
++    "revised": [
++      "Application fee: USD 22"
++    ],
++    "matches": {
++      "original": [],
++      "revised": [
++        "Application fee: USD 22"
++      ]
++    }
++  },
++  {
++    "id": "currency-cannot-be-borrowed-from-courier-cost",
++    "title": "Fictional Pacific Training Workshop",
++    "question": "Compare the application fee in USD",
++    "original": [
++      "Application fee: CAD 34 and courier cost: USD 4"
++    ],
++    "revised": [
++      "Application fee: USD 25"
++    ],
++    "matches": {
++      "original": [],
++      "revised": [
++        "Application fee: USD 25"
++      ]
++    }
++  },
++  {
++    "id": "explicit-currency-after-the-number",
++    "title": "Fictional Broadleaf Workshop",
++    "question": "Compare the registration fee in Canadian dollars",
++    "original": [
++      "Application fee: 31 CAD"
++    ],
++    "revised": [
++      "Registration charge: CAD 35"
++    ],
++    "matches": {
++      "original": [
++        "Application fee: 31 CAD"
++      ],
++      "revised": [
++        "Registration charge: CAD 35"
++      ]
++    }
++  }
++];
++feeQualifierCases.push(...[
++  {
++    "id": "group-cannot-be-borrowed-from-a-form-in-the-same-clause",
++    "title": "Fictional Ridge Training Workshop",
++    "question": "Compare the application fee for domestic applicants",
++    "original": [
++      "Application fee: INR 45 and a signed form for domestic applicants"
++    ],
++    "revised": [
++      "Application fee: INR 90 for domestic applicants"
++    ],
++    "matches": {
++      "original": [],
++      "revised": [
++        "Application fee: INR 90 for domestic applicants"
++      ]
++    }
++  },
++  {
++    "id": "no-stated-fee-is-not-no-fee-required",
++    "title": "Fictional Willow Training Workshop",
++    "question": "Compare the application fee",
++    "original": [
++      "No specific application fee is stated"
++    ],
++    "revised": [
++      "No application fee is required"
++    ],
++    "matches": {
++      "original": [],
++      "revised": [
++        "No application fee is required"
++      ]
++    }
++  }
++]);
++feeCases.push(...feeQualifierCases);
++
+ export function feePdf(fixture, role) {
+   const lines = [fixture.title, role === 'original' ? 'Circular A' : 'Circular B', ...fixture[role]];
+   const quote = text => text.replace(/[\\()]/gu, ch => '\\' + ch);
+diff --git a/frontend/e2e/fee-source.spec.ts b/frontend/e2e/fee-source.spec.ts
+index 2789111..24917a3 100644
+--- a/frontend/e2e/fee-source.spec.ts
++++ b/frontend/e2e/fee-source.spec.ts
+@@ -1,8 +1,11 @@
+ import { readFile } from 'node:fs/promises';
+ import { expect, test } from '@playwright/test';
+-import { feeCases, feePdf } from './fee-source-fixtures.mjs';
++import { feeCases, feePdf, feeQualifierCases } from './fee-source-fixtures.mjs';
+ 
+-for (const fixture of feeCases) {
++const nondisclosure = feeQualifierCases.find(fixture => fixture.id === 'fee-not-stated-before-label');
++if (!nondisclosure) throw new Error('Missing shared fee nondisclosure fixture');
++
++for (const fixture of [...feeCases, nondisclosure]) {
+   test(`live fictional PDFs: ${fixture.id}`, async ({ page }) => {
+     await page.goto('/');
+     for (const role of ['original', 'revised'] as const) {
+diff --git a/frontend/e2e/trust-pages.spec.ts b/frontend/e2e/trust-pages.spec.ts
+new file mode 100644
+index 0000000..0465250
+--- /dev/null
++++ b/frontend/e2e/trust-pages.spec.ts
+@@ -0,0 +1,27 @@
++import { expect, test } from '@playwright/test';
++
++test('trust pages navigate within the app base and explain distinct data paths', async ({ page }) => {
++  await page.setViewportSize({ width: 320, height: 740 });
++  await page.goto('./');
++  const root = new URL('./', page.url());
++  const footer = page.getByRole('contentinfo');
++  await footer.getByRole('link', { name: 'About', exact: true }).click();
++  await expect(page).toHaveURL(new URL('about.html', root).href);
++  await expect(page.getByRole('heading', { name: 'About NoticeBridge AI', level: 1 })).toBeVisible();
++  const skip = page.getByRole('link', { name: 'Skip to content' });
++  await skip.focus();
++  await page.keyboard.press('Enter');
++  await expect(page.getByRole('main')).toBeFocused();
++
++  await page.getByRole('navigation', { name: 'Site information' })
++    .getByRole('link', { name: 'Privacy & Data Handling' }).click();
++  await expect(page).toHaveURL(new URL('privacy.html', root).href);
++  await expect(page.getByRole('heading', { name: 'Privacy & Data Handling', level: 1 })).toBeVisible();
++  await expect(page.getByRole('main')).toContainText('It has no upload form');
++  await expect(page.getByRole('main')).toContainText('sends both selected PDFs');
++  await expect(page.getByRole('main')).toContainText("backend's loopback address");
++  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
++
++  await page.getByRole('link', { name: 'Back to NoticeBridge' }).click();
++  await expect(page).toHaveURL(new URL('index.html', root).href);
++});
+diff --git a/frontend/playwright.showcase.config.ts b/frontend/playwright.showcase.config.ts
+index 0838720..1f956a2 100644
+--- a/frontend/playwright.showcase.config.ts
++++ b/frontend/playwright.showcase.config.ts
+@@ -4,7 +4,7 @@ const URL = 'http://127.0.0.1:4173/noticebridge/';
+ 
+ export default defineConfig({
+   testDir: './e2e',
+-  testMatch: ['**/showcase.offline.spec.ts', '**/source-first-workspace.spec.ts'],
++  testMatch: ['**/showcase.offline.spec.ts', '**/source-first-workspace.spec.ts', '**/trust-pages.spec.ts'],
+   timeout: 45_000,
+   outputDir: 'test-results/showcase',
+   use: { baseURL: URL, browserName: 'chromium', trace: 'retain-on-failure' },
+diff --git a/frontend/privacy.html b/frontend/privacy.html
+new file mode 100644
+index 0000000..732fbc5
+--- /dev/null
++++ b/frontend/privacy.html
+@@ -0,0 +1,52 @@
++<!doctype html>
++<html lang="en">
++  <head>
++    <meta charset="utf-8" />
++    <meta name="viewport" content="width=device-width, initial-scale=1" />
++    <meta name="referrer" content="no-referrer" />
++    <meta name="description" content="How NoticeBridge handles files in each workflow." />
++    <meta http-equiv="Content-Security-Policy"
++      content="default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'" />
++    <title>Privacy &amp; Data Handling | NoticeBridge AI</title>
++    <link rel="stylesheet" href="./src/trust-pages.css" />
++  </head>
++  <body>
++    <a class="skip-link" href="#content">Skip to content</a>
++    <header class="trust-header">
++      <a href="./index.html">NoticeBridge AI</a>
++      <nav aria-label="Site information">
++        <a href="./about.html">About</a>
++        <a href="./privacy.html" aria-current="page">Privacy &amp; Data Handling</a>
++      </nav>
++    </header>
++    <main id="content" tabindex="-1">
++      <h1>Privacy &amp; Data Handling</h1>
++      <p class="trust-callout">What happens to a file depends on which workspace you use.
++        Do not send confidential documents to a comparison service you do not trust.</p>
++      <h2>Public fictional showcase</h2>
++      <p>The static showcase loads bundled fictional PDFs and a saved report. It has no upload
++        form and does not submit a comparison request. Opening it still requests the page and
++        its assets from the site host.</p>
++      <h2>Browser review and PDF text search</h2>
++      <p>Previewing attached PDFs and searching their embedded text read the files in your
++        browser. Report questions use the comparison findings already in the page.
++        Those actions do not send the PDFs or questions to a model.</p>
++      <h2>Live comparison service</h2>
++      <p>Clicking Compare documents sends both selected PDFs and your comparison options to the
++        configured API. In the standard local setup, the API runs on your computer.
++        Multipart processing can use temporary files, and selected OCR runs on the backend.
++        Logs, temporary-file retention and backups depend on how the service is run.</p>
++      <h2>Optional semantic assistance</h2>
++      <p>When enabled, the backend can send selected unmatched text passages, not the PDFs, to
++        an Ollama endpoint on the backend's loopback address. This is optional assistance for
++        comparing passages, not a hosted PDF question-answering service. Leave it off if you do
++        not want that process to receive extracted text. The loopback address describes where
++        NoticeBridge sends the request, not how the separate model service logs or connects.</p>
++      <h2>Exports and saved copies</h2>
++      <p>Reports and chat exports can contain filenames, quoted passages and review details.
++        Check what they contain before sharing. Clearing browser data does not remove copies
++        you have saved or downloaded.</p>
++    </main>
++    <footer class="trust-footer"><a href="./index.html">Back to NoticeBridge</a></footer>
++  </body>
++</html>
+diff --git a/frontend/src/App.tsx b/frontend/src/App.tsx
+index ee7f202..8b2d2a0 100644
+--- a/frontend/src/App.tsx
++++ b/frontend/src/App.tsx
+@@ -679,6 +679,13 @@ export default function App() {
+         </div>
+       </section>
+     </div>}
+-    <footer inert={Boolean(activePreview)}><span>NoticeBridge AI · Open-source / Apache-2.0</span><span>Understand change. Verify evidence.</span></footer>
++    <footer className="workspace-footer" inert={Boolean(activePreview)}>
++      <span>NoticeBridge AI · Open-source / Apache-2.0</span>
++      <nav className="workspace-footer-links" aria-label="Site information">
++        <a href="./about.html">About</a>
++        <a href="./privacy.html">Privacy &amp; Data Handling</a>
++      </nav>
++      <span>Understand change. Verify evidence.</span>
++    </footer>
+   </div>;
+ }
+diff --git a/frontend/src/chat/sourceAnswers.ts b/frontend/src/chat/sourceAnswers.ts
+index f505f0a..40af121 100644
+--- a/frontend/src/chat/sourceAnswers.ts
++++ b/frontend/src/chat/sourceAnswers.ts
+@@ -48,19 +48,124 @@ type FeeScope = 'application' | 'exam' | 'admission' | 'late' | 'late applicatio
+ // Longest alternatives keep a late application fee separate from the base fee.
+ const FEE_LABEL = /\b(late (?:application|registration)|application|registration|exam(?:ination)?|admission|late) (?:processing )?(?:fees?|charges?)\b/gu;
+ 
++function feeScopeOf(label: string): FeeScope | null {
++  const scope = normalizeText(label);
++  if (scope === 'registration') return 'application';
++  if (scope === 'examination') return 'exam';
++  if (scope === 'late registration') return 'late application';
++  if (scope === 'application' || scope === 'exam' || scope === 'admission' ||
++      scope === 'late' || scope === 'late application') return scope;
++  return null;
++}
++
+ function feeScopes(text: string): Set<FeeScope> {
+   const scopes = new Set<FeeScope>();
+   for (const match of text.matchAll(FEE_LABEL)) {
+-    const label = match[1];
+-    if (label === 'registration') scopes.add('application');
+-    else if (label === 'examination') scopes.add('exam');
+-    else if (label === 'late registration') scopes.add('late application');
+-    else if (label === 'application' || label === 'exam' || label === 'admission' ||
+-        label === 'late' || label === 'late application') scopes.add(label);
++    const scope = feeScopeOf(match[1]);
++    if (scope) scopes.add(scope);
+   }
+   return scopes;
+ }
+ 
++// Keep raw spans for evidence bounds and currency marks. Named scope alone
++// isn't proof that an amount was disclosed or that it belongs to a cohort.
++const FEE_SOURCE_LABEL = /\b(late[ -]+(?:application|registration)|application|registration|exam(?:ination)?|admission|late)[ -]+(?:processing[ -]+)?(?:fees?|charges?)\b/giu;
++const FEE_NOT_STATED_BEFORE = /\b(?:(?:do|does|did) not|(?:don|doesn|didn) t) (?:state|list|specify|provide|publish|quote|mention|include|show|disclose)(?: (?:a|an|the|any|current|applicable|specific|separate|amount|of|for)){0,5}$/u;
++const FEE_NEGATED_DISCLOSURE = /\bno(?: (?:specific|applicable|current|separate)){0,2}$/u;
++const FEE_DISCLOSURE_VERB = /^(?:(?:amount|details) )?(?:(?:is|was|are|were|has been|have been) )?(?:stated|listed|specified|provided|published|quoted|mentioned|included|disclosed|known|available|set)\b/u;
++const FEE_NOT_STATED_AFTER = /^(?:(?:amount|details) )?(?:(?:is|was|are|were|has|have|had) )?(?:not (?:yet )?(?:been )?(?:stated|listed|specified|provided|published|quoted|mentioned|included|disclosed|known|available|set)|unknown|unavailable|to be announced|tbd)\b/u;
++
++type FeeCurrency = 'INR' | 'USD' | 'CAD' | 'AUD' | 'GBP' | 'EUR';
++const FEE_CURRENCY_NAMES: ReadonlyArray<readonly [FeeCurrency, RegExp]> = [
++  ['INR', /\b(?:inr|indian rupees?)\b/u],
++  ['USD', /\b(?:usd|u s dollars?|us dollars?|american dollars?)\b/u],
++  ['CAD', /\b(?:cad|canadian dollars?)\b/u],
++  ['AUD', /\b(?:aud|australian dollars?)\b/u],
++  ['GBP', /\b(?:gbp|british pounds?|pounds? sterling)\b/u],
++  ['EUR', /\b(?:eur|euros?)\b/u],
++];
++const CODE_CURRENCY_MARK: Readonly<Record<FeeCurrency, string>> = {
++  INR: '\u20b9', USD: '$', CAD: '$', AUD: '$', GBP: '\u00a3', EUR: '\u20ac',
++};
++const CURRENCY_QUALIFIER_TERMS = new Set(canonicalTokens(splitTokens(
++  'inr indian rupees usd us dollars american cad canadian aud australian gbp british pounds sterling eur euros',
++)));
++
++function requestedFeeCurrency(intent: QueryIntent): FeeCurrency | null {
++  const currencies = new Set(FEE_CURRENCY_NAMES.filter(([, name]) => name.test(intent.normalized))
++    .map(([currency]) => currency));
++  if (intent.raw.includes('\u20ac')) currencies.add('EUR');
++  if (intent.raw.includes('\u20b9')) currencies.add('INR');
++  return currencies.size === 1 ? (currencies.values().next().value ?? null) : null;
++}
++
++type ApplicantGroup = 'domestic' | 'overseas';
++const APPLICANT_GROUP = /\b(domestic|overseas|international) (?:applicants?|candidates?|students?|participants?)\b/gu;
++const LEADING_GROUP = /^(?:(?:for|payable by) )?(domestic|overseas|international) (?:applicants?|candidates?|students?|participants?)$/u;
++const FEE_GROUP_PREFIX = /^(?:(?:for|payable by)\s+)(domestic|overseas|international)\s+(?:applicants?|candidates?|students?|participants?)\b/iu;
++const FEE_GROUP_SUFFIX = /^(?:(?:is|was)\s+)?(?:(?:(?:INR|USD|CAD|AUD|GBP|EUR|Rs\.?|US\$|CA\$|AU\$|[$\u00a3\u20ac\u20b9])\s*)?\d[\d.,]*(?:\s*(?:INR|USD|CAD|AUD|GBP|EUR))?|waived|not required)\s+for\s+(domestic|overseas|international)\s+(?:applicants?|candidates?|students?|participants?)\b[.!]?$/iu;
++const GROUP_QUALIFIER_TERMS = new Set(canonicalTokens(splitTokens(
++  'domestic overseas international applicants candidates students participants',
++)));
++
++function groupOf(text: string): ApplicantGroup {
++  return text.toLowerCase() === 'domestic' ? 'domestic' : 'overseas';
++}
++
++function requestedApplicantGroup(text: string): ApplicantGroup | null {
++  const groups = new Set(Array.from(text.matchAll(APPLICANT_GROUP), match => groupOf(match[1])));
++  return groups.size === 1 ? (groups.values().next().value ?? null) : null;
++}
++
++function printedFeeCurrency(raw: string): FeeCurrency | null {
++  const tail = raw.normalize('NFKC').replace(/^[\s:=,]+/u, '')
++    .replace(/^(?:(?:is|was|will be)\s+)?(?:set at|payable at)\s+|^(?:is|was|will be|of)\s+/iu, '');
++  const codeFirst = /^(INR|USD|CAD|AUD|GBP|EUR)\b\s*([$\u00a3\u20ac\u20b9])?\s*(?=\d)/iu.exec(tail);
++  if (codeFirst) {
++    const code = codeFirst[1].toUpperCase() as FeeCurrency;
++    return !codeFirst[2] || codeFirst[2] === CODE_CURRENCY_MARK[code] ? code : null;
++  }
++  const explicitDollar = /^(US|CA|AU)\$\s*(?=\d)/iu.exec(tail);
++  if (explicitDollar) return (explicitDollar[1].toUpperCase() + 'D') as FeeCurrency;
++  const codeLast = /^\d[\d.,]*\s*(INR|USD|CAD|AUD|GBP|EUR)\b/iu.exec(tail);
++  if (codeLast) return codeLast[1].toUpperCase() as FeeCurrency;
++  if (/^\u20ac\s*\d|^\d[\d.,]*\s*\u20ac/u.test(tail)) return 'EUR';
++  if (/^\u20b9\s*\d|^\d[\d.,]*\s*\u20b9/u.test(tail)) return 'INR';
++  // A bare dollar or pound mark doesn't establish an ISO currency.
++  return null;
++}
++
++type FeeFilter = { scope: FeeScope; currency: FeeCurrency | null; group: ApplicantGroup | null };
++
++function supportsFeeComparison(text: string, filter: FeeFilter): boolean {
++  // A later sentence, a semicolon, or the next explicit fee label can't
++  // lend this fee its amount or cohort. Preserve the whole original quote
++  // for display; these spans are only used to decide whether it is relevant.
++  return text.split(/[;\r\n]+|(?<=[.!?])\s+(?=[A-Z])|\s+(?:but|however)\s+/iu).some(clause => {
++    const labels = Array.from(clause.matchAll(FEE_SOURCE_LABEL));
++    return labels.some((label, i) => {
++      if (feeScopeOf(label[1]) !== filter.scope) return false;
++      const before = normalizeText(clause.slice(i ? labels[i - 1].index + labels[i - 1][0].length : 0, label.index));
++      if (FEE_NOT_STATED_BEFORE.test(before)) return false;
++      let tail = clause.slice(label.index + label[0].length, labels[i + 1]?.index).replace(/^[\s:=,]+/u, '');
++      const leading = i === 0 ? LEADING_GROUP.exec(before) : null;
++      const afterLabel = FEE_GROUP_PREFIX.exec(tail);
++      const trailing = FEE_GROUP_SUFFIX.exec(tail.trim());
++      if (afterLabel) tail = tail.slice(afterLabel[0].length).replace(/^[\s:=,]+/u, '');
++      // Non-disclosure is not zero or a waiver. "No fee is required" and
++      // explicit waiver text stay printable when no currency is requested.
++      const feeText = normalizeText(tail);
++      if (FEE_NOT_STATED_AFTER.test(feeText) ||
++          (FEE_NEGATED_DISCLOSURE.test(before) && FEE_DISCLOSURE_VERB.test(feeText))) return false;
++      if (filter.group) {
++        const stated = new Set([leading, afterLabel, trailing].flatMap(match => match ? [groupOf(match[1])] : []));
++        if (stated.size !== 1 || !stated.has(filter.group)) return false;
++      }
++      return !filter.currency || printedFeeCurrency(tail) === filter.currency;
++    });
++  });
++}
++
+ const APPLICATION_DEADLINE_TOPIC = /^(?:last (?:day|date) to (?:apply|register|submit applications?)|closing (?:date|day) for (?:applications?|registration)|(?:application|registration) (?:submission )?(?:deadline|cutoff|cut off|closing date))$/u;
+ const APPLICATION_DEADLINE_QUESTION = /^when (?:do|does|did) (?:the )?(?:applications?|registration) (?:close|end)$/u;
+ const APPLICATION_DEADLINE_PHRASE = /\b(?:(?:applications?|registration) (?:submissions? )?(?:(?:will )?(?:close[sd]?|end[sd]?)|(?:deadline|cutoff|cut off|closing date))|(?:deadline|last (?:day|date)) to (?:apply|register|submit applications?)|closing (?:date|day) for (?:applications?|registration))\b/gu;
+@@ -238,17 +343,18 @@ function tokenWeights(index: FullTextIndex, intent: QueryIntent): Array<[string,
+ }
+ 
+ function findBestPassages(index: FullTextIndex, intent: QueryIntent, count: number,
+-  feeScope: FeeScope | null,
++  feeFilter: FeeFilter | null,
+   applicationDeadline: boolean): PassageEntry[] {
+   const weights = tokenWeights(index, intent);
+-  const specific = weights.filter(([token]) => !COMMON_QUERY.has(token));
++  const specific = weights.filter(([token]) => !COMMON_QUERY.has(token) &&
++    !(feeFilter?.currency && CURRENCY_QUALIFIER_TERMS.has(token)) &&
++    !(feeFilter?.group && GROUP_QUALIFIER_TERMS.has(token)));
+   const candidates: Array<{ entry: PassageEntry; score: number }> = [];
+   for (const entry of index.entries) {
+     if (intent.requestedRole && !intent.comparisonRequested &&
+         entry.passage.role !== intent.requestedRole) continue;
+     if (applicationDeadline && !hasPrintedApplicationDeadline(entry.passage.text)) continue;
+-    if (feeScope && (!entry.tokens.has('fee') ||
+-        !feeScopes(normalizeText(entry.passage.text)).has(feeScope))) continue;
++    if (feeFilter && (!entry.tokens.has('fee') || !supportsFeeComparison(entry.passage.text, feeFilter))) continue;
+     let score = 0;
+     let specificMatches = 0;
+     for (const [token, weight] of weights) {
+@@ -269,7 +375,9 @@ function findBestPassages(index: FullTextIndex, intent: QueryIntent, count: numb
+   candidates.sort((a, b) => b.score - a.score || a.entry.order - b.entry.order);
+   if (!candidates.length) return [];
+   const bestScore = candidates[0].score;
+-  const minScore = applicationDeadline ? 0 : Math.max(0.5, bestScore * (specific.length ? .3 : .15));
++  // Structured narrow matches already passed their source guard; an IDF
++  // floor can otherwise drop valid short quotes from a two-page source.
++  const minScore = applicationDeadline || feeFilter ? 0 : Math.max(0.5, bestScore * (specific.length ? .3 : .15));
+   const seen = new Set<string>();
+   const needsBoth = intent.comparisonRequested && !intent.requestedRole;
+   const roleCounts = { original: 0, revised: 0 };
+@@ -329,9 +437,12 @@ export function answerFromFullText(index: FullTextIndex, question: string, count
+     };
+   }
+   const feeScope = comparisonFeeScope(intent);
++  const feeFilter: FeeFilter | null = feeScope ? {
++    scope: feeScope, currency: requestedFeeCurrency(intent), group: requestedApplicantGroup(intent.normalized),
++  } : null;
+   const applicationDeadline = applicationDeadlineQuestion(intent);
+   const sourceEntries = findBestPassages(index, intent, Math.max(1, Math.min(10, count)),
+-    feeScope, applicationDeadline);
++    feeFilter, applicationDeadline);
+   if (!sourceEntries.length) {
+     return {
+       heading: 'No matching source passage',
+diff --git a/frontend/src/reviewWorkspace.css b/frontend/src/reviewWorkspace.css
+index e273446..fb6b52a 100644
+--- a/frontend/src/reviewWorkspace.css
++++ b/frontend/src/reviewWorkspace.css
+@@ -22,6 +22,9 @@
+   color: var(--muted);
+   border-color: var(--line);
+ }
++.paper-workspace .workspace-footer { flex-wrap: wrap; gap: .75rem 1.5rem; }
++.paper-workspace .workspace-footer-links { display: flex; flex-wrap: wrap; gap: .5rem 1rem; }
++.paper-workspace .workspace-footer-links a { color: var(--accent); text-underline-offset: .2em; }
+ .paper-workspace .brand { color: var(--ink); }
+ .paper-workspace .brand b { color: var(--accent); }
+ .paper-workspace .brand-mark { background: var(--accent); color: #fff; border-radius: .2rem; }
+diff --git a/frontend/src/trust-pages.css b/frontend/src/trust-pages.css
+new file mode 100644
+index 0000000..e4a9436
+--- /dev/null
++++ b/frontend/src/trust-pages.css
+@@ -0,0 +1,30 @@
++:root {
++  color-scheme: light;
++  --paper: #f6f4ed;
++  --ink: #222c25;
++  --accent: #24493b;
++  --line: #b8c3b8;
++  --panel: #ecefe7;
++  font-family: system-ui, sans-serif;
++  color: var(--ink);
++  background: var(--paper);
++  line-height: 1.65;
++}
++body { margin: 0; }
++.trust-header, main, .trust-footer {
++  box-sizing: border-box;
++  width: min(100%, 47rem);
++  margin-inline: auto;
++  padding: .9rem clamp(1rem, 5vw, 2.25rem);
++}
++.trust-header, nav { display: flex; align-items: baseline; flex-wrap: wrap; gap: .5rem 1.3rem; }
++.trust-header { border-block-end: 1px solid var(--line); }
++.trust-footer { border-block-start: 1px solid var(--line); }
++h1, h2 { font-family: Georgia, serif; line-height: 1.2; }
++h1 { font-size: clamp(2rem, 6vw, 3.15rem); margin-block: 1rem; }
++a { color: var(--accent); text-underline-offset: .2em; }
++a:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
++a[aria-current="page"] { font-weight: 700; }
++.trust-callout { padding: .75rem 1rem; border-inline-start: .25rem solid var(--accent); background: var(--panel); }
++.skip-link:not(:focus) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
++.skip-link:focus { display: inline-block; margin: .5rem; padding: .35rem .6rem; }
+diff --git a/frontend/vite.config.ts b/frontend/vite.config.ts
+index 46a69fb..4a9dba1 100644
+--- a/frontend/vite.config.ts
++++ b/frontend/vite.config.ts
+@@ -6,7 +6,7 @@ export default defineConfig(({ mode }) => ({
+   plugins: [react()],
+   build: {
+     rollupOptions: {
+-      input: { main: 'index.html', independentReview: 'independent-review.html',
++      input: { main: 'index.html', about: 'about.html', privacy: 'privacy.html', independentReview: 'independent-review.html',
+         readiness: 'readiness.html', revisionChain: 'revision-chain.html',
+         noticeIntelligence: 'notice-intelligence.html',
+         reviewJournal: 'review-journal.html', reviewRounds: 'review-rounds.html', traceability: 'traceability.html', reviewHandoff: 'review-handoff.html', sourceCorrections: 'source-corrections.html', sourceQuality: 'source-quality.html', uncertainty: 'uncertainty.html', quoteLocator: 'quote-locator.html', chatAudit: 'chat-audit.html', comparisonDrift: 'comparison-drift.html', runStability: 'run-stability.html', stabilityInspection: 'stability-inspection.html', stabilityAdjudication: 'stability-adjudication.html' },
