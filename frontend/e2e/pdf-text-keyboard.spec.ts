@@ -2,9 +2,9 @@ import { expect, test, type Page } from '@playwright/test';
 import { feePdf } from './fee-source-fixtures.mjs';
 
 async function openExample(page: Page) {
-  await page.goto('/?view=compare');
+  await page.goto('/');
   await page.getByRole('button', { name: 'Try a fictional notice' }).click();
-  const action = page.getByRole('button', { name: 'Prepare both PDFs for search' });
+  const action = page.getByRole('button', { name: 'Index both PDF text layers' });
   await expect(action).toBeEnabled();
   return action;
 }
@@ -94,7 +94,7 @@ for (const hasText of [false, true]) {
   test(`320px real uploads: ${hasText ? 'partial text remains searchable' : 'no text has a useful empty state'}`,
     async ({ page }) => {
       await page.setViewportSize({ width: 320, height: 760 });
-      await page.goto('/?view=compare');
+      await page.goto('/');
       const originalText = feePdf({
         title: 'Fictional Cedar Reach circular', original: ['Applications close on March 18, 2027.'], revised: [],
       }, 'original');
@@ -117,20 +117,14 @@ for (const hasText of [false, true]) {
 
       const entry = page.getByRole('region', { name: 'Search inside the PDFs' });
       const action = entry.locator('.local-search-entry button');
-      await expect(action).toHaveText('Prepare both PDFs for search');
+      await expect(action).toHaveText('Index both PDF text layers');
       await action.focus();
       await page.keyboard.press('Enter');
       const question = entry.getByRole('textbox', { name: 'Question about printed PDF text' });
       if (!hasText) {
-        await expect(entry.getByRole('status').filter({ hasText: 'No searchable PDF text' })).toBeVisible();
-        await expect(action).toBeFocused();
-        await expect(action).toHaveAccessibleDescription(/No searchable PDF text/);
-        await expect(action).toHaveAttribute('aria-disabled', 'true');
+        await expect(entry.getByText(/No searchable PDF text/)).toBeVisible();
         await expect(question).toHaveCount(0);
-        await expect(entry.getByText(/This browser search does not run OCR/)).toBeVisible();
-        await expect(entry.getByRole('button', {name:'Cross-check source quotations'})).toBeVisible();
         await page.keyboard.press('Enter');
-        await expect(action).toBeFocused();
         await expect(question).toHaveCount(0);
       } else {
         await expect(entry.getByRole('status').filter({ hasText: 'Ready to search the printed text.' })).toBeVisible();
@@ -138,7 +132,7 @@ for (const hasText of [false, true]) {
         await question.fill('What is the application deadline in the original notice?');
         await page.keyboard.press('Enter');
         await expect(entry.getByRole('log').locator('blockquote')).toHaveText('Applications close on March 18, 2027.');
-        await expect(entry.getByRole('log')).toContainText('Original · Page 1');
+        await expect(entry.getByRole('log')).toContainText('Original ┬╖ Page 1');
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
     });

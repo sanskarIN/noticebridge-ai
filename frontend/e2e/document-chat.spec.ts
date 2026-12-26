@@ -25,7 +25,7 @@ function unexpectedDocumentRequests(context: BrowserContext, baseURL: string | u
     const url = new URL(request.url());
     if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
     const isEntry = (url.pathname === '/' || url.pathname === '/index.html') &&
-      (url.search === '' || url.search === '?view=compare');
+      ['', '?view=compare', '?view=document-chat'].includes(url.search);
     const devRuntime = ['/favicon.ico', '/@vite/client', '/@react-refresh', '/node_modules/vite/dist/client/env.mjs'].includes(url.pathname);
     const deps = /^\/node_modules\/\.vite\/deps\/(?:react(?:-dom)?(?:_[a-z_-]+)?|pdfjs-dist(?:_[a-z_-]+)?|chunk-[a-z0-9]+)\.js$/i.test(url.pathname);
     const worker = url.pathname === '/node_modules/pdfjs-dist/build/pdf.worker.min.mjs';
@@ -40,9 +40,21 @@ function unexpectedDocumentRequests(context: BrowserContext, baseURL: string | u
   return unexpected;
 }
 
-test('live root is dark document chat; unsupported empty submission keeps the typed question', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 720 });
+test('live root keeps PDF comparison as the default and links to opt-in document chat', async ({ page }) => {
   await page.goto('/');
+  const uploads = page.getByRole('region', { name: 'PDF comparison workspace' });
+  await expect(uploads.locator('input[type=file]')).toHaveCount(2);
+  await expect(page.getByRole('heading', { name: 'Ask about a PDF', level: 1 })).toHaveCount(0);
+  const chat = page.getByRole('link', { name: 'Single-PDF chat', exact: true });
+  await expect(chat).toHaveAttribute('href', '?view=document-chat');
+  await chat.click();
+  await expect(page).toHaveURL(/\?view=document-chat$/);
+  await expect(page.getByRole('heading', { name: 'Ask about a PDF', level: 1 })).toBeVisible();
+});
+
+test('opt-in document chat starts dark; unsupported empty submission keeps the typed question', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.goto('/?view=document-chat');
   await expect(page.getByRole('heading', { name: 'Ask about a PDF', level: 1 })).toBeVisible();
   await expect(page.locator('.document-chat-app')).toHaveAttribute('data-workspace-theme', 'dark');
   await expect(page.getByRole('region', { name: 'PDF comparison workspace' })).toHaveCount(0);
@@ -78,7 +90,7 @@ async function captureFictionalDocumentChat(
 
 test('the empty composer is compact and keyboard-ready, then stays below the real document thread', async ({ page }) => {
   await page.setViewportSize({ width: 1200, height: 760 });
-  await page.goto('/');
+  await page.goto('/?view=document-chat');
   const main = page.getByRole('main');
   const section = page.getByRole('region', { name: 'Ask about a PDF' });
   const composer = main.getByRole('form', { name: 'Document question' });
@@ -138,7 +150,7 @@ test('the empty composer is compact and keyboard-ready, then stays below the rea
 
 test('plain document overview opens a verbatim page-one excerpt from a real attached PDF', async ({ page, context, baseURL }) => {
   const calls = unexpectedDocumentRequests(context, baseURL);
-  await page.goto('/');
+  await page.goto('/?view=document-chat');
   const composer = page.getByRole('form', { name: 'Document question' });
   const excerpt = 'Abstract: This plan describes how volunteers measure water quality in Alder Creek.';
   await composer.locator('input[type=file]').setInputFiles({
@@ -166,7 +178,7 @@ test('plain document overview opens a verbatim page-one excerpt from a real atta
 
 test('keyboard attachment and real local single-PDF answer can open a literal page and refuse an unrelated question', async ({ page, context, baseURL }) => {
   const calls = unexpectedDocumentRequests(context, baseURL);
-  await page.goto('/');
+  await page.goto('/?view=document-chat');
   const attach = page.getByRole('button', { name: 'Attach PDF' });
   await attach.focus();
   const chosen = page.waitForEvent('filechooser');
@@ -221,7 +233,7 @@ test('keyboard attachment and real local single-PDF answer can open a literal pa
 
 test('same-name pending replacement cannot revive stale citations after the new PDF is read', async ({ page, context, baseURL }) => {
   const calls = unexpectedDocumentRequests(context, baseURL);
-  await page.goto('/');
+  await page.goto('/?view=document-chat');
   const form = page.getByRole('form', { name: 'Document question' });
   const input = form.locator('input[type=file]');
   const question = form.getByRole('textbox', { name: 'Your question' });
@@ -295,7 +307,7 @@ function imageOnlyPdf(): Buffer {
 
 test('a valid PDF with a visible drawing and no text is not answered using OCR or guessed content', async ({ page, context, baseURL }) => {
   const unexpected = unexpectedDocumentRequests(context, baseURL);
-  await page.goto('/');
+  await page.goto('/?view=document-chat');
   const composer = page.getByRole('form', { name: 'Document question' });
   await composer.locator('input[type=file]').setInputFiles({
     name: 'fictional-image-only.pdf', mimeType: 'application/pdf', buffer: imageOnlyPdf(),
@@ -311,7 +323,7 @@ test('a valid PDF with a visible drawing and no text is not answered using OCR o
 });
 
 test('rejects unsupported or unreadable attachments without an answer', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/?view=document-chat');
   const composer = page.getByRole('form', { name: 'Document question' });
   const input = composer.locator('input[type=file]');
   await input.setInputFiles({ name: 'example.docx', mimeType: 'application/msword', buffer: Buffer.from('fictional') });

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { File } from 'node:buffer';
 import { buildChatIndex } from '../frontend/src/chat/index.ts';
 import { answerQuestion } from '../frontend/src/chat/answers.ts';
-import { exportTranscript, reportFingerprint } from '../frontend/src/chat/transcript.ts';
+import { exportQuestionsForReplay, exportTranscript, reportFingerprint } from '../frontend/src/chat/transcript.ts';
 import { ChatRestoreError, restoreChatFile, restoreChatTranscript } from '../frontend/src/chat/restore.ts';
 import { report } from './chat-fixtures.mjs';
 
@@ -197,4 +197,33 @@ test('import can process maximum bounded history without extra entries', () => {
   const restored = restoreChatTranscript(source, many);
   assert.equal(restored.history.length, 20);
   assert.equal(restored.history[19].id, 20);
+});
+
+test('questions export carries only bounded chat questions and report identity, not answer evidence', () => {
+  const history = restoreChatTranscript(source, exported).history;
+  const replay = JSON.parse(exportQuestionsForReplay(source, history));
+  assert.deepEqual(replay.documents, JSON.parse(exported).documents);
+  assert.equal(replay.report_fingerprint, reportFingerprint(source));
+  assert.deepEqual(replay.exchanges, history.map(({ question }) => ({ question })));
+  assert.ok(JSON.parse(exported).exchanges.every(row => row.answer));
+  assert.ok(!JSON.stringify(replay).includes('"citations"'));
+});
+
+test('questions-only export replays through the same report-bound JSON file importer', async () => {
+  const expected = restoreChatTranscript(source, exported);
+  const text = exportQuestionsForReplay(source, expected.history);
+  const file = new File([text], 'noticebridge-chat-questions.json', { type: 'application/json' });
+  const actual = await restoreChatFile(source, file);
+  assert.deepEqual(actual.history, expected.history);
+  assert.equal(actual.restoredExchangeCount, 2);
+});
+
+test('questions-only export still refuses a report with different document identity', () => {
+  const history = restoreChatTranscript(source, exported).history;
+  const altered = structuredClone(source);
+  altered.documents[0].filename = 'different-fictional-report.pdf';
+  assert.throws(
+    () => restoreChatTranscript(altered, exportQuestionsForReplay(source, history)),
+    ChatRestoreError,
+  );
 });

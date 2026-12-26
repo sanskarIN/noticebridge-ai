@@ -2,6 +2,12 @@
 
 NoticeBridge AI provides two distinct ways to ask questions about a comparison. Both operate locally in the browser, without sending the questions to a cloud AI service. These features are **not** a replacement for verifying the latest official notice.
 
+In the local, non-showcase app, **Compare PDFs** is the default workspace. The
+separate **Single-PDF chat** link opens `?view=document-chat` to ask about one
+PDF with selectable text. The public showcase stays limited to the bundled
+fictional evidence; adding that query parameter does not enable uploads there.
+Single-PDF chat is distinct from the two comparison modes described below.
+
 ## 1. Comparison finding Q&A
 
 After comparing two PDFs, the **Ask about this comparison** panel indexes only findings and evidence quotations already present in the JSON comparison report. Questions can be about deadline changes, fee changes, eligibility wording, review priorities and next source-verification steps, OCR coverage, original or revised passages, and the overall count of recorded differences.
@@ -22,7 +28,7 @@ The engine normalizes Unicode input, removes bidirectional display controls, kee
 
 When no finding supports a question, the answer abstains. The same request and same report yield the same answer, independent of a model or network response. A limited user-question follow-up can inherit the preceding question's topic; it does not take instructions from the previous answer.
 
-Each question is limited to 500 characters and each Q&A history is capped at 20 entries. The history remains in React memory and is discarded when a comparison changes or the page is reloaded. JSON export is optional and user-triggered. Saved transcripts can be restored only to the same report identity (document roles, SHA-256 fingerprints and display names). Restored answer text and citations are never trusted: every answer is regenerated against the current report. A different document pair or malformed export is rejected.
+Each question is limited to 500 characters and each Q&A history is capped at 20 entries. The history remains in React memory and is discarded when a comparison changes or the page is reloaded. JSON export is optional and user-triggered. **Export questions for restore** downloads only questions and report identity (roles, filenames and fingerprints), omitting generated answers, quotations, citation records and PDF files. The separate evidence export still contains generated evidence. Keep either download private if its contents are sensitive; clearing the conversation does not delete downloaded files. Saved transcripts can be restored only to the same report identity (document roles, SHA-256 fingerprints and display names). Restored answer text and citations are never trusted: every answer is regenerated against the current report. A different document pair or malformed export is rejected.
 
 ## 2. Optional local full-PDF text index
 

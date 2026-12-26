@@ -38,6 +38,8 @@ Use the built-in example to capture the working app. Identify whether the
 recording shows a live comparison or the saved static showcase. Keep source
 quotes and reading order easy to follow and stay below the organizer's three-minute limit.
 
+For a shorter recording of the saved showcase, use the [75-second caption template](genhacks-saved-demo.srt). Review the timings against the final recording before uploading. These captions describe only the fictional, read-only demo.
+
 ## Engineering claims checklist
 
 - [ ] Quote the exact tested commit and CI run, including any skipped tests.

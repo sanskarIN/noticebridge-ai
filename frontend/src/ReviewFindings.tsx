@@ -27,12 +27,12 @@ const copy = {
   compareSources: 'Compare source pages',
   ocr: 'Machine OCR — verify transcription',
   semantic: 'Local AI suggestion — verify PDF source',
-  similarity: 'similar wording score; not a confidence score',
-  values: 'Values in the notices',
+  similarity: 'text similarity (not confidence)',
+  values: 'Extracted values (syntactic check only)',
 };
 
 const statuses: Record<Finding['status'], string> = {
-  confirmed_change: 'Change found in the text',
+  confirmed_change: 'Matched text change',
   possible_change: 'Possible change',
   contradiction: 'Conflicting dates',
   missing_information: 'Unmatched statement',
@@ -117,7 +117,7 @@ export default function ReviewFindings({ report, checked, onCheck, onOpen, onCom
   checked: ReadonlySet<string>;
   onCheck: (id: string, selected: boolean) => void;
   onOpen: (evidence: Evidence) => void;
-  onCompareSources: (original: Evidence, revised: Evidence) => void;
+  onCompareSources: (opener: HTMLButtonElement, original: Evidence, revised: Evidence) => void;
 }) {
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
   const [page, setPage] = useState(1);
@@ -262,16 +262,12 @@ export default function ReviewFindings({ report, checked, onCheck, onOpen, onCom
             <span className={`status ${finding.status}`}>{statuses[finding.status]}</span>
             <span className="category">{categories[finding.category]}</span>
           </div>
+          {finding.original && finding.revised && <span className="match-score">
+            {finding.match_method === 'semantic_proposal' ? t.semantic :
+              finding.match_method === 'explicit_amendment' ? 'Explicit amendment wording' :
+                `${Math.round(finding.similarity * 100)}% ${t.similarity}`}
+          </span>}
         </div>
-        {finding.field_changes.length > 0 && <div className="value-changes">
-          <b>{t.values}</b>
-          {finding.field_changes.map((delta, i) => <p key={i}>
-            <span className="value-outcome">{valueKinds[delta.kind]}: {finding.match_method === 'explicit_amendment'
-              ? 'Stated in amendment' : valueOutcomes[delta.outcome]}</span>
-            {' '}{delta.original.raw} → {delta.revised.raw}
-            {delta.outcome === 'uncertain' && ' (check the source; format or meaning is unclear)'}
-          </p>)}
-        </div>}
         <p className="finding-summary">{finding.summary_en}</p>
         {findingImpacts.length > 0 && <div className="impact-summary" aria-label="Structured change impact">
           <b>Change impact</b>
@@ -279,6 +275,15 @@ export default function ReviewFindings({ report, checked, onCheck, onOpen, onCom
             <span>{impact.summary_en}</span>
             <small>Source: {impact.original_filename} p.{impact.original_page} →{' '}
               {impact.revised_filename} p.{impact.revised_page}</small>
+          </p>)}
+        </div>}
+        {finding.field_changes.length > 0 && <div className="value-changes">
+          <b>{t.values}</b>
+          {finding.field_changes.map((delta, i) => <p key={i}>
+            <span className="value-outcome">{valueKinds[delta.kind]}: {finding.match_method === 'explicit_amendment'
+              ? 'Stated in amendment' : valueOutcomes[delta.outcome]}</span>
+            {' '}{delta.original.raw} → {delta.revised.raw}
+            {delta.outcome !== 'uncertain' && ` (${delta.original.canonical} → ${delta.revised.canonical})`}
           </p>)}
         </div>}
         <div className={`evidence-grid${evidence.length === 1 ? ' single-evidence' : ''}`}>
@@ -291,16 +296,7 @@ export default function ReviewFindings({ report, checked, onCheck, onOpen, onCom
           />)}
         </div>
         {original && revised && <button type="button" className="source-button compare-source-button"
-          onClick={() => onCompareSources(original, revised)}>{t.compareSources}</button>}
-        {(original && revised || finding.field_changes.length > 0) && <details className="finding-details">
-          <summary>How we matched the text</summary>
-          {original && revised && <p>{finding.match_method === 'semantic_proposal' ? t.semantic :
-            finding.match_method === 'explicit_amendment' ? 'Explicit amendment wording' :
-              `${Math.round(finding.similarity * 100)}% ${t.similarity}`}</p>}
-          {finding.field_changes.length > 0 && <p>Values are read from the text, not verified with the issuing organization.</p>}
-          {finding.field_changes.filter(delta => delta.outcome !== 'uncertain').map((delta, i) =>
-            <p key={i}>{valueKinds[delta.kind]} in a standard format: {delta.original.canonical} → {delta.revised.canonical}</p>)}
-        </details>}
+          onClick={event => onCompareSources(event.currentTarget, original, revised)}>{t.compareSources}</button>}
         {task && <label className="checklist-item">
           <input type="checkbox" checked={checked.has(finding.id)}
             onChange={event => changeReview(finding.id, event.target.checked)} />

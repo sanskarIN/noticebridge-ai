@@ -6,7 +6,7 @@ import { OVERVIEW_QUESTION, parseOverviewQuestion } from './chat/pdfOverview.ts'
 import { answerQuestion } from './chat/answers.ts';
 import { buildChatIndex } from './chat/index.ts';
 import { suggestedQuestions } from './chat/suggestions.ts';
-import { appendExchange, exportTranscript } from './chat/transcript.ts';
+import { appendExchange, exportQuestionsForReplay, exportTranscript } from './chat/transcript.ts';
 import { restoreChatFile } from './chat/restore.ts';
 import type { ChatAnswer, ChatExchange, SourceCitation } from './chat/types';
 import { MAX_QUESTION_LENGTH } from './chat/types';
@@ -89,13 +89,17 @@ export default function ChatWorkbench({ report, checked, onOpen, sourceFilesAvai
     }
   }
 
-  function saveHistory() {
+  function saveHistory(kind: 'evidence' | 'questions') {
     if (!history.length) return;
-    const content = exportTranscript(report, history);
+    const content = kind === 'questions'
+      ? exportQuestionsForReplay(report, history)
+      : exportTranscript(report, history);
     const url = URL.createObjectURL(new Blob([content], { type: 'application/json' }));
     const link = document.createElement('a');
     link.href = url;
-    link.download = 'noticebridge-chat-evidence.json';
+    link.download = kind === 'questions'
+      ? 'noticebridge-chat-questions.json'
+      : 'noticebridge-chat-evidence.json';
     link.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
@@ -190,7 +194,13 @@ export default function ChatWorkbench({ report, checked, onOpen, sourceFilesAvai
       <button className="review-button" type="button" onClick={() => latestAnswerRef.current?.focus()}>
         Go to latest comparison answer
       </button>
-      <button className="review-button" type="button" onClick={saveHistory}>Export chat evidence (JSON)</button>
+      <button className="review-button" type="button" onClick={() => saveHistory('evidence')}>Export chat evidence (JSON)</button>
+        <button className="review-button" type="button" onClick={() => saveHistory('questions')}
+          aria-describedby="chat-questions-export-note">Export questions for restore (JSON)</button>
+        <p id="chat-questions-export-note" className="chat-boundary">
+          This includes your questions, comparison filenames and fingerprints, not answers, source quotations, citations or PDFs.
+          Keep the download private if those details are sensitive. Clearing chat does not delete downloads.
+        </p>
       <button className="review-button" type="button" onClick={clearHistory}>Clear conversation</button>
     </div>}
     <div className="chat-restore">

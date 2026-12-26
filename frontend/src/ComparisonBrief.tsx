@@ -55,7 +55,7 @@ export default function ComparisonBrief({ report, source, textSearchAvailable }:
       {SOURCES.map(({ role, title, step }) => sourceCard(role, title, step))}
     </ol>
     <p className="comparison-brief__note">
-      Readable text does not mean we captured everything or verified the source. Changing the order changes
+      Text coverage is not proof of completeness or authenticity. Changing the order changes
       the direction of the comparison, not which notice is official.
     </p>
     <nav className="comparison-brief__actions" aria-label="Choose what to review">
@@ -69,7 +69,7 @@ export default function ComparisonBrief({ report, source, textSearchAvailable }:
         <strong>Search inside the PDFs</strong><span>Find printed text, including unchanged passages</span>
       </a>}
       <a href="#review-source-coverage">
-        <strong>Check pages that may need review</strong><span>See pages that may need manual review</span>
+        <strong>Check text coverage</strong><span>See pages that may need manual review</span>
       </a>
     </nav>
   </section>;

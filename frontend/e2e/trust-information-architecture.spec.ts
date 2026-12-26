@@ -66,3 +66,13 @@ test('page-only appearance can select light and return to dark without scripts',
     await page.close();
   }
 });
+
+test('public showcase remains upload-free even if document chat is requested', async ({ page, baseURL }) => {
+  test.skip(!baseURL || new URL(baseURL).pathname !== '/noticebridge/',
+    'Requires the built showcase preview');
+  await page.goto('./?view=document-chat');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(page.locator('input[type=file]')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Ask about a PDF', level: 1 })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Single-PDF chat', exact: true })).toHaveCount(0);
+});

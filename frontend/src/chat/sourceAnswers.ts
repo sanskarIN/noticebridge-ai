@@ -344,6 +344,20 @@ function deadlineCondition(index: FullTextIndex, entry: PassageEntry) {
   return { inline, nearby, ambiguous };
 }
 
+// A shared trailing word can scope both nouns: "application and exam fees".
+// Without this guard, only the final contiguous label is recognized.
+const FEE_KIND = '(?:late (?:application|registration)|application|registration|exam(?:ination)?|admission|late)';
+const COORDINATED_FEE_LABELS = new RegExp(
+  '\\b{KIND}(?: (?:processing )?(?:fees?|charges?))? (?:and|or|versus|vs) {KIND} (?:processing )?(?:fees?|charges?)\\b'
+    .replaceAll('{KIND}', FEE_KIND),
+  'u',
+);
+
+function asksForMultipleFeeScopes(intent: QueryIntent): boolean {
+  return intent.comparisonRequested &&
+    (feeScopes(intent.normalized).size > 1 || COORDINATED_FEE_LABELS.test(intent.normalized));
+}
+
 function comparisonFeeScope(intent: QueryIntent): FeeScope | null {
   if (!intent.comparisonRequested || intent.requestedRole) return null;
   const scopes = feeScopes(intent.normalized);
@@ -463,6 +477,13 @@ export function answerFromFullText(index: FullTextIndex, question: string, count
     return {
       heading: 'Official publication verification',
       sentences: ['A PDF text layer does not establish authenticity. Check the issuer’s official publication and later amendments.'],
+      citations: [], status: 'incomplete', warning: DISCLAIMER,
+    };
+  }
+  if (asksForMultipleFeeScopes(intent)) {
+    return {
+      heading: 'Choose one fee type',
+      sentences: ['This search can compare one specific fee type at a time. Ask separate questions for each fee type.'],
       citations: [], status: 'incomplete', warning: DISCLAIMER,
     };
   }

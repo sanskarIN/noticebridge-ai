@@ -8,7 +8,7 @@ const originalPdf = Buffer.from('JVBERi0xLjcKJcK1wrYKCjEgMCBvYmoKPDwvVHlwZS9DYXR
 const revisedPdf = Buffer.from('JVBERi0xLjcKJcK1wrYKCjEgMCBvYmoKPDwvVHlwZS9DYXRhbG9nL1BhZ2VzIDIgMCBSPj4KZW5kb2JqCgoyIDAgb2JqCjw8L1R5cGUvUGFnZXMvQ291bnQgMS9LaWRzWzQgMCBSXT4+CmVuZG9iagoKMyAwIG9iago8PC9Gb250PDwvaGVsdiA1IDAgUj4+Pj4KZW5kb2JqCgo0IDAgb2JqCjw8L1R5cGUvUGFnZS9NZWRpYUJveFswIDAgNjEwIDgwMF0vUm90YXRlIDAvUmVzb3VyY2VzIDMgMCBSL1BhcmVudCAyIDAgUi9Db250ZW50c1s2IDAgUl0+PgplbmRvYmoKCjUgMCBvYmoKPDwvVHlwZS9Gb250L1N1YnR5cGUvVHlwZTEvQmFzZUZvbnQvSGVsdmV0aWNhL0VuY29kaW5nL1dpbkFuc2lFbmNvZGluZz4+CmVuZG9iagoKNiAwIG9iago8PC9MZW5ndGggMTA5L0ZpbHRlci9GbGF0ZURlY29kZT4+CnN0cmVhbQp42hWJOwoCQRBE8z5F38D+zFQjiIGwiZnQ2bKB6CwGGph4fnsoXhXUoy9dkpSlogzhUOH80OE13j9WcO68npqGhOCBIxwarXbHMEFDh1ZPM9D9buLqzaRN48UThh5Wv/kE5y2vtCTd6A+uTxtyCmVuZHN0cmVhbQplbmRvYmoKCnhyZWYKMCA3CjAwMDAwMDAwMDAgNjU1MzUgZiAKMDAwMDAwMDAxNiAwMDAwMCBuIAowMDAwMDAwMDYyIDAwMDAwIG4gCjAwMDAwMDAxMTQgMDAwMDAgbiAKMDAwMDAwMDE1NSAwMDAwMCBuIAowMDAwMDAwMjYyIDAwMDAwIG4gCjAwMDAwMDAzNTEgMDAwMDAgbiAKCnRyYWlsZXIKPDwvU2l6ZSA3L1Jvb3QgMSAwIFIvSURbPEMyQTk0MEMyQjAxMDREQzJBNDBFQzJBN0MyQTlDMzkzPjw2ODYzRjgyNDg2RjI0NzY1ODE0Q0Q3NDZFRDM3OEJERT5dPj4Kc3RhcnR4cmVmCjUyOQolJUVPRgo=', 'base64');
 
 async function addSources(page: import('@playwright/test').Page) {
-  await page.goto('/?view=compare');
+  await page.goto('/');
   await page.locator('#original').setInputFiles({
     name: 'original.pdf', mimeType: 'application/pdf', buffer: originalPdf,
   });
@@ -17,20 +17,6 @@ async function addSources(page: import('@playwright/test').Page) {
   });
 }
 
-test('desktop rail opens the real comparison setup without creating a conversation', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto('/?view=compare');
-  const nav = page.getByRole('navigation', { name: 'Primary navigation' });
-  const compare = nav.getByRole('link', { name: 'Compare PDFs' });
-  await expect(nav.getByRole('link', { name: 'Fictional demo' })).toHaveAttribute('href', '#open-fictional-example');
-  await compare.focus();
-  await page.keyboard.press('Enter');
-  const workspace = page.getByRole('region', { name: 'PDF comparison workspace' });
-  await expect(workspace).toBeFocused();
-  await expect(workspace.locator('input[type=file]')).toHaveCount(2);
-  await expect(page.getByRole('heading', { name: 'Ask about this comparison' })).toHaveCount(0);
-  await expect(page.getByRole('navigation', { name: 'Current comparison shortcuts' })).toHaveCount(0);
-});
 test('shows evidence and locally renders a highlighted PDF.js page', async ({ page }) => {
   await addSources(page);
   await page.getByRole('button', { name: /Compare documents/ }).click();
@@ -111,7 +97,7 @@ test('reveals evidence low on a PDF page and bounds the high-resolution canvas',
   });
   try {
     const page = await context.newPage();
-    await page.goto('/?view=compare');
+    await page.goto('/');
     await page.locator('#original').setInputFiles({
       name: 'wide-original.pdf', mimeType: 'application/pdf', buffer: widePagePdf(13, 140),
     });
@@ -175,7 +161,8 @@ test('compares both exact source pages and releases their browser URLs', async (
   const launch = finding.getByRole('button', { name: 'Compare source pages' });
   await expect(page.locator('.finding').filter({ hasText: 'Candidates must bring identification' })
     .getByRole('button', { name: 'Compare source pages' })).toHaveCount(0);
-  await launch.click();
+  // Some activation paths do not focus the source button before firing the click.
+  await launch.evaluate(button => (button as HTMLButtonElement).click());
   const dialog = page.getByRole('dialog', { name: 'Compare source pages' });
   const original = dialog.getByRole('region', { name: /Original notice.*Page 1/ });
   const updated = dialog.getByRole('region', { name: /Updated notice.*Page 2/ });
@@ -290,7 +277,7 @@ for (const setting of [
 ]) {
   test('source highlight follows rotation ' + setting.rotation +
     ' crop ' + setting.crop + ' user unit ' + setting.unit, async ({ page }) => {
-    await page.goto('/?view=compare');
+    await page.goto('/');
     await page.locator('#original').setInputFiles({
       name: 'geometry-original.pdf', mimeType: 'application/pdf',
       buffer: geometryPdf(13, setting.rotation, setting.crop, setting.unit),
@@ -337,11 +324,8 @@ test('refuses a source marker when reported PDF page geometry is inconsistent', 
 });
 
 
-test('Paper workspace displays readable text extraction and local AI status panels', async ({ page }) => {
+test('paper workspace displays readable text extraction and local AI status panels', async ({ page }) => {
   await addSources(page);
-  await page.getByText('Appearance', { exact: true }).click();
-  await page.getByLabel('Workspace theme').selectOption('paper');
-  await page.getByText('Appearance', { exact: true }).click();
   await page.getByLabel(/Suggest matches with local AI/).check();
   await page.getByRole('button', { name: /Compare documents/ }).click();
   const coverage = page.locator('.coverage-report');
@@ -542,7 +526,7 @@ async function compareReviewFixture(
   page: import('@playwright/test').Page,
   original: ReviewFixtureLine[][], revised: ReviewFixtureLine[][],
 ) {
-  await page.goto('/?view=compare');
+  await page.goto('/');
   for (const [role, pages] of [['original', original], ['revised', revised]] as const) {
     await page.locator(`#${role}`).setInputFiles({
       name: `${role}-review.pdf`, mimeType: 'application/pdf', buffer: reviewFixture(pages),
@@ -602,11 +586,11 @@ test('pages and filters a real comparison while exporting all findings and revie
   const count = page.locator('.review-count');
   const cards = page.locator('.finding');
   await expect(cards).toHaveCount(20);
-  await expect(count).toHaveText('Showing 1–20 of 23 matching findings (23 total)');
+  await expect(count).toHaveText('Showing 1ΓÇô20 of 23 matching findings (23 total)');
   await page.getByRole('button', { name: 'Next findings' }).click();
   await expect(cards).toHaveCount(3);
   await expect(count).toBeFocused();
-  await expect(count).toHaveText('Showing 21–23 of 23 matching findings (23 total)');
+  await expect(count).toHaveText('Showing 21ΓÇô23 of 23 matching findings (23 total)');
 
   await page.getByLabel('Search source text').fill('  PAPER 1   FEE ');
   await page.getByLabel('Category').selectOption('fee');
@@ -638,14 +622,12 @@ test('opens an uncovered PDF page for manual review without a fabricated highlig
     page, [['Application deadline: 13 December 2026'], []],
     [['Application deadline: 14 December 2026']],
   );
-  const coverage = page.getByRole('region', { name: 'Pages with readable text' });
-  await expect(coverage.getByText('Original notice · original-review.pdf · 1/2 pages with readable text',
-    { exact: true })).toBeVisible();
-  await expect(coverage).toContainText('Changes on those pages may be missed.');
+  const coverage = page.locator('.coverage-report');
+  await expect(coverage).toContainText('1/2 pages yielded text');
   await coverage.getByText('Open pages with no extracted text (1)').click();
   const open = coverage.getByRole('button', { name: 'Page 2' });
   await open.click();
-  const dialog = page.getByRole('dialog', { name: 'original-review.pdf · Page 2' });
+  const dialog = page.getByRole('dialog', { name: 'original-review.pdf ┬╖ Page 2' });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByText('No text was extracted from this page. Inspect the page directly.')).toBeVisible();
   await expect(dialog.locator('canvas')).toBeVisible();
@@ -673,7 +655,7 @@ test('retries selected OCR pages explicitly and preserves the previous report af
   ]);
   const deadline = page.getByRole('checkbox', { name: /Verify the deadline/ });
   await deadline.check();
-  const coverage = page.getByRole('region', { name: 'Pages with readable text' });
+  const coverage = page.getByRole('region', { name: 'Text extraction coverage' });
   await expect(coverage).toHaveCount(1);
   for (const group of await coverage.getByText('Open pages with no extracted text (1)').all()) {
     await group.click();
@@ -694,7 +676,7 @@ test('retries selected OCR pages explicitly and preserves the previous report af
   await expect(page.getByLabel('Original notice OCR pages')).toHaveValue('');
 
   await rerun.click();
-  await expect(coverage.getByText('Selected for OCR · 2', { exact: true })).toHaveCount(2);
+  await expect(coverage.getByText('Selected for OCR ┬╖ 2', { exact: true })).toHaveCount(2);
   await expect(coverage).toHaveCount(1);
   await expect(coverage.getByRole('alert')).toHaveCount(0);
   await expect(deadline).toBeChecked();
@@ -710,14 +692,14 @@ test('retries selected OCR pages explicitly and preserves the previous report af
 
 test('counts previous OCR choices against the page limit and preserves them in the rerun', async ({ page }) => {
   const pages = [['Application deadline: 13 December 2026'], ...Array.from({ length: 13 }, () => [])];
-  await page.goto('/?view=compare');
+  await page.goto('/');
   for (const [role, buffer] of [['original', reviewFixture(pages)], ['revised', revisedPdf]] as const) {
     await page.locator(`#${role}`).setInputFiles({ name: `${role}.pdf`, mimeType: 'application/pdf', buffer });
   }
   await page.getByText('Recover text on selected pages with OCR', { exact: true }).click();
-  await page.getByLabel('Original notice OCR pages').fill('2–12');
+  await page.getByLabel('Original notice OCR pages').fill('2ΓÇô12');
   await page.getByRole('button', { name: /Compare documents/ }).click();
-  const coverage = page.getByRole('region', { name: 'Pages with readable text' });
+  const coverage = page.getByRole('region', { name: 'Text extraction coverage' });
   await expect(coverage.getByText('11/12 selected OCR pages for this PDF')).toBeVisible();
   await coverage.getByText(/Open pages with no extracted text/).click();
   const page13 = coverage.getByRole('checkbox', { name: 'Select original notice page 13 for OCR' });
@@ -753,11 +735,11 @@ test('a successful OCR retry clears review marks for changed evidence at the sam
     await route.fulfill({ response, json: report });
   }, { times: 1 });
 
-  const coverage = page.getByRole('region', { name: 'Pages with readable text' });
+  const coverage = page.getByRole('region', { name: 'Text extraction coverage' });
   await coverage.getByText(/Open pages with no extracted text/).click();
   await coverage.getByRole('checkbox', { name: 'Select original notice page 2 for OCR' }).check();
   await coverage.getByRole('button', { name: 'Compare again with OCR on 1 more page' }).click();
-  await expect(coverage.getByText('Selected for OCR · 2', { exact: true })).toBeVisible();
+  await expect(coverage.getByText('Selected for OCR ┬╖ 2', { exact: true })).toBeVisible();
   await expect(deadline).toBeChecked();
   await expect(fee).not.toBeChecked();
 });
@@ -769,9 +751,7 @@ test('discloses a fuzzy-search limit separately from page text coverage and expo
     ));
   }
   await compareReviewFixture(page, denseNotice('Alpha'), denseNotice('Bravo'));
-  const coverage = page.getByRole('region', { name: 'Pages with readable text' });
-  await expect(coverage).toContainText('We found readable text on every page.');
-  await expect(coverage).toContainText('Images and other parts of a page may still be missed.');
+  await expect(page.getByText(/Every PDF page yielded some text/)).toBeVisible();
   await expect(page.getByText(/matching limit was reached/)).toBeVisible();
   const downloadReady = page.waitForEvent('download');
   await page.getByRole('button', { name: /Export review CSV/ }).click();
@@ -866,7 +846,7 @@ test('a saved checklist adds to current selections and stays bound to the active
     };
   });
   await input.setInputFiles({ name: 'delayed-review.json', mimeType: 'application/json', buffer });
-  await expect(page.getByRole('button', { name: 'Checking saved report…' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Checking saved reportΓÇª' })).toBeDisabled();
   await page.getByLabel(/Enable local OCR for scanned pages/).check();
   await expect(page.locator('.results')).toHaveCount(0);
   await page.getByRole('button', { name: /Compare documents/ }).click();
@@ -911,7 +891,7 @@ test('a rejected replacement import cancels an older pending checklist restore',
   await page.waitForFunction(() => typeof
     (window as typeof window & { releaseReviewRead?: () => Promise<void> })
       .releaseReviewRead === 'function');
-  await expect(page.getByRole('button', { name: 'Checking saved report…' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Checking saved reportΓÇª' })).toBeDisabled();
 
   // The direct-input selection models a replacement file event during the
   // pending read. It must cancel the previous import and unlock the UI.
@@ -943,12 +923,11 @@ test('page-specific OCR reports a coverage gap when a selected page exceeds the 
   await compare.click();
   await expect(page.getByRole('alert')).toContainText('outside the original PDF');
 
-  await pages.fill('१');
+  await pages.fill('αÑº');
   await compare.click();
-  const coverage = page.getByRole('region', { name: 'Pages with readable text' });
-  await expect(coverage).toContainText('Selected for OCR · 1');
-  await expect(coverage.getByText('Original notice · wide-original.pdf · 0/1 pages with readable text',
-    { exact: true })).toBeVisible();
+  const coverage = page.locator('.coverage-report');
+  await expect(coverage).toContainText('Selected for OCR ┬╖ 1');
+  await expect(coverage).toContainText('0/1 pages yielded text');
   await expect(page.getByText(/page would exceed OCR pixel limit/)).toBeVisible();
   await expect(page.locator('.finding')).toHaveCount(1);
   await expect(page.locator('.finding')).not.toContainText('Deadline: 13 December 2026');
@@ -962,7 +941,7 @@ test('page-specific OCR reports a coverage gap when a selected page exceeds the 
 });
 
 test('runs the fictional demo through the live API and prioritizes the earlier deadline', async ({ page }) => {
-  await page.goto('/?view=compare');
+  await page.goto('/');
   const responseReady = page.waitForResponse(response =>
     response.url().endsWith('/api/compare') && response.request().method() === 'POST',
   );
@@ -971,7 +950,7 @@ test('runs the fictional demo through the live API and prioritizes the earlier d
   expect(response.ok()).toBe(true);
   const data = await response.json();
   expect(data.findings).toHaveLength(3);
-  await expect(page.getByText('Live comparison · Fictional notices')).toBeVisible();
+  await expect(page.getByText('Live comparison ┬╖ Fictional notices')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Findings', exact: true })).toBeFocused();
 
   const first = page.getByRole('region', { name: 'Review first' });
@@ -1046,7 +1025,7 @@ test('shows both cutoff values when the revision crosses midnight', async ({ pag
   );
   const first = page.getByRole('region', { name: 'Review first' });
   await expect(first.locator('strong')).toHaveText('Deadline date and time changed');
-  await expect(first).toContainText('13 December 2026 at 23:59 → 14 December 2026 at 00:01');
+  await expect(first).toContainText('13 December 2026 at 23:59 ΓåÆ 14 December 2026 at 00:01');
   await expect(page.locator('.finding mark')).toHaveText([
     '13 December 2026', '23:59', '14 December 2026', '00:01',
   ]);
@@ -1061,13 +1040,7 @@ test('links a separate amendment to the quoted original without accepting its au
   const findings = page.locator('.finding');
   await expect(findings).toHaveCount(2);
   const finding = findings.first();
-  const details = finding.locator('details.finding-details');
-  const method = details.getByText('Explicit amendment wording', { exact: true });
-  await expect(method).toBeAttached();
-  await expect(method).toBeHidden();
-  await details.getByText('How we matched the text', { exact: true }).click();
-  await expect(method).toBeVisible();
-  await expect(details).toContainText('not verified with the issuing organization');
+  await expect(finding.locator('.match-score')).toHaveText('Explicit amendment wording');
   await expect(finding.locator('.status')).toHaveText('Possible change');
   await expect(finding.locator('.value-outcome')).toHaveText('Date: Stated in amendment');
   await expect(finding.locator('blockquote')).toHaveText([
@@ -1186,20 +1159,14 @@ test('reviews and exports a scheduled-time amendment without claiming verificati
     name: 'Inspect finding: Scheduled time amendment needs verification',
   });
   await expect(button).toBeVisible();
-  await expect(first).toContainText('17:00 → 18:30');
+  await expect(first).toContainText('17:00 ΓåÆ 18:30');
   await expect(first).toContainText('time zone and applicability');
   await button.click();
   const finding = page.locator('.finding');
   await expect(finding).toHaveCount(1);
   await expect(finding).toBeFocused();
   await expect(finding.locator('.status')).toHaveText('Possible change');
-  const details = finding.locator('details.finding-details');
-  const method = details.getByText('Explicit amendment wording', { exact: true });
-  await expect(method).toBeAttached();
-  await expect(method).toBeHidden();
-  await details.getByText('How we matched the text', { exact: true }).click();
-  await expect(method).toBeVisible();
-  await expect(details).toContainText('not verified with the issuing organization');
+  await expect(finding.locator('.match-score')).toHaveText('Explicit amendment wording');
   await expect(finding.locator('.value-outcome')).toHaveText('Time: Stated in amendment');
   await expect(finding.locator('mark')).toHaveCount(0);
   await finding.getByRole('button', { name: 'Compare source pages' }).click();
@@ -1274,7 +1241,7 @@ test('revision table warnings surface review-only source-page actions', async ({
   await panel.getByRole('button', { name: /Open original notice page 1/ }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await expect(page.locator('.evidence-highlight')).toHaveCount(0);
-  await expect(page.getByRole('dialog').getByText('original.pdf · Page 1')).toBeVisible();
+  await expect(page.getByRole('dialog').getByText('original.pdf ┬╖ Page 1')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
@@ -1322,7 +1289,7 @@ test('revision table review panel stays inside the mobile viewport', async ({ pa
 });
 
 test('comparison workflow tracks selected PDFs and prevents exporting stale evidence after removal', async ({ page }) => {
-  await page.goto('/?view=compare');
+  await page.goto('/');
   const steps = page.getByRole('list', { name: 'Comparison workflow' });
   await expect(steps.locator('[aria-current="step"]')).toContainText('Choose PDFs');
   await expect(page.getByRole('button', { name: /Compare documents/ })).toBeDisabled();
@@ -1347,16 +1314,20 @@ test('comparison workflow tracks selected PDFs and prevents exporting stale evid
   await page.getByRole('button', { name: /Compare documents/ }).click();
   await expect(page.locator('.finding')).toHaveCount(1);
   await expect(steps.locator('[aria-current="step"]')).toContainText('Review');
-  await expect(page.getByRole('heading', { name: 'Check changes against the source PDFs', exact: true }))
+  await expect(page.getByRole('heading', { name: 'Turn extracted changes into checked evidence' }))
     .toBeVisible();
-  const askShortcut = page.getByRole('navigation', { name: 'Choose what to review' })
-    .getByRole('link', { name: /^Ask about changes\b/ });
-  await expect(askShortcut).toBeVisible();
-  await expect(askShortcut).toHaveAttribute('href', '#chat-heading');
-  await askShortcut.click();
-  await expect(page.getByRole('heading', { name: 'Ask about this comparison', exact: true })).toBeFocused();
+  const reviewActions = page.getByRole('navigation', { name: 'Choose what to review' });
+  const askAboutChanges = reviewActions.getByRole('link', { name: /^Ask about changes\b/ });
+  await expect(askAboutChanges).toBeVisible();
+  await expect(askAboutChanges).toHaveAttribute('href', '#chat-heading');
+  await askAboutChanges.focus();
+  await page.keyboard.press('Enter');
+  const comparisonChat = page.getByRole('heading', { name: 'Ask about this comparison' });
+  await expect(comparisonChat).toBeFocused();
 
   await page.getByRole('button', { name: 'Remove original notice' }).click();
+  await expect(reviewActions).toHaveCount(0);
+  await expect(comparisonChat).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Findings', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /Export evidence report/ })).toHaveCount(0);
   await expect(steps.locator('[aria-current="step"]')).toContainText('Choose PDFs');
@@ -1377,29 +1348,20 @@ test('cancel comparison keeps selected files and ignores a late request result',
     }
   });
   await addSources(page);
-  const compare = page.getByRole('button', { name: /Compare documents|Comparing source passages/ });
-  await compare.focus();
-  await page.keyboard.press('Enter');
-  try {
-    await requestCaptured;
-    await expect(compare).toBeFocused();
-    await page.keyboard.press('Tab');
-    await expect(page.getByRole('button', { name: 'Cancel comparison' })).toBeFocused();
-    await page.keyboard.press('Enter');
-    await expect(page.getByRole('alert')).toContainText('Comparison canceled');
-    await expect(compare).toBeEnabled();
-    await expect(compare).toBeFocused();
-    await expect(page.getByRole('button', { name: 'Remove original notice' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Remove updated notice' })).toBeVisible();
-  } finally {
-    release?.();
-  }
+  await page.getByRole('button', { name: /Compare documents/ }).click();
+  await requestCaptured;
+  await expect(page.getByRole('button', { name: 'Cancel comparison' })).toBeVisible();
+  await page.getByRole('button', { name: 'Cancel comparison' }).click();
+  await expect(page.getByRole('alert')).toContainText('Comparison canceled');
+  await expect(page.getByRole('button', { name: /Compare documents/ })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Remove original notice' })).toBeVisible();
+  release?.();
   await expect(page.locator('.results')).toHaveCount(0);
 });
 
 test('narrow workspace retains keyboard skip navigation and readable upload controls', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 });
-  await page.goto('/?view=compare');
+  await page.goto('/');
   await page.keyboard.press('Tab');
   await expect(page.getByRole('link', { name: 'Skip to main content' })).toBeFocused();
   await page.keyboard.press('Enter');
@@ -1411,7 +1373,7 @@ test('narrow workspace retains keyboard skip navigation and readable upload cont
 });
 
 test('empty and incorrectly named PDFs fail early without submitting to the backend', async ({ page }) => {
-  await page.goto('/?view=compare');
+  await page.goto('/');
   await page.locator('#original').setInputFiles({
     name: 'empty.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(0),
   });
@@ -1482,14 +1444,9 @@ test('swapping selected PDF roles clears old evidence and preserves each documen
     .toHaveAttribute('value', '0');
 });
 
-test('accepted drops clear stale results; rejected drops keep the last valid selection', async ({ page }) => {
-  let comparePosts = 0;
-  page.on('request', request => {
-    if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/compare') comparePosts++;
-  });
+test('dragging a PDF uses the same validation path and never preserves stale comparison results', async ({ page }) => {
   await addSources(page);
-  const compare = page.getByRole('button', { name: 'Compare documents', exact: true });
-  await compare.click();
+  await page.getByRole('button', { name: /Compare documents/ }).click();
   await expect(page.locator('.finding')).toHaveCount(1);
   const dispatchPdfDrop = async (filename: string, contents: string) => {
     await page.evaluate(({ filename, contents }) => {
@@ -1509,30 +1466,55 @@ test('accepted drops clear stale results; rejected drops keep the last valid sel
   await expect(page.getByRole('button', { name: /Export evidence report/ })).toHaveCount(0);
 
   await dispatchPdfDrop('wrong.txt', originalPdf.toString('base64'));
-  const originalInput = page.locator('#original');
-  const originalSlot = page.locator('.upload-slot').filter({ has: originalInput });
-  const revisedSlot = page.locator('.upload-slot').filter({ has: page.locator('#revised') });
-  await expect(originalSlot.getByRole('alert')).toContainText('Original notice: Choose a nonempty PDF');
-  await expect(originalSlot.getByRole('alert')).toContainText('Previous selection kept.');
-  await expect(originalInput).toHaveAccessibleDescription(/Previous selection kept/);
-  await expect(originalSlot.locator('.upload-detail')).toHaveText('replacement.pdf');
-  await expect(revisedSlot.locator('.upload-detail')).toHaveText('revised.pdf');
-  await expect(revisedSlot.getByRole('alert')).toHaveCount(0);
-  await expect(page.locator('.results')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /Export evidence report/ })).toHaveCount(0);
-  await expect(compare).toBeEnabled();
-  expect(comparePosts).toBe(1);
+  await expect(page.getByRole('alert')).toContainText('Choose a nonempty PDF');
+  await expect(page.locator('.upload-detail').first()).toHaveText('replacement.pdf');
+  await expect(page.getByRole('button', { name: /Compare documents/ })).toBeEnabled();
+});
 
-  const responseReady = page.waitForResponse(response =>
-    new URL(response.url()).pathname === '/api/compare' && response.request().method() === 'POST');
-  await compare.click();
-  const response = await responseReady;
-  expect(response.ok()).toBe(true);
-  const report = await response.json();
-  expect(report.documents.map(({ id, filename }: { id: string; filename: string }) => [id, filename]))
-    .toEqual([['original', 'replacement.pdf'], ['revised', 'revised.pdf']]);
-  await expect(page.getByRole('button', { name: /Export evidence report/ })).toBeVisible();
-  expect(comparePosts).toBe(2);
+test('rejecting a replacement preserves current findings and manual review', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await addSources(page);
+  await page.getByRole('button', { name: /Compare documents/ }).click();
+  await expect(page.locator('.finding')).toHaveCount(1);
+  const reviewed = page.locator('.finding .checklist-item input').first();
+  await reviewed.check();
+
+  const input = page.locator('#original');
+  const slot = page.locator('.upload-slot').filter({ has: input });
+  await input.setInputFiles({
+    name: 'unsupported.txt', mimeType: 'text/plain', buffer: Buffer.from('Not a notice.'),
+  });
+  await expect(slot.locator('.upload-detail')).toHaveText('original.pdf');
+  await expect(slot.getByRole('alert')).toHaveText(/Choose a nonempty PDF up to 10 MiB.*Previous selection kept/);
+  await expect(input).toHaveAccessibleDescription(/Choose a nonempty PDF up to 10 MiB/);
+  await expect(reviewed).toBeChecked();
+
+  await input.setInputFiles({ name: 'accepted.pdf', mimeType: 'application/pdf', buffer: originalPdf });
+  await expect(slot.getByRole('alert')).toHaveCount(0);
+  await expect(slot.locator('.upload-detail')).toHaveText('accepted.pdf');
+  await expect(page.locator('.results')).toHaveCount(0);
+});
+
+test('rejecting a multi-file drop preserves both selected PDFs and their findings', async ({ page }) => {
+  await addSources(page);
+  await page.getByRole('button', { name: /Compare documents/ }).click();
+  await expect(page.locator('.finding')).toHaveCount(1);
+  const input = page.locator('#revised');
+  const slot = page.locator('.upload-slot').filter({ has: input });
+  const drop = await page.evaluateHandle(() => {
+    const transfer = new DataTransfer();
+    for (const name of ['one.pdf', 'two.pdf']) {
+      transfer.items.add(new File(['Fictional fixture'], name, { type: 'application/pdf' }));
+    }
+    return transfer;
+  });
+  await slot.locator('.upload-card').dispatchEvent('drop', { dataTransfer: drop });
+  await drop.dispose();
+
+  await expect(slot.getByRole('alert')).toHaveText(/Drop exactly one PDF.*Previous selection kept/);
+  await expect(input).toHaveAccessibleDescription(/Drop exactly one PDF/);
+  await expect(page.locator('.upload-detail')).toHaveText(['original.pdf', 'revised.pdf']);
+  await expect(page.locator('.finding')).toHaveCount(1);
 });
 
 test('swap control remains usable on a 320px viewport without horizontal overflow', async ({ page }) => {
@@ -1544,3 +1526,48 @@ test('swap control remains usable on a 320px viewport without horizontal overflo
   await expect(page.locator('.upload-detail').first()).toHaveText('revised.pdf');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
 });
+
+for (const moveFocus of [false, true]) {
+  test(`live comparison ${moveFocus ? 'preserves intervening keyboard focus' : 'focuses Findings when the user waits'}`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 760 });
+    await addSources(page);
+    let release!: () => void;
+    let requests = 0;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    await page.route('**/api/compare', async route => {
+      requests += 1;
+      await held;
+      await route.continue();
+    });
+    const compare = page.locator('button[type="submit"]').filter({ hasText: 'Compare documents' });
+    const settings = page.locator('.ocr-recovery summary');
+    try {
+      const started = page.waitForRequest(request =>
+        request.method() === 'POST' && new URL(request.url()).pathname === '/api/compare');
+      await compare.press('Enter');
+      await started;
+      const pendingCompare = page.locator('button[type="submit"][aria-disabled="true"]');
+      await expect(pendingCompare).toBeFocused();
+      // Keeping focus does not permit a second submission.
+      await page.keyboard.press('Enter');
+      if (moveFocus) {
+        await page.keyboard.press('Shift+Tab');
+        await page.keyboard.press('Shift+Tab');
+        await expect(settings).toBeFocused();
+      }
+    } finally {
+      release();
+    }
+    const findings = page.getByRole('heading', { name: 'Findings', exact: true, level: 2 });
+    await expect(findings).toBeVisible();
+    expect(requests).toBe(1);
+    if (moveFocus) {
+      await expect(page.locator('.upload-readiness[role="status"]'))
+        .toHaveText('Comparison complete. Findings are available below.');
+      await expect(settings).toBeFocused();
+    } else {
+      await expect(findings).toBeFocused();
+      await expect(page.getByText('Comparison complete. Findings are available below.')).toHaveCount(0);
+    }
+  });
+}

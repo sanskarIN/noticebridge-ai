@@ -4,6 +4,7 @@ import {
   buildBrowserSourceIndex, extractPageLines, linesFromTextItems, passagesFromLines,
   isTextItem, sha256Hex, sourceIndexSummary, tokensForPassage,
 } from '../frontend/src/chat/pdfText.ts';
+import { pdfSearchPresentation } from '../frontend/src/chat/pdfSearchPresentation.ts';
 import { buildFullTextIndex, answerFromFullText } from '../frontend/src/chat/sourceAnswers.ts';
 import { report } from './chat-fixtures.mjs';
 
@@ -429,4 +430,55 @@ test('backward column jumps split out-of-order text into separate passages', () 
     { str: 'Original date 10 June', width: 110, transform: [1, 0, 0, 1, 20, 500] },
   ];
   assert.deepEqual(linesFromTextItems(rows), ['Revised date 12 June', 'Original date 10 June']);
+});
+
+test('coordinated fee comparisons do not silently discard a requested type', async () => {
+  const f = await fixtures({
+    original: [[
+      { str: 'Application fee INR 100', hasEOL: true },
+      { str: 'Examination fee INR 200', hasEOL: true },
+    ], [{ str: 'Read the rest of the notice.', hasEOL: true }]],
+    revised: [[
+      { str: 'Application fee INR 150', hasEOL: true },
+      { str: 'Examination fee INR 250', hasEOL: true },
+    ], [{ str: 'Read the rest of the notice.', hasEOL: true }]],
+  });
+  const index = buildFullTextIndex(await buildBrowserSourceIndex(f.files, f.report, f.loader));
+  for (const question of [
+    'Compare application and examination fees',
+    'Compare application fee and examination fee',
+    'Compare examination or application fees',
+    'Compare application versus examination charges',
+  ]) {
+    const answer = answerFromFullText(index, question);
+    assert.equal(answer.status, 'incomplete', question);
+    assert.equal(answer.heading, 'Choose one fee type', question);
+    assert.deepEqual(answer.citations, [], question);
+  }
+
+  const oneType = answerFromFullText(index, 'Compare application fee in original and revised notices');
+  assert.equal(oneType.heading, 'Matching PDF text passages');
+  assert.deepEqual(oneType.citations.map(({ role, page, text }) => [role, page, text]), [
+    ['original', 1, 'Application fee INR 100'], ['revised', 1, 'Application fee INR 150'],
+  ]);
+});
+
+test('completed extraction without indexable passages shows an empty search state', async () => {
+  const { source } = await indexed();
+  const empty = buildFullTextIndex({ ...source, passages: [] });
+  const populated = buildFullTextIndex(source);
+  const emptyPresentation = pdfSearchPresentation(empty.entries.length, false);
+  assert.equal(emptyPresentation.canSearch, false);
+  assert.equal(emptyPresentation.empty, true);
+  assert.equal(emptyPresentation.blocked, true);
+  assert.match(emptyPresentation.status, /No searchable PDF text/);
+  const ready = pdfSearchPresentation(populated.entries.length, false);
+  assert.equal(ready.canSearch, true);
+  assert.equal(ready.empty, false);
+  assert.equal(ready.blocked, false);
+  for (const state of [pdfSearchPresentation(undefined, false), pdfSearchPresentation(0, true)]) {
+    assert.equal(state.canSearch, false);
+    assert.equal(state.empty, false);
+  }
+  assert.equal(pdfSearchPresentation(0, true).blocked, true);
 });

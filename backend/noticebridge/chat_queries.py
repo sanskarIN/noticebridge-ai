@@ -950,12 +950,13 @@ def _answer_found(
             key=lambda item: not all(term in item[1] for term in query.specific)
         )
         if finding.status == "contradiction":
-            if role_scoped and not candidates:
-                continue
             conflict = [source for source, _ in candidates]
+            if query.role and not query.comparison and not conflict:
+                continue
             if (
                 len(conflict) != 2
                 or conflict[0].document_id != conflict[1].document_id
+                or conflict[0].page != conflict[1].page
                 or len(answer.citations) + len(conflict) > max_sources
             ):
                 return _unknown(
@@ -1191,7 +1192,6 @@ def ask_report(
         return _unknown("No report finding supports this question.", limited=index.truncated)
     threshold = max(0.7, ranking[0][0] * (0.25 if query.specific else 0.1))
     selected = [entry for score, entry in ranking if score >= threshold]
-    # A supported conflict must not be lost to an earlier single-date result
-    # when there is only room for one finding or a short citation list.
+    # Put matching conflicts ahead of single-date answers before taking the result limit.
     selected.sort(key=lambda entry: entry.finding.status != "contradiction")
     return _answer_found(index, query, selected[:max_findings], max_sources)
