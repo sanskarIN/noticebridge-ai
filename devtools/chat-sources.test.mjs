@@ -4,6 +4,7 @@ import {
   buildBrowserSourceIndex, extractPageLines, linesFromTextItems, passagesFromLines,
   isTextItem, sha256Hex, sourceIndexSummary, tokensForPassage,
 } from '../frontend/src/chat/pdfText.ts';
+import { pdfSearchPresentation } from '../frontend/src/chat/pdfSearchPresentation.ts';
 import { buildFullTextIndex, answerFromFullText } from '../frontend/src/chat/sourceAnswers.ts';
 import { report } from './chat-fixtures.mjs';
 
@@ -460,4 +461,14 @@ test('coordinated fee comparisons do not silently discard a requested type', asy
   assert.deepEqual(oneType.citations.map(({ role, page, text }) => [role, page, text]), [
     ['original', 1, 'Application fee INR 100'], ['revised', 1, 'Application fee INR 150'],
   ]);
+});
+
+test('completed extraction without indexable passages shows an empty search state', async () => {
+  const { source } = await indexed();
+  const empty = buildFullTextIndex({ ...source, passages: [] });
+  const populated = buildFullTextIndex(source);
+  assert.deepEqual(pdfSearchPresentation(empty.entries.length, false), { canSearch: false, empty: true });
+  assert.deepEqual(pdfSearchPresentation(populated.entries.length, false), { canSearch: true, empty: false });
+  assert.deepEqual(pdfSearchPresentation(undefined, false), { canSearch: false, empty: false });
+  assert.deepEqual(pdfSearchPresentation(0, true), { canSearch: false, empty: false });
 });

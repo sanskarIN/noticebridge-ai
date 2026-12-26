@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { DocumentRole, Report } from './comparison';
 import CitationAuditPanel from './CitationAuditPanel';
 import { buildBrowserSourceIndex, makeBrowserPdfLoader, type BrowserSourceIndex } from './chat/pdfText.ts';
+import { pdfSearchPresentation } from './chat/pdfSearchPresentation.ts';
 import { answerFromFullText, buildFullTextIndex, type FullTextAnswer, type FullTextIndex } from './chat/sourceAnswers.ts';
 
 type Exchange = { id: number; question: string; answer: FullTextAnswer };
@@ -16,6 +17,7 @@ export default function FullTextWorkbench({ report, original, revised, onOpenPag
   const [index, setIndex] = useState<FullTextIndex | null>(null);
   const [source, setSource] = useState<BrowserSourceIndex | null>(null);
   const [loading, setLoading] = useState(false);
+  const search = pdfSearchPresentation(index?.entries.length, loading);
   const [error, setError] = useState('');
   const [question, setQuestion] = useState('');
   const [history, setHistory] = useState<Exchange[]>([]);
@@ -64,7 +66,7 @@ export default function FullTextWorkbench({ report, original, revised, onOpenPag
   }
 
   function ask(value: string) {
-    if (!index || !value.trim()) return;
+    if (!index || !search.canSearch || !value.trim()) return;
     const text = value.trim();
     const answer = answerFromFullText(index, text);
     const id = nextId.current++;
@@ -114,10 +116,11 @@ export default function FullTextWorkbench({ report, original, revised, onOpenPag
         {' '}{document.pagesWithText}/{document.totalPages} pages with browser-extracted text;
         {' '}{document.extractedPassages} indexed passage(s).
       </p>)}
+      {search.empty && <p>No searchable PDF text was found in the pages checked.</p>}
       {source.warnings.map(warning => <p className="chat-warning" key={warning}>{warning}</p>)}
     </div>}
     {index && source && <CitationAuditPanel report={report} source={source} onOpenPage={onOpenPage} />}
-    {index && <>
+    {search.canSearch && <>
       <form className="chat-input-form" onSubmit={submit}>
         <label htmlFor="noticebridge-fulltext-question">Question about printed PDF text</label>
         <textarea id="noticebridge-fulltext-question" ref={inputRef} rows={2}
