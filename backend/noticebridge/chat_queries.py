@@ -19,6 +19,8 @@ from collections import Counter
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Literal
 
+from .deadline_conditions import is_deadline_condition
+
 if TYPE_CHECKING:
     from .models import ComparisonReport, Evidence, Finding
 
@@ -821,7 +823,36 @@ def _answer_found(
         candidates.sort(
             key=lambda item: not all(term in item[1] for term in query.specific)
         )
-        for source, _ in candidates:
+        required: list[Evidence] = []
+        if finding.category == "deadline":
+            eligible = [source for source, _ in candidates]
+            for anchor in (finding.original, finding.revised):
+                if anchor is None or anchor not in eligible:
+                    continue
+                related = [
+                    source
+                    for source in finding.supporting_evidence
+                    if source in eligible and is_deadline_condition(anchor, source)
+                ]
+                if related:
+                    required.extend([anchor, *related])
+            if required:
+                # In comparison mode preserve both date quotations as well as
+                # their qualifications; never cite only half the comparison.
+                for anchor in (finding.original, finding.revised):
+                    if query.comparison and anchor in eligible and anchor not in required:
+                        required.append(anchor)
+                if len(answer.citations) + len(required) > max_sources:
+                    return _unknown(
+                        "The citation limit cannot show the conditional deadline in full.",
+                        limited=index.truncated,
+                    )
+                answer.lines.append(
+                    f"{finding.id}: The cited deadline is conditional. "
+                    "Read the quoted qualification before relying on the date."
+                )
+        order = required + [source for source, _ in candidates if source not in required]
+        for source in order:
             if len(answer.citations) < max_sources:
                 answer.citations.append(_citation(finding.id, source))
     if any(

@@ -42,6 +42,8 @@ The full-text mode returns matching source excerpts, **not a model-generated con
 
 If the question explicitly requests comparison and the source texts yield passages from only one document, the answer warns against interpreting the missing side as evidence of absence. Both report Q&A and full-text search preserve the original source role and page so users can inspect the actual PDFs.
 
+For a comparison naming one supported fee type explicitly (application or registration, examination, admission, late, or late application), an excerpt needs a matching fee label in the same extracted line. An application portal or a different fee type does not fill the missing side. This conservative English label check can miss paraphrases and labels split across lines. Even if both documents match, the search does not establish which amount applies or resolve different applicant categories, waivers, or effective dates.
+
 ## 3. Local evidence citation audit
 
 After indexing both PDFs, **Cross-check report quotes against PDF text** independently searches for the report's evidence quotations in the PDF.js text-layer index. The audit classifies recovered text, unresolved quotations, unavailable pages, OCR requiring manual review, ambiguous reading order, invalid source references and incomplete index coverage. Users can filter findings, open cited PDF pages, and export a **metadata-only** audit. No original PDF bytes or raw quotations are included in the audit export.

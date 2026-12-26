@@ -29,6 +29,28 @@ def test_compare_endpoint(pdf_bytes):
     assert payload["documents"][0]["pages_without_text"] == []
 
 
+def test_worker_preserves_conditional_deadline_source(pdf_bytes):
+    qualifier = "The revised deadline applies only if the council approves."
+    response = client.post(
+        "/api/compare",
+        files={
+            "original": ("old.pdf", pdf_bytes([["Application deadline: 10 February 2027."]]),
+                         "application/pdf"),
+            "revised": ("new.pdf", pdf_bytes([["Application deadline: 17 February 2027.",
+                                              qualifier]]), "application/pdf"),
+        },
+    )
+    assert response.status_code == 200, response.text
+    deadline = response.json()["findings"][0]
+    (condition,) = deadline["supporting_evidence"]
+    assert condition["text"] == qualifier
+    assert condition["page"] == 1
+    assert condition["document_id"] == "revised"
+    assert condition["filename"] == "new.pdf"
+    assert condition["extraction_method"] == "native"
+    assert condition["bbox"][1] > deadline["revised"]["bbox"][3]
+
+
 def test_worker_compares_printed_dates_and_preserves_ranges(pdf_bytes):
     original = pdf_bytes(
         [

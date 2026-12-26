@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 
 /**
@@ -138,6 +139,35 @@ test.describe('Evidence-first document question answering', () => {
     const log = page.getByRole('log', { name: 'Local PDF text questions' });
     await expect(log).toContainText('PDF text');
     await expect(log).toContainText('source excerpts');
+  });
+
+  test('fictional PDFs keep single-source comparison evidence incomplete', async ({ page }) => {
+    await page.getByRole('button', { name: 'Index both PDF text layers' }).click();
+    const input = page.getByLabel('Question about printed PDF text');
+    await expect(input).toBeVisible();
+    const calls: string[] = [];
+    page.on('request', request => { if (/\/api\//u.test(request.url())) calls.push(request.url()); });
+
+    await input.fill('Compare 500');
+    await page.getByRole('button', { name: 'Search text' }).click();
+    const log = page.getByRole('log', { name: 'Local PDF text questions' });
+    await expect(log).toContainText('Matching excerpts are shown from only one document');
+    await expect(log.getByRole('listitem')).toHaveCount(1);
+    await expect(log.getByRole('listitem').first()).toContainText('Original · Page 1');
+    await expect(log.getByRole('listitem').first()).toContainText('500');
+
+    await input.fill('Compare application fee');
+    await page.getByRole('button', { name: 'Search text' }).click();
+    const second = log.getByRole('article').last();
+    await expect(second).toContainText('Original · Page 1');
+    await expect(second).toContainText('Revised · Page 1');
+
+    const pending = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Export text Q&A (JSON)' }).click();
+    const download = await pending;
+    const result = JSON.parse(await readFile(await download.path(), 'utf8'));
+    expect(result.exchanges.map(({ answer }) => answer.status)).toEqual(['incomplete', 'sources_found']);
+    expect(calls).toEqual([]);
   });
 
   test('PDF full-text search can open page, then return keyboard focus', async ({ page }) => {

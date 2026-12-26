@@ -12,6 +12,7 @@ from .amendments import (
 )
 from .boilerplate import consume_repeated_margin_boilerplate
 from .classification import SPACE, category_for, normalize
+from .deadline_conditions import is_deadline_condition
 from .extract import ExtractedDocument
 from .facts import (
     AMOUNT_TOKEN,
@@ -314,6 +315,15 @@ def compare_documents(old: ExtractedDocument, new: ExtractedDocument) -> Compari
             and original.evidence.extraction_method == "native"
             and revised.evidence.extraction_method == "native"
         )
+        conditions = []
+        if category == "deadline":
+            for document, index, deadline in ((old, oi, original), (new, ni, revised)):
+                if index + 1 < len(document.lines):
+                    candidate = document.lines[index + 1]
+                    if not candidate.review_only and is_deadline_condition(
+                        deadline.evidence, candidate.evidence
+                    ):
+                        conditions.append(candidate.evidence)
         status = "confirmed_change" if strong else "possible_change"
         findings.append(
             Finding(
@@ -324,6 +334,7 @@ def compare_documents(old: ExtractedDocument, new: ExtractedDocument) -> Compari
                 summary_hi=SUMMARY_MESSAGES[status][1],
                 original=original.evidence,
                 revised=revised.evidence,
+                supporting_evidence=conditions,
                 similarity=round(score, 3),
                 field_changes=field_changes(
                     original.text,

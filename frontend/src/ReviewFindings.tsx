@@ -218,7 +218,7 @@ export default function ReviewFindings({ report, checked, onCheck, onOpen, onCom
         </li>
       )}</ul>
     </section>}
-    <h3 id="review-heading">{t.heading}</h3>
+    <h3 id="review-heading" tabIndex={-1}>{t.heading}</h3>
     {checklist.size > 0 && <p className="review-progress" role="status">
       {t.progress(checked.size, checklist.size)}
     </p>}
