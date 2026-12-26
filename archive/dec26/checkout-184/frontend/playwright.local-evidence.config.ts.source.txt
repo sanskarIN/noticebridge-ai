@@ -1,0 +1,18 @@
+import { defineConfig } from '@playwright/test';
+
+const url = 'http://127.0.0.1:4198/';
+
+export default defineConfig({
+  testDir: './e2e',
+  testMatch: '**/chat.spec.ts',
+  workers: 1,
+  timeout: 40_000,
+  expect: { timeout: 6_000 },
+  reporter: 'list',
+  use: { baseURL: url, channel: 'chrome', browserName: 'chromium', trace: 'retain-on-failure' },
+  webServer: {
+    command: 'npm run dev -- --mode showcase --port 4198 --strictPort',
+    url,
+    reuseExistingServer: false,
+  },
+});
