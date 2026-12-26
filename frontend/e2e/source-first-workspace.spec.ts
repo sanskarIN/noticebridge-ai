@@ -10,14 +10,17 @@ for (const width of [320, 768, 1440]) {
     await page.goto('./');
     await expect(page.getByRole('navigation', { name: 'Primary navigation' })
       .getByRole('link', { name: 'Fictional demo' })).toBeVisible();
-    const sample = page.getByRole('region', { name: 'Sample documents' });
-    const sampleFiles = sample.getByRole('listitem');
-    await expect(sampleFiles).toHaveCount(2);
-    await expect(sampleFiles.nth(0)).toContainText('Original notice');
-    await expect(sampleFiles.nth(0)).toContainText('Earlier version');
-    await expect(sampleFiles.nth(1)).toContainText('Revised notice');
-    await expect(sampleFiles.nth(1)).toContainText('Updated version');
-    await expect(sample).toContainText('No uploads or sign-in.');
+    const overview = page.locator('article').filter({
+      has: page.getByRole('heading', { name: 'Application deadline' }),
+    });
+    await expect(overview).toContainText('Original notice');
+    await expect(overview).toContainText('19 December 2026');
+    await expect(overview).toContainText('Revised notice');
+    await expect(overview).toContainText('13 December 2026');
+    const guide = page.getByRole('list', { name: 'What you can do in the demo' });
+    await expect(guide.getByRole('listitem')).toHaveCount(3);
+    await expect(guide).toContainText('Check both PDFs');
+    await expect(page.getByText(/No uploads or sign-in\./)).toBeVisible();
     await expect(page.getByRole('region', { name: 'PDF comparison workspace' })).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width + 1);
     const example = page.getByRole('button', { name: 'Try a fictional notice' });
@@ -56,15 +59,9 @@ test('numbers and unresolved dates stay understandable under the admitted dark p
   await expect(fee.locator('.value-changes')).toContainText('Rs. 500 → Rs. 350');
   const dates = page.locator('.finding').filter({ hasText: '01/02/2027' }).filter({ hasText: '02/01/2027' });
   await expect(dates.locator('.value-changes')).toContainText('Date: Uncertain');
-  await expect(dates.locator('.value-changes')).toContainText('check the source');
-  const disclosure = fee.getByText('How we matched the text', { exact: true });
-  const score = fee.getByText(/similar wording score/);
-  await expect(score).toBeHidden();
-  await disclosure.focus();
-  await page.keyboard.press('Enter');
-  await expect(score).toBeVisible();
-  await page.keyboard.press('Enter');
-  await expect(score).toBeHidden();
+  await expect(dates.locator('.value-changes')).toContainText('syntactic check only');
+  await expect(dates.getByRole('button', { name: 'Compare source pages' })).toBeVisible();
+  await expect(fee.locator('.match-score')).toContainText('text similarity (not confidence)');
   await page.getByText('Appearance', { exact: true }).click();
   await page.getByLabel('Background', { exact: true }).fill('#14212a');
   await page.getByLabel('Text', { exact: true }).fill('#edf4ef');

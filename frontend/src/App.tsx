@@ -76,26 +76,80 @@ function readableFileSize(bytes: number): string {
 const PDF_MAGIC = [0x25, 0x50, 0x44, 0x46, 0x2d] as const;
 const PDF_PREFIX_SCAN_BYTES = 64;
 
-async function assertPdfSignature(file: File, label: string, signal: AbortSignal): Promise<void> {
-  const bytes = new Uint8Array(await file.slice(0, PDF_PREFIX_SCAN_BYTES).arrayBuffer());
+type SourceProblem = 'invalid_header' | 'unreadable';
+type SourceProblems = Record<DocumentRole, SourceProblem | null>;
+const NO_SOURCE_PROBLEMS: SourceProblems = { original: null, revised: null };
+
+function sourceProblemMessage(role: DocumentRole, reason: SourceProblem) {
+  const label = role === 'original' ? 'Original notice' : 'Updated notice';
+  return reason === 'invalid_header'
+    ? `${label} does not contain a valid PDF header. Choose a real PDF file.`
+    : `${label} could not be read in this browser. Select the PDF again or choose another copy.`;
+}
+
+class PdfPreflightFailure extends Error {
+  constructor(readonly problems: SourceProblems) {
+    super(sourceProblemMessage(
+      problems.original ? 'original' : 'revised',
+      problems.original ?? problems.revised ?? 'unreadable',
+    ));
+  }
+}
+
+class ComparisonServiceFailure extends Error {
+  constructor(
+    message: string,
+    readonly status: number | null,
+    readonly retryAfterSeconds: number | null = null,
+  ) {
+    super(message);
+  }
+}
+
+function serviceRecovery(failure: ComparisonServiceFailure): { next: string; retry: boolean } {
+  const { status, retryAfterSeconds } = failure;
+  if (status === null) {
+    return { next: 'Check that the local comparison service is running, then retry with these PDFs.', retry: true };
+  }
+  if (status === 504) {
+    return { next: 'Try smaller PDFs or fewer selected OCR pages, then compare again.', retry: false };
+  }
+  if (status === 503 && retryAfterSeconds !== null) {
+    return { next: 'Keep these PDFs selected and retry once the local service is ready.', retry: true };
+  }
+  if (status >= 500) {
+    return { next: 'Check the local comparison service before trying again. Both PDFs can stay selected.', retry: false };
+  }
+  return { next: 'Check the message, then replace a PDF or adjust your comparison settings before trying again.', retry: false };
+}
+
+async function checkPdfSignature(file: File, signal: AbortSignal): Promise<SourceProblem | null> {
+  let bytes: Uint8Array;
+  try {
+    bytes = new Uint8Array(await file.slice(0, PDF_PREFIX_SCAN_BYTES).arrayBuffer());
+  } catch {
+    signal.throwIfAborted();
+    return 'unreadable';
+  }
   signal.throwIfAborted();
   let offset = 0;
   while (offset < bytes.length && [0x09, 0x0a, 0x0c, 0x0d, 0x20].includes(bytes[offset])) {
     offset += 1;
   }
-  if (!PDF_MAGIC.every((value, index) => bytes[offset + index] === value)) {
-    throw new Error(`${label} does not contain a valid PDF header. Choose a real PDF file.`);
-  }
+  return PDF_MAGIC.every((value, index) => bytes[offset + index] === value) ? null : 'invalid_header';
 }
 
 async function requestComparison(
   original: File, revised: File, options: CompareOptions, signal: AbortSignal,
 ): Promise<Report> {
-  await Promise.all([
-    assertPdfSignature(original, 'Original notice', signal),
-    assertPdfSignature(revised, 'Updated notice', signal),
+  const [originalProblem, revisedProblem] = await Promise.all([
+    checkPdfSignature(original, signal),
+    checkPdfSignature(revised, signal),
   ]);
   signal.throwIfAborted();
+  if (originalProblem || revisedProblem) {
+    throw new PdfPreflightFailure({ original: originalProblem, revised: revisedProblem });
+  }
   const body = new FormData();
   body.append('original', original);
   body.append('revised', revised);
@@ -103,28 +157,41 @@ async function requestComparison(
   body.append('original_ocr_pages', options.ocrPages.original);
   body.append('revised_ocr_pages', options.ocrPages.revised);
   body.append('enable_semantic', String(options.enableSemantic));
-  const response = await fetch('/api/compare', {
-    method: 'POST',
-    body,
-    signal,
-    cache: 'no-store',
-    credentials: 'same-origin',
-    redirect: 'error',
-    referrerPolicy: 'no-referrer',
-  });
+  let response: Response;
+  try {
+    response = await fetch('/api/compare', {
+      method: 'POST',
+      body,
+      signal,
+      cache: 'no-store',
+      credentials: 'same-origin',
+      redirect: 'error',
+      referrerPolicy: 'no-referrer',
+    });
+  } catch {
+    signal.throwIfAborted();
+    throw new ComparisonServiceFailure('Could not reach the comparison service.', null);
+  }
   if (!response.ok) {
     const payload = await response.json().catch(() => null);
     const detail = typeof payload?.detail === 'string'
       ? payload.detail : `Request failed (${response.status})`;
     const retryAfter = response.headers.get('Retry-After');
     const retrySeconds = retryAfter && /^\d{1,4}$/u.test(retryAfter) ? Number(retryAfter) : null;
-    throw new Error(
+    throw new ComparisonServiceFailure(
       response.status === 503 && retrySeconds !== null
         ? `${detail} Retry after ${retrySeconds} second${retrySeconds === 1 ? '' : 's'}.`
         : detail,
+      response.status,
+      response.status === 503 ? retrySeconds : null,
     );
   }
-  return await response.json() as Report;
+  try {
+    return await response.json() as Report;
+  } catch {
+    signal.throwIfAborted();
+    throw new ComparisonServiceFailure('The comparison service did not return a readable report.', 502);
+  }
 }
 
 export default function App() {
@@ -140,6 +207,9 @@ export default function App() {
   });
   const [enableSemantic, setEnableSemantic] = useState(false);
   const [error, setError] = useState('');
+  const [serviceFailure, setServiceFailure] = useState<ComparisonServiceFailure | null>(null);
+  const [sourceProblems, setSourceProblems] = useState<SourceProblems>(NO_SOURCE_PROBLEMS);
+  const compareButtonRef = useRef<HTMLButtonElement>(null);
   const [uploadErrors, setUploadErrors] = useState<Record<DocumentRole, string>>({ original: '', revised: '' });
   const [dragTarget, setDragTarget] = useState<DocumentRole | null>(null);
   const [checked, setChecked] = useState<ReadonlySet<string>>(() => new Set());
@@ -229,6 +299,7 @@ export default function App() {
     setChecked(new Set());
     setPreview(null);
     setError('');
+    setServiceFailure(null);
   }
 
   function cancelComparison() {
@@ -268,6 +339,7 @@ export default function App() {
     // Only accepted changes invalidate findings derived from the selected pair.
     clearComparison();
     setUploadErrors(errors => ({ ...errors, [role]: '' }));
+    setSourceProblems(problems => ({ ...problems, [role]: null }));
     setOcrPages(pages => ({ ...pages, [role]: '' }));
     if (role === 'original') setOriginal(file); else setRevised(file);
   }
@@ -278,6 +350,7 @@ export default function App() {
     // Invalidate the request and review before changing both sources.
     clearComparison();
     setUploadErrors({ original: '', revised: '' });
+    setSourceProblems(problems => ({ original: problems.revised, revised: problems.original }));
     announceSourceChange('Original and updated notices swapped. Run Compare again to review this selection.');
     setOriginal(revised);
     setRevised(original);
@@ -380,7 +453,16 @@ export default function App() {
       }
     } catch (cause) {
       if (controllerRef.current === controller && !controller.signal.aborted) {
-        setError(cause instanceof Error ? cause.message : 'Could not compare documents');
+        if (!retry && source === 'live_upload' && cause instanceof PdfPreflightFailure) {
+          setSourceProblems(cause.problems);
+          if (document.activeElement === compareButtonRef.current) {
+            document.getElementById(cause.problems.original ? 'original' : 'revised')?.focus();
+          }
+        } else if (!retry && source === 'live_upload' && cause instanceof ComparisonServiceFailure) {
+          setServiceFailure(cause);
+        } else {
+          setError(cause instanceof Error ? cause.message : 'Could not compare documents');
+        }
       }
     } finally {
       if (controllerRef.current === controller) {
@@ -390,9 +472,12 @@ export default function App() {
     }
   }
 
+  const blockedBySource = Boolean(sourceProblems.original || sourceProblems.revised);
+  const recovery = serviceFailure && serviceRecovery(serviceFailure);
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!original || !revised || controllerRef.current) return;
+    if (!original || !revised || sourceProblems.original || sourceProblems.revised || controllerRef.current) return;
     void runComparison('live_upload', signal => requestComparison(
       original, revised, { enableOcr, ocrPages, enableSemantic }, signal,
     ));
@@ -412,6 +497,7 @@ export default function App() {
       const fixture = loadShowcase();
       signal.throwIfAborted();
       setUploadErrors({ original: '', revised: '' });
+      setSourceProblems(NO_SOURCE_PROBLEMS);
       setOriginal(fixture.original);
       setRevised(fixture.revised);
       setEnableOcr(false);
@@ -476,7 +562,7 @@ export default function App() {
       {!SHOWCASE_ONLY && <section id="upload-notices" className="workspace" aria-label="PDF comparison workspace">
         <div role="status" aria-label="PDF selection changes" aria-atomic="true">
           {sourceAnnouncement.message && (
-            <p className="upload-readiness" key={sourceAnnouncement.sequence}>{sourceAnnouncement.message}</p>
+            <p className="upload-selection-announcement" key={sourceAnnouncement.sequence}>{sourceAnnouncement.message}</p>
           )}
         </div>
         <div className="section-heading"><h2>{t.comparisonHeading}</h2></div>
@@ -532,8 +618,12 @@ export default function App() {
                       file ? t.replaceFile : t.browseFile}
                   </span>
                   <input id={id} type="file" accept=".pdf,application/pdf"
-                    aria-describedby={`${id}-upload-help${uploadErrors[id] ? ` ${id}-upload-error` : ''}`}
-                    aria-invalid={Boolean(uploadErrors[id]) || undefined} onChange={event => {
+                    aria-describedby={[
+                      id + '-upload-help',
+                      uploadErrors[id] && id + '-upload-error',
+                      sourceProblems[id] && id + '-source-error',
+                    ].filter(Boolean).join(' ')}
+                    aria-invalid={Boolean(uploadErrors[id] || sourceProblems[id]) || undefined} onChange={event => {
                       const selected = event.currentTarget.files?.[0];
                       event.currentTarget.value = '';
                       if (selected) setSource(id, selected);
@@ -541,6 +631,9 @@ export default function App() {
                 </label>
                 {uploadErrors[id] && <p id={`${id}-upload-error`} role="alert" className="error-banner">
                   {uploadErrors[id]}
+                </p>}
+                {sourceProblems[id] && <p id={id + '-source-error'} role="alert" className="error-banner">
+                  {sourceProblemMessage(id, sourceProblems[id])}
                 </p>}
                 <div className="upload-file-toolbar" id={`${id}-upload-help`}>
                   {file ? <>
@@ -585,13 +678,17 @@ export default function App() {
           <div className="upload-footer">
             <div><p>{t.note}</p><p className="upload-readiness" role="status">
               {report && announceComparisonReady ? 'Comparison complete. Findings are available below.'
+                : sourceProblems.original && sourceProblems.revised ? 'Replace both PDFs before comparing.'
+                : sourceProblems.original ? 'Replace the original PDF before comparing.'
+                : sourceProblems.revised ? 'Replace the updated PDF before comparing.'
+                : serviceFailure ? 'Both PDFs are still selected.'
                 : original && revised ? 'Both PDFs selected. Ready to compare.' : original
                 ? 'Next: select the updated notice.' : revised
                   ? 'Next: select the original notice.' : 'Select both PDFs to start.'}
             </p></div>
             <div className="upload-cta">
-              <button type="submit" disabled={!original || !revised} aria-disabled={pending || undefined}
-                className="primary-button">{pending ? t.comparing : t.button}
+              <button type="submit" ref={compareButtonRef} disabled={!original || !revised || blockedBySource} aria-disabled={pending || undefined}
+                className="primary-button">{pending ? t.comparing : recovery?.retry ? 'Retry comparison' : t.button}
                 <span aria-hidden="true">→</span>
               </button>
               {pending && <button type="button" className="cancel-button"
@@ -601,6 +698,11 @@ export default function App() {
           {pending && <p className="comparison-pending" role="status">
             Processing the selected documents. You can cancel without clearing the files.
           </p>}
+          {serviceFailure && recovery && <div role="alert" className="error-banner comparison-recovery">
+            <strong>No comparison report was generated</strong>
+            <p>{serviceFailure.message}</p>
+            <p>{recovery.next}</p>
+          </div>}
           {error && !report && <p role="alert" className="error-banner">{error}</p>}
         </form>
       </section>}
