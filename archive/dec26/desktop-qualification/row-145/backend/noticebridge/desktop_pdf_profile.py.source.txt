@@ -1,0 +1,103 @@
+"""Release-engineering gate for the *existing* reviewed desktop PDF engine."""
+
+import hashlib
+import json
+import platform
+import re
+import stat
+import sys
+
+VERSION = "1.28.2"
+PROFILE = "pymupdf-native-reviewed"
+MAX_RECEIPT = 4096
+MAX_WHEEL = 40 * 1024 * 1024
+WHEELS = {
+    "windows-x64": ("win_amd64", "ebd244918798502d7b4504c90410d1711a4d7675a32584ca30f1bab419ecbffe"),
+    "linux-x64": ("manylinux_2_28_x86_64", "397d6715c1f0df7548a92d0afd8ce370fc48fa47aeefac16be2bc04a16a8227f"),
+    "macos-arm64": ("macosx_11_0_arm64", "7113846b35dbf0a033f088e4f4fb543dabeb4b0b12c112966a1ca1ee2d5eacae"),
+    "macos-x64": ("macosx_10_15_x86_64", "5fc315b425ff1f7afdd1ea2f348205cb19b806767daae7ce4d64115799c2bae1"),
+}
+FIELDS = frozenset({
+    "profile", "target", "source_revision", "frontend_sha256", "wheel", "wheel_sha256",
+    "license_basis", "owner_review_ref",
+})
+LICENSE_BASES = frozenset({"agpl-reviewed-distribution", "artifex-commercial-reviewed"})
+
+
+def host_target():
+    pair = (sys.platform, platform.machine().casefold())
+    target = {
+        ("win32", "amd64"): "windows-x64",
+        ("win32", "x86_64"): "windows-x64",
+        ("linux", "x86_64"): "linux-x64",
+        ("darwin", "arm64"): "macos-arm64",
+        ("darwin", "x86_64"): "macos-x64",
+    }.get(pair)
+    if target is None:
+        raise ValueError("No reviewed live PDF build target for this host")
+    return target
+
+
+def _unique(members):
+    fields = {}
+    for key, value in members:
+        if key in fields:
+            raise ValueError("Duplicate desktop PDF review field")
+        fields[key] = value
+    return fields
+
+
+def _regular_file(path, limit):
+    info = path.lstat()
+    if (not stat.S_ISREG(info.st_mode) or not 0 < info.st_size <= limit
+            or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT):
+        raise ValueError("Expected a bounded regular input file")
+    return info.st_size
+
+
+def _receipt(path):
+    _regular_file(path, MAX_RECEIPT)
+    with path.open("rb") as stream:
+        raw = stream.read(MAX_RECEIPT + 1)
+    if len(raw) > MAX_RECEIPT:
+        raise ValueError("Oversized desktop PDF review record")
+    obj = json.loads(raw, object_pairs_hook=_unique)
+    if not isinstance(obj, dict) or set(obj) != FIELDS or not all(
+        type(value) is str for value in obj.values()
+    ):
+        raise ValueError("Malformed desktop PDF review record")
+    return obj
+
+
+def verify_profile(receipt_path, wheel, *, target, revision, frontend_digest, installed_version):
+    """Check a provided review record; never infer or attest legal authorization."""
+    record = _receipt(receipt_path)
+    if target not in WHEELS or not re.fullmatch(r"[0-9a-f]{40}", revision) or not re.fullmatch(
+        r"[0-9a-f]{64}", frontend_digest,
+    ):
+        raise ValueError("Unrecognized target or build identity")
+    tag, sha = WHEELS[target]
+    filename = f"pymupdf-{VERSION}-cp310-abi3-{tag}.whl"
+    if (record["profile"], record["source_revision"], record["frontend_sha256"],
+            record["target"], record["wheel"], record["wheel_sha256"]) != (
+        PROFILE, revision, frontend_digest, target, filename, sha,
+    ):
+        raise ValueError("The approved PDF profile does not match the native candidate")
+    if (record["license_basis"] not in LICENSE_BASES
+            or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{5,95}", record["owner_review_ref"])):
+        raise ValueError("Explicit owner redistribution review is required")
+    if installed_version != VERSION:
+        raise ValueError("Pinned PyMuPDF is unavailable; no alternative PDF engine is selected")
+    if wheel.name != filename:
+        raise ValueError("Wrong PyMuPDF wheel for the live build")
+    size = _regular_file(wheel, MAX_WHEEL)
+    digest = hashlib.sha256()
+    consumed = 0
+    with wheel.open("rb") as stream:
+        while block := stream.read(256 * 1024):
+            consumed += len(block)
+            if consumed > size:
+                raise ValueError("Wheel changed after inventory")
+            digest.update(block)
+    if consumed != size or digest.hexdigest() != sha:
+        raise ValueError("PyMuPDF wheel bytes do not match the official inventory")

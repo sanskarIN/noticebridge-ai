@@ -1,0 +1,156 @@
+"""Private PDFium coordinate experiment: synthetic fixture only, never live evidence."""
+
+import argparse
+import importlib
+import json
+import math
+from contextlib import closing
+from dataclasses import asdict, dataclass
+
+ROTATIONS = (0, 90, 180, 270)
+MAX_CHARS = 256
+PAGE_WIDTH, PAGE_HEIGHT = 612.0, 792.0
+
+
+class ProbeError(ValueError):
+    """The fixture data or native binding did not meet the research contract."""
+
+
+@dataclass(frozen=True)
+class FixtureObservation:
+    engine: str
+    content: str
+    page: int
+    bbox: tuple[float, float, float, float]
+    page_width: float
+    page_height: float
+    page_rotation: int
+    coordinate_space: str = "unrotated top-left, synthetic PDF points"
+    can_compare: bool = False
+
+
+def fixture(fee: int, rotation: int) -> tuple[bytes, str]:
+    if type(fee) is not int or not 1000 <= fee <= 9999 or rotation not in ROTATIONS:
+        raise ProbeError("Choose a generated fee and supported page rotation")
+    line = f"Application fee: Rs. {fee}"
+    stream = f"BT /F1 16 Tf 60 730 Td ({line}) Tj ET\n".encode("ascii")
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
+        + f"/Rotate {rotation} ".encode("ascii")
+        + b"/Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+        f"<< /Length {len(stream)} >>\nstream\n".encode("ascii") + stream + b"endstream",
+    ]
+    pdf = bytearray(b"%PDF-1.4\n")
+    offsets = [0]
+    for n, data in enumerate(objects, 1):
+        offsets.append(len(pdf))
+        pdf.extend(f"{n} 0 obj\n".encode("ascii") + data + b"\nendobj\n")
+    start = len(pdf)
+    pdf.extend(b"xref\n0 6\n0000000000 65535 f \n")
+    for offset in offsets[1:]:
+        pdf.extend(f"{offset:010d} 00000 n \n".encode("ascii"))
+    pdf.extend(f"trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n{start}\n%%EOF\n".encode("ascii"))
+    return bytes(pdf), line
+
+
+def _normalize_rect(raw):
+    left, bottom, right, top = raw
+    if not all(math.isfinite(x) for x in raw) or not (
+        0 <= left < right <= PAGE_WIDTH and 0 <= bottom < top <= PAGE_HEIGHT
+    ):
+        raise ProbeError("Malformed or unbounded per-character geometry")
+    # NoticeBridge source cites unrotated top-left coordinates. The browser
+    # applies page_rotation separately when projecting an evidence rectangle.
+    return left, PAGE_HEIGHT - top, right, PAGE_HEIGHT - bottom
+
+
+def _chars(textpage, raw):
+    count = textpage.count_chars()
+    if not 1 <= count <= MAX_CHARS:
+        raise ProbeError("Empty, unavailable or oversized character stream")
+    result = []
+    rectangles = []
+    previous_left = -1.0
+    for i in range(count):
+        code = raw.FPDFText_GetUnicode(textpage, i)
+        generated = raw.FPDFText_IsGenerated(textpage, i)
+        if generated == 1 and code in (10, 13):
+            # Only generated trailing newlines are harmless for this one-line fixture.
+            result.append(chr(code))
+            continue
+        if generated != 0 or not 32 <= code < 127:
+            raise ProbeError("Synthetic fixture requires directly mapped ASCII characters")
+        if result and result[-1] in ("\n", "\r"):
+            raise ProbeError("Unexpected multi-line text stream")
+        result.append(chr(code))
+        if code == 32:
+            continue
+        angle = raw.FPDFText_GetCharAngle(textpage, i)
+        if not math.isfinite(angle) or abs(angle) > 0.0001:
+            raise ProbeError("Transformed glyph geometry is not qualified")
+        rect = _normalize_rect(textpage.get_charbox(i))
+        if rect[0] < previous_left:
+            raise ProbeError("Reordered or multi-column text is not qualified")
+        previous_left = rect[0]
+        rectangles.append(rect)
+    if not rectangles:
+        raise ProbeError("Missing character geometry")
+    bounds = (min(r[0] for r in rectangles), min(r[1] for r in rectangles),
+              max(r[2] for r in rectangles), max(r[3] for r in rectangles))
+    return "".join(result).rstrip("\r\n"), bounds
+
+
+def observe(fee=1201, rotation=0, *, engine=None):
+    pdf, expected = fixture(fee, rotation)
+    try:
+        mod = engine if engine is not None else importlib.import_module("pypdfium2")
+    except (ImportError, OSError) as exc:
+        raise ProbeError("An already-installed reviewed pypdfium2 build is required") from exc
+    try:
+        raw = mod.raw
+        with closing(mod.PdfDocument(pdf)) as document:
+            if len(document) != 1:
+                raise ProbeError("Synthetic fixture page count mismatch")
+            with closing(document[0]) as page:
+                if tuple(page.get_bbox()) != (0, 0, PAGE_WIDTH, PAGE_HEIGHT):
+                    raise ProbeError("Unexpected synthetic page bounds")
+                if page.get_rotation() != rotation:
+                    raise ProbeError("Unexpected synthetic page rotation")
+                # Only a single native text object is expected. No table layout,
+                # images, nested form transforms, clipping, annotation or OCR guarantee.
+                it = iter(page.get_objects(max_depth=0))
+                obj = next(it, None)
+                if obj is None or obj.type != raw.FPDF_PAGEOBJ_TEXT or next(it, None) is not None:
+                    raise ProbeError("Only one fixture text object is qualified")
+                with closing(page.get_textpage()) as textpage:
+                    content, bounds = _chars(textpage, raw)
+    except ProbeError:
+        raise
+    except (AttributeError, RuntimeError, OSError, ValueError) as exc:
+        raise ProbeError("Native fixture inspection failed") from exc
+    if content != expected:
+        raise ProbeError("Native text did not reproduce the exact generated fee")
+    # Independently authored wide bounds based on x=60, baseline y=730, Helvetica 16.
+    x0, y0, x1, y1 = bounds
+    if not (56 <= x0 <= 67 and 44 <= y0 < y1 <= 68 and 175 <= x1 <= 260):
+        raise ProbeError("Text geometry disagrees with the generated fixture anchor")
+    width, height = (PAGE_HEIGHT, PAGE_WIDTH) if rotation in (90, 270) else (PAGE_WIDTH, PAGE_HEIGHT)
+    return FixtureObservation("pypdfium2/PDFium", content, 1, bounds, width, height, rotation)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--rotation", choices=ROTATIONS, type=int, default=0)
+    config = parser.parse_args()
+    try:
+        record = observe(rotation=config.rotation)
+    except ProbeError as exc:
+        parser.exit(2, f"PDFium synthetic probe unavailable: {exc}\n")
+    print(json.dumps(asdict(record), sort_keys=True))
+
+
+if __name__ == "__main__":
+    main()

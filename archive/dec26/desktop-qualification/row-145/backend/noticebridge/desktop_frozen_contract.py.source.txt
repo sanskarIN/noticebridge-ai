@@ -1,0 +1,45 @@
+"""Command/environment contract shared by frozen launcher and PDF supervisor."""
+
+import os
+import sys
+from pathlib import Path
+
+WORKER_FLAG = "--noticebridge-internal-pdf-worker"
+FROZEN_NATIVE_ARGS = (WORKER_FLAG, "--native")
+FROZEN_ENV_KEYS = frozenset({"SYSTEMROOT", "WINDIR", "LANG", "LC_ALL", "LC_CTYPE",
+                             "TMPDIR", "TMP", "TEMP"})
+REGISTERED_ROOT: Path | None = None
+
+
+def frozen_root() -> Path:
+    if not getattr(sys, "frozen", False):
+        raise ValueError("The live frozen entry requires an installed desktop bundle")
+    raw = getattr(sys, "_MEIPASS", None)
+    if not isinstance(raw, str) or not Path(raw).is_absolute():
+        raise ValueError("Missing frozen distribution root")
+    root = Path(raw).resolve(strict=True)
+    if not root.is_dir():
+        raise ValueError("Missing frozen distribution root")
+    return root
+
+
+def register_frozen_desktop() -> None:
+    global REGISTERED_ROOT
+    REGISTERED_ROOT = frozen_root()
+
+
+def worker_launch(*, ocr, semantic, source_env):
+    """Return argv and Popen overrides; never fall back if the frozen lane is invalid."""
+    if not getattr(sys, "frozen", False):
+        return [sys.executable, "-m", "noticebridge.worker_entry",
+                "--ocr" if ocr else "--native"], {"env": source_env}
+    root = frozen_root()
+    if REGISTERED_ROOT != root or ocr or semantic or not Path(sys.executable).is_absolute():
+        raise ValueError("Frozen desktop worker is unavailable in this mode")
+    # One-dir only. Avoid importing files from CWD or inheriting caller-controlled
+    # Python, dynamic-library, Tesseract, model, browser, app-session or secret data.
+    env = {key: os.environ[key] for key in FROZEN_ENV_KEYS if key in os.environ}
+    # The loader should use exactly its installed one-dir runtime, not a stale
+    # PyInstaller parent environment belonging to another program instance.
+    env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
+    return [sys.executable, *FROZEN_NATIVE_ARGS], {"cwd": str(root), "env": env}

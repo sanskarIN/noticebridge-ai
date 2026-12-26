@@ -1,0 +1,126 @@
+"""Mocked binding contract tests, not a real PDFium extraction result."""
+
+import re
+import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
+
+import pdfium_fixture_probe as probe
+
+
+class FakeEngine:
+    """Produces synthetic API observations. A true PDFium wheel is not required."""
+
+    def __init__(self, obstacle=None):
+        self.closed = []
+        self.obstacle = obstacle
+        self.raw = SimpleNamespace(
+            FPDF_PAGEOBJ_TEXT=1,
+            FPDFText_GetUnicode=lambda obj, index: ord(obj.line[index]),
+            FPDFText_IsGenerated=lambda obj, index: int(obj.line[index] in "\r\n"),
+            FPDFText_GetCharAngle=lambda _obj, i: (0.25 if obstacle == "angle" and i == 0 else 0.0),
+        )
+
+    def PdfDocument(self, pdf):
+        doc = self
+        rotation = int(re.search(rb"/Rotate ([0-9]+)", pdf)[1])
+        line = re.search(rb"\((Application fee: Rs\. [0-9]{4})\)", pdf)[1].decode()
+        if self.obstacle == "stale":
+            line = line[:-1] + "9"
+        if self.obstacle == "multiple":
+            line = line[:13] + "\r\n" + line[13:]
+
+        class Text:
+            def __init__(self):
+                self.line = line + "\r\n"
+
+            def count_chars(self):
+                return 0 if doc.obstacle == "empty" else len(self.line)
+
+            def get_charbox(self, i):
+                x = 60 + 5.5 * i
+                if doc.obstacle == "reorder" and i == 4:
+                    x = 60
+                if doc.obstacle == "nan" and i == 0:
+                    x = float("nan")
+                return x, 730, x + 4, 742
+
+            def close(self):
+                doc.closed.append("text")
+
+        class Page:
+            def get_bbox(self):
+                return (10, 0, 612, 792) if doc.obstacle == "crop" else (0, 0, 612, 792)
+
+            def get_rotation(self):
+                return 13 if doc.obstacle == "rotation" else rotation
+
+            def get_objects(self, *, max_depth):
+                yield SimpleNamespace(type=1)
+                if doc.obstacle in ("image", "table"):
+                    yield SimpleNamespace(type=3 if doc.obstacle == "image" else 1)
+
+            def get_textpage(self):
+                return Text()
+
+            def close(self):
+                doc.closed.append("page")
+
+        class Document:
+            def __len__(self):
+                return 1
+
+            def __getitem__(self, index):
+                return Page()
+
+            def close(self):
+                doc.closed.append("document")
+
+        return Document()
+
+
+class PdfiumProbeControls(unittest.TestCase):
+    def test_fresh_synthetic_original_and_revised_geometry_across_rotations(self):
+        for fee in (1357, 2468):
+            for rotation in probe.ROTATIONS:
+                with self.subTest(fee=fee, rotation=rotation):
+                    engine = FakeEngine()
+                    observed = probe.observe(fee, rotation, engine=engine)
+                    self.assertEqual(observed.content, f"Application fee: Rs. {fee}")
+                    self.assertEqual(observed.bbox, (60.0, 50.0, 196.0, 62.0))
+                    self.assertEqual(observed.page_rotation, rotation)
+                    self.assertEqual((observed.page_width, observed.page_height),
+                                     (792, 612) if rotation in (90, 270) else (612, 792))
+                    self.assertEqual(engine.closed, ["text", "page", "document"])
+                    self.assertFalse(observed.can_compare)
+
+    def test_missing_installation_fails_closed(self):
+        with patch.object(probe.importlib, "import_module", side_effect=ModuleNotFoundError):
+            with self.assertRaisesRegex(probe.ProbeError, "already-installed"):
+                probe.observe()
+
+    def test_table_image_and_complex_page_geometry_never_admitted(self):
+        for mode in ("image", "table", "crop", "rotation"):
+            with self.subTest(mode=mode):
+                engine = FakeEngine(mode)
+                with self.assertRaises(probe.ProbeError):
+                    probe.observe(engine=engine)
+                self.assertEqual(engine.closed, ["page", "document"])
+
+    def test_stale_empty_inconsistent_and_transformed_text_never_admitted(self):
+        for mode in ("stale", "empty", "multiple", "angle", "reorder", "nan"):
+            with self.subTest(mode=mode):
+                engine = FakeEngine(mode)
+                with self.assertRaises(probe.ProbeError):
+                    probe.observe(engine=engine)
+                self.assertEqual(engine.closed, ["text", "page", "document"])
+
+    def test_fixture_xref_offsets_match_serialized_objects(self):
+        pdf, _ = probe.fixture(3617, 180)
+        at = int(pdf.split(b"startxref\n")[1].splitlines()[0])
+        for index, row in enumerate(pdf[at:].splitlines()[3:8], 1):
+            self.assertTrue(pdf[int(row[:10]):].startswith(f"{index} 0 obj\n".encode()))
+
+
+if __name__ == "__main__":
+    unittest.main()

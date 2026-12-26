@@ -1,0 +1,72 @@
+import hashlib
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from noticebridge import desktop_pdf_profile as profile
+
+
+class DesktopPdfReviewTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        self.wheel = root / "pymupdf-1.28.2-cp310-abi3-win_amd64.whl"
+        self.wheel.write_bytes(b"synthetic test bytes, not a wheel")
+        self.review = root / "review.json"
+        self.data = dict(profile=profile.PROFILE, target="windows-x64", source_revision="1" * 40,
+                         frontend_sha256="2" * 64, wheel=self.wheel.name,
+                         wheel_sha256=hashlib.sha256(self.wheel.read_bytes()).hexdigest(),
+                         license_basis="agpl-reviewed-distribution", owner_review_ref="TEST-DECISION-1")
+        self.options = dict(target=self.data["target"], revision=self.data["source_revision"],
+                            frontend_digest=self.data["frontend_sha256"],
+                            installed_version="1.28.2")
+        pinned = patch.dict(profile.WHEELS, {
+            "windows-x64": ("win_amd64", self.data["wheel_sha256"]),
+        })
+        pinned.start()
+        self.addCleanup(pinned.stop)
+
+    def verify(self, data=None, **changes):
+        self.review.write_text(json.dumps(self.data if data is None else data), encoding="utf-8")
+        profile.verify_profile(self.review, self.wheel, **{**self.options, **changes})
+
+    def test_exact_fixture_inputs_can_enter_private_build(self):
+        self.verify()
+
+    def test_owner_review_is_mandatory_and_not_inferred(self):
+        for key, value in [("license_basis", ""), ("owner_review_ref", "TBD")]:
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, "Explicit owner"):
+                self.verify(self.data | {key: value})
+        with self.assertRaisesRegex(ValueError, "Malformed"):
+            self.verify({k: v for k, v in self.data.items() if k != "license_basis"})
+
+    def test_wrong_source_digest_target_or_engine_rejected(self):
+        for kwargs in [dict(revision="a" * 40), dict(frontend_digest="a" * 64),
+                       dict(target="macos-arm64")]:
+            with self.subTest(kwargs=kwargs), self.assertRaisesRegex(ValueError, "does not match"):
+                self.verify(**kwargs)
+        with self.assertRaisesRegex(ValueError, "no alternative"):
+            self.verify(installed_version="7.4.2")
+        with self.assertRaisesRegex(ValueError, "does not match"):
+            self.verify(self.data | {"profile": "pypdf-fallback"})
+
+    def test_fixture_pin_detects_tampering(self):
+        self.verify()
+        self.wheel.write_bytes(b"tampered")
+        with self.assertRaisesRegex(ValueError, "official inventory"):
+            self.verify()
+
+    def test_oversized_or_ambiguous_receipt_never_admitted(self):
+        self.review.write_bytes(b"x" * (profile.MAX_RECEIPT + 1))
+        with self.assertRaisesRegex(ValueError, "bounded"):
+            profile.verify_profile(self.review, self.wheel, **self.options)
+        self.review.write_text('{"profile":"first","profile":"second"}', encoding="ascii")
+        with self.assertRaisesRegex(ValueError, "Duplicate"):
+            profile.verify_profile(self.review, self.wheel, **self.options)
+
+
+if __name__ == "__main__":
+    unittest.main()

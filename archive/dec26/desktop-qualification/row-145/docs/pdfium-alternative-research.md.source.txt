@@ -1,0 +1,57 @@
+# PDFium alternative: private geometry experiment
+
+The exact live source parent `f0a67f1e799d2427b9ec14ad70fdf36ba1b3722e` still
+uses PyMuPDF. No PDFium fallback exists in the API, model, native worker or private
+freeze recipe. No dependency or license was changed. Default Windows qualification
+Python had no pypdfium2 import spec or package metadata in this run; no packages or
+native libraries were downloaded, installed, loaded or built. This is not license
+clearance, a substitute for a reviewed engine, or proof of actual PDFium parity.
+
+## Why it is promising
+
+- [pypdfium2 upstream licensing](https://pypdfium2.readthedocs.io/en/stable/readme.html#licensing)
+  names Apache-2.0 OR BSD-3-Clause for binding code and CC BY 4.0 for its docs/examples.
+  The [PDFium upstream license](https://pdfium.googlesource.com/pdfium/+/refs/heads/main/LICENSE)
+  begins with BSD-style terms and includes additional material. Actual frozen binary
+  redistribution depends on the exact `BUILD_LICENSES`/wheel notices, build options,
+  fonts, native linked components and any bundled libraries; upstream explicitly warns
+  exact configuration may matter, including libgcc. The [PDFium third-party tree](https://pdfium.googlesource.com/pdfium/+/refs/heads/main/third_party/)
+  helps scope that audit but does not establish exact wheel composition. Review
+  per-OS wheel digest, provenance, signed-off notices, linked libs, optional features,
+  SBOM and advisories before adding pins.
+- [PDFium’s public text API](https://pdfium.googlesource.com/pdfium/+/refs/heads/main/public/fpdf_text.h)
+  exposes raw character indices, Unicode, angle and geometry. The
+  [binding docs](https://pypdfium2.readthedocs.io/en/stable/python_api.html)
+  explain that char boxes are PDF canvas coordinates and raw/text index spaces may
+  differ. The probe keeps Unicode and boxes on the same raw index rather than
+  treating a returned text rope as a one-to-one sequence of characters.
+
+## Runnable synthetic experiment
+
+`python tools/pdfium-qualification/pdfium_fixture_probe.py --rotation 0`
+(also 90, 180 and 270) accepts no outside PDF or arbitrary path. With an already
+installed, reviewed native library, it attempts to validate one generated
+Helvetica line at the known PDF baseline, canonicalizes bottom-left glyph boxes
+into unrotated top-left coordinates, and records the display rotation and size.
+It rejects unavailable bindings, a stale text result, unsupported glyph/box
+geometry and extra objects (including images, tables or nested forms). Output
+always says `can_compare: false`; it is not a NoticeBridge finding or citation.
+Its Windows tests simulate API observations against newly generated original and
+revised fees, independent expected rectangles and all four rotation metadata
+cases, plus negative controls. Do not present those as native extraction tests.
+Actual rotated-page char angles and boxes may differ by native build; record any
+rejections honestly and do not silently normalize disagreements.
+
+## Next handoff
+
+1. With approval, choose exact upstream wheel(s) per OS and isolate the reviewed
+   environment. Run the no-user-data probe plus independent raster overlays and
+   compare against known coordinates and current PyMuPDF, not solely strings.
+2. Before a real opt-in engine can generate evidence, validate crop/media origin,
+   inherited boxes and UserUnit, fonts/ligatures/RTL/Bidi, vertical text, text
+   object transforms, annotations, exact literal text replay and repeated text.
+3. Independently test image/scan coverage (not just page object count), native
+   table/row and multi-column grouping, anchor refusal, parse quotas, worker
+   lifecycle and optional PDFium scripting/forms disabled. Separate decoder
+   availability from geometry qualification. No package promotion until the
+   entire report contract holds or a clearly limited product variant is approved.

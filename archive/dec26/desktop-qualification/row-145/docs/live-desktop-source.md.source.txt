@@ -1,0 +1,35 @@
+# Live desktop source candidate
+
+This is separate from the qualified fictional native showcase and does not build or
+publish any installer. On a test machine with already-reviewed dependencies, use
+`npm run build:desktop` in frontend, then
+`python -m noticebridge.desktop --frontend-dist ABSOLUTE_PATH_TO_DIST_DESKTOP` with
+the backend installed. Use a trusted, immutable-in-use build directory, non-admin
+account and no tunneling. Press Ctrl+C to stop. This is a development/source launcher,
+not a signed frozen distribution. Existing web, development, and showcase modes keep
+their existing entrypoints.
+
+The loopback socket stays open from allocation to service startup. Only its exact
+Host is allowed; the comparison API requires both the exact Origin and an independent
+unpredictable per-launch credential sent on a custom header. Browser launch uses a
+fragment rather than a URL path, query, or cookie. The desktop frontend erases that
+fragment and retains the credential in the tab's per-origin session storage (with
+memory fallback); cookies are not shared between local ports. No documents, credentials,
+or fixture data are written by the launcher itself. The backend can still spool
+temporary request/worker data as documented. The local system browser and OS may see
+the launch URL transiently; hostile same-user process/browser state is out of scope.
+Access logs and proxy headers are disabled. The static root is allowlisted, and API
+schema/docs, extra endpoints and websockets are not exposed. OCR and semantic requests
+are rejected before worker dispatch; the live upload controls do not advertise them.
+
+For automated HTTP acceptance with this authenticated launcher, pass
+`--session-stdin` to `tools/desktop-qualification/runtime_acceptance.py` and
+hand off the launch credential from the isolated test browser through a private
+non-interactive pipe. Do not put it in command arguments, output, or saved files.
+
+The core worker still requires the source Python subprocess dispatch. For a native
+install, implement and qualify an explicit frozen child entry before advertising
+reliable uploads. Verify browser launch/fragment removal in Chromium, Edge, Firefox
+and Safari as applicable; PDF preview, downloads, navigation and the complete real
+two-PDF path must pass in an exact bundled build. Validate no outbound network,
+clean temp/error/restart behavior, installer signatures and licenses separately.
