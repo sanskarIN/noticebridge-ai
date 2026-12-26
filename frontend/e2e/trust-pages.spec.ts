@@ -5,7 +5,11 @@ test('trust pages navigate within the app base and explain distinct data paths',
   await page.goto('./');
   const root = new URL('./', page.url());
   const footer = page.getByRole('contentinfo');
-  await footer.getByRole('link', { name: 'About', exact: true }).click();
+  const about = footer.getByRole('link', { name: 'About', exact: true });
+  await expect(about).not.toHaveAttribute('target', '_blank');
+  await expect(footer.getByRole('link', { name: 'Privacy & Data Handling', exact: true }))
+    .not.toHaveAttribute('target', '_blank');
+  await about.click();
   await expect(page).toHaveURL(new URL('about.html', root).href);
   await expect(page.getByRole('heading', { name: 'About NoticeBridge AI', level: 1 })).toBeVisible();
   const skip = page.getByRole('link', { name: 'Skip to content' });
