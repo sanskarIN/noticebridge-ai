@@ -201,7 +201,7 @@ export default function App() {
     return () => {
       document.removeEventListener('keydown', onPreviewKeyDown);
       document.body.style.overflow = previousOverflow;
-      previousFocus?.focus();
+      if (previousFocus?.isConnected && document.activeElement === document.body) previousFocus.focus();
     };
   }, [activePreview]);
 
@@ -258,13 +258,17 @@ export default function App() {
   }
 
   function openSource(...sources: [CoveragePage | Evidence] | [Evidence, Evidence]) {
+    const active = document.activeElement;
+    openSourceFrom(active instanceof HTMLElement ? active : null, ...sources);
+  }
+
+  function openSourceFrom(opener: HTMLElement | null, ...sources: [CoveragePage | Evidence] | [Evidence, Evidence]) {
     const selected = sources.flatMap(source => {
       const file = source.document_id === 'original' ? original : revised;
       return file ? [{ file, source }] : [];
     });
     if (selected.length !== sources.length) return;
-    previewReturnFocusRef.current = document.activeElement instanceof HTMLElement ?
-      document.activeElement : null;
+    previewReturnFocusRef.current = opener;
     setPreview(selected.map(({ file, source }) => ({
       url: URL.createObjectURL(file), file, source,
       evidence: 'bbox' in source ? source : undefined,
@@ -599,7 +603,7 @@ export default function App() {
         </p>}
         {report.findings.length > 0 && <ReviewFindings
           report={report} checked={checked} onCheck={setReviewed} onOpen={openSource}
-          onCompareSources={openSource}
+          onCompareSources={openSourceFrom}
         />}
         <div id="review-source-coverage" tabIndex={-1} className="review-source-coverage">
           <CoverageReview key={`coverage-${coverageKey}`} report={report} busy={pending} error={error}
