@@ -10,7 +10,7 @@ test('uploaded PDF deadlines keep applicable page context in the UI and export',
     revised: ['Application deadline: 17 February 2027.', condition, 'The cycling club meets after class.'],
   };
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/');
+  await page.goto('/?view=compare');
   for (const role of ['original', 'revised'] as const) {
     await page.locator('#' + role).setInputFiles({
       name: 'deadline-' + role + '.pdf', mimeType: 'application/pdf', buffer: feePdf(fixture, role),

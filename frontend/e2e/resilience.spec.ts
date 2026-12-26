@@ -22,7 +22,7 @@ test('busy comparison reports retry guidance without clearing selected PDFs', as
     });
   });
 
-  await page.goto('/');
+  await page.goto('/?view=compare');
   await uploadPair(page);
   await page.getByRole('button', { name: /Compare documents/ }).click();
 
@@ -97,7 +97,7 @@ test('result metrics expose source-backed structured impact count', async ({ pag
     });
   });
 
-  await page.goto('/');
+  await page.goto('/?view=compare');
   await uploadPair(page);
   await page.getByRole('button', { name: /Compare documents/ }).click();
 

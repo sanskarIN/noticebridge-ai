@@ -8,7 +8,7 @@ const originalPdf = Buffer.from('JVBERi0xLjcKJcK1wrYKCjEgMCBvYmoKPDwvVHlwZS9DYXR
 const revisedPdf = Buffer.from('JVBERi0xLjcKJcK1wrYKCjEgMCBvYmoKPDwvVHlwZS9DYXRhbG9nL1BhZ2VzIDIgMCBSPj4KZW5kb2JqCgoyIDAgb2JqCjw8L1R5cGUvUGFnZXMvQ291bnQgMS9LaWRzWzQgMCBSXT4+CmVuZG9iagoKMyAwIG9iago8PC9Gb250PDwvaGVsdiA1IDAgUj4+Pj4KZW5kb2JqCgo0IDAgb2JqCjw8L1R5cGUvUGFnZS9NZWRpYUJveFswIDAgNjEwIDgwMF0vUm90YXRlIDAvUmVzb3VyY2VzIDMgMCBSL1BhcmVudCAyIDAgUi9Db250ZW50c1s2IDAgUl0+PgplbmRvYmoKCjUgMCBvYmoKPDwvVHlwZS9Gb250L1N1YnR5cGUvVHlwZTEvQmFzZUZvbnQvSGVsdmV0aWNhL0VuY29kaW5nL1dpbkFuc2lFbmNvZGluZz4+CmVuZG9iagoKNiAwIG9iago8PC9MZW5ndGggMTA5L0ZpbHRlci9GbGF0ZURlY29kZT4+CnN0cmVhbQp42hWJOwoCQRBE8z5F38D+zFQjiIGwiZnQ2bKB6CwGGph4fnsoXhXUoy9dkpSlogzhUOH80OE13j9WcO68npqGhOCBIxwarXbHMEFDh1ZPM9D9buLqzaRN48UThh5Wv/kE5y2vtCTd6A+uTxtyCmVuZHN0cmVhbQplbmRvYmoKCnhyZWYKMCA3CjAwMDAwMDAwMDAgNjU1MzUgZiAKMDAwMDAwMDAxNiAwMDAwMCBuIAowMDAwMDAwMDYyIDAwMDAwIG4gCjAwMDAwMDAxMTQgMDAwMDAgbiAKMDAwMDAwMDE1NSAwMDAwMCBuIAowMDAwMDAwMjYyIDAwMDAwIG4gCjAwMDAwMDAzNTEgMDAwMDAgbiAKCnRyYWlsZXIKPDwvU2l6ZSA3L1Jvb3QgMSAwIFIvSURbPEMyQTk0MEMyQjAxMDREQzJBNDBFQzJBN0MyQTlDMzkzPjw2ODYzRjgyNDg2RjI0NzY1ODE0Q0Q3NDZFRDM3OEJERT5dPj4Kc3RhcnR4cmVmCjUyOQolJUVPRgo=', 'base64');
 
 async function addSources(page: import('@playwright/test').Page) {
-  await page.goto('/');
+  await page.goto('/?view=compare');
   await page.locator('#original').setInputFiles({
     name: 'original.pdf', mimeType: 'application/pdf', buffer: originalPdf,
   });
@@ -19,7 +19,7 @@ async function addSources(page: import('@playwright/test').Page) {
 
 test('desktop rail opens the real comparison setup without creating a conversation', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto('/');
+  await page.goto('/?view=compare');
   const nav = page.getByRole('navigation', { name: 'Primary navigation' });
   const compare = nav.getByRole('link', { name: 'Compare PDFs' });
   await expect(nav.getByRole('link', { name: 'Fictional demo' })).toHaveAttribute('href', '#open-fictional-example');
@@ -111,7 +111,7 @@ test('reveals evidence low on a PDF page and bounds the high-resolution canvas',
   });
   try {
     const page = await context.newPage();
-    await page.goto('/');
+    await page.goto('/?view=compare');
     await page.locator('#original').setInputFiles({
       name: 'wide-original.pdf', mimeType: 'application/pdf', buffer: widePagePdf(13, 140),
     });
@@ -290,7 +290,7 @@ for (const setting of [
 ]) {
   test('source highlight follows rotation ' + setting.rotation +
     ' crop ' + setting.crop + ' user unit ' + setting.unit, async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/?view=compare');
     await page.locator('#original').setInputFiles({
       name: 'geometry-original.pdf', mimeType: 'application/pdf',
       buffer: geometryPdf(13, setting.rotation, setting.crop, setting.unit),
@@ -542,7 +542,7 @@ async function compareReviewFixture(
   page: import('@playwright/test').Page,
   original: ReviewFixtureLine[][], revised: ReviewFixtureLine[][],
 ) {
-  await page.goto('/');
+  await page.goto('/?view=compare');
   for (const [role, pages] of [['original', original], ['revised', revised]] as const) {
     await page.locator(`#${role}`).setInputFiles({
       name: `${role}-review.pdf`, mimeType: 'application/pdf', buffer: reviewFixture(pages),
@@ -710,7 +710,7 @@ test('retries selected OCR pages explicitly and preserves the previous report af
 
 test('counts previous OCR choices against the page limit and preserves them in the rerun', async ({ page }) => {
   const pages = [['Application deadline: 13 December 2026'], ...Array.from({ length: 13 }, () => [])];
-  await page.goto('/');
+  await page.goto('/?view=compare');
   for (const [role, buffer] of [['original', reviewFixture(pages)], ['revised', revisedPdf]] as const) {
     await page.locator(`#${role}`).setInputFiles({ name: `${role}.pdf`, mimeType: 'application/pdf', buffer });
   }
@@ -962,7 +962,7 @@ test('page-specific OCR reports a coverage gap when a selected page exceeds the 
 });
 
 test('runs the fictional demo through the live API and prioritizes the earlier deadline', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/?view=compare');
   const responseReady = page.waitForResponse(response =>
     response.url().endsWith('/api/compare') && response.request().method() === 'POST',
   );
@@ -1322,7 +1322,7 @@ test('revision table review panel stays inside the mobile viewport', async ({ pa
 });
 
 test('comparison workflow tracks selected PDFs and prevents exporting stale evidence after removal', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/?view=compare');
   const steps = page.getByRole('list', { name: 'Comparison workflow' });
   await expect(steps.locator('[aria-current="step"]')).toContainText('Choose PDFs');
   await expect(page.getByRole('button', { name: /Compare documents/ })).toBeDisabled();
@@ -1399,7 +1399,7 @@ test('cancel comparison keeps selected files and ignores a late request result',
 
 test('narrow workspace retains keyboard skip navigation and readable upload controls', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 });
-  await page.goto('/');
+  await page.goto('/?view=compare');
   await page.keyboard.press('Tab');
   await expect(page.getByRole('link', { name: 'Skip to main content' })).toBeFocused();
   await page.keyboard.press('Enter');
@@ -1411,7 +1411,7 @@ test('narrow workspace retains keyboard skip navigation and readable upload cont
 });
 
 test('empty and incorrectly named PDFs fail early without submitting to the backend', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/?view=compare');
   await page.locator('#original').setInputFiles({
     name: 'empty.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(0),
   });

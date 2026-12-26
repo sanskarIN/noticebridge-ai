@@ -229,7 +229,7 @@ export default function BatchReview() {
     <header className="topbar">
       <div className="brand"><span className="brand-mark">N<span>↗</span></span><span>NoticeBridge <b>AI</b></span></div>
       <nav className="top-links" aria-label="Primary navigation">
-        <a href="?">Return to comparison</a>
+        <a href={import.meta.env.MODE === 'showcase' ? '?' : '?view=compare'}>Return to comparison</a>
         <a href="?view=batch" aria-current="page">Batch review</a>
         <a className="repo-link" href="https://github.com/sanskarIN/noticebridge-ai">View source code</a>
         {theme.control}

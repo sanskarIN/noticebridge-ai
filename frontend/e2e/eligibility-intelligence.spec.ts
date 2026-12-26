@@ -113,7 +113,7 @@ test('renders structured qualification and experience intelligence with evidence
     });
   });
 
-  await page.goto('/');
+  await page.goto('/?view=compare');
   await page.locator('#original').setInputFiles({
     name: 'old.pdf', mimeType: 'application/pdf', buffer: placeholderPdf,
   });

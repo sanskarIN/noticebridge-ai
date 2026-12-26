@@ -13,7 +13,7 @@ async function compareOriginalPair(page: Page) {
     if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/compare') requests += 1;
   });
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/');
+  await page.goto('/?view=compare');
   for (const role of ['original', 'revised'] as const) {
     await page.locator('#' + role).setInputFiles({
       name: `kept-${role}.pdf`, mimeType: 'application/pdf', buffer: feePdf(fixture, role),

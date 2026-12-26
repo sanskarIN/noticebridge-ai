@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 test('report miss hands off to opt-in embedded PDF text search for an unchanged detail', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 760 });
-  await page.goto('/');
+  await page.goto('/?view=compare');
   await page.getByRole('button', { name: 'Try a fictional notice' }).click();
   await expect(page.getByRole('heading', { name: 'Ask about this comparison' })).toBeVisible();
   // Live mode may request the initial comparison. The follow-up must stay local.
@@ -24,6 +24,7 @@ test('report miss hands off to opt-in embedded PDF text search for an unchanged 
   await expect(findings.getByRole('button', { name: 'Open cited PDF page' })).toHaveCount(0);
   const handoff = findings.getByRole('link', { name: 'Search the PDFs' });
   await expect(handoff).toBeVisible();
+  await expect(findings).toContainText('This answer does not tell you whether the detail is missing from the notices.');
   await expect(findings).toContainText('This searches selectable text only, not images or scans.');
   const textInput = page.getByLabel('Question about printed PDF text');
   await expect(textInput).toHaveCount(0);
@@ -47,7 +48,7 @@ test('report miss hands off to opt-in embedded PDF text search for an unchanged 
 });
 
 test('an answered report question does not keep a recovery link from the prior miss', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/?view=compare');
   await page.getByRole('button', { name: 'Try a fictional notice' }).click();
   const input = page.getByLabel('Your question', { exact: true });
   const ask = page.getByRole('button', { name: 'Ask', exact: true });

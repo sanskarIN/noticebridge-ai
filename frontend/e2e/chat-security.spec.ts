@@ -8,7 +8,7 @@ import { readFile } from 'node:fs/promises';
 
 test.describe('Local chat transcript integrity and source cross-checking', () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/?view=compare');
     await page.getByRole('button', { name: /Try a fictional notice/ }).click();
     await expect(page.getByRole('heading', { name: 'Ask about this comparison' })).toBeVisible();
   });

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import type { DocumentRole, Evidence, Report } from './comparison';
 import FullTextWorkbench from './FullTextWorkbench';
 import PdfOverviewCard, { type PdfOverviewRequest } from './PdfOverview';
@@ -135,9 +135,9 @@ export default function ChatWorkbench({ report, checked, onOpen, sourceFilesAvai
       <span className="chat-local-label">Runs on this device</span>
     </div>
     <p className="chat-boundary" id="chat-scope">
-      Ask what changed, or ask about one PDF to check its opening pages.
+      Ask what changed in this comparison. For a PDF topic, we look at the opening pages of the notice you choose.
       {sourceFilesAvailable && original && revised && <>
-        {' '}For other details, <a href="#fulltext-qa-heading">search the PDFs</a>.
+        {' '}For details not covered by the comparison, <a href="#fulltext-qa-heading">search the PDFs</a>.
       </>}
     </p>
     {index.limited && <p className="chat-index-warning" role="status">
@@ -161,6 +161,7 @@ export default function ChatWorkbench({ report, checked, onOpen, sourceFilesAvai
           sourceFilesAvailable={sourceFilesAvailable} />
         {index === history.length - 1 && exchange.answer.kind === 'no_evidence' && (
           <div className="chat-recovery">
+            <p>This answer does not tell you whether the detail is missing from the notices.</p>
             {sourceFilesAvailable && original && revised ? <>
               <p>Looking for an unchanged detail? Search both PDFs for words in the notice.
                 This searches selectable text only, not images or scans.</p>
@@ -236,14 +237,16 @@ function CitationCard({ citation, onOpen, sourceFilesAvailable }: {
   onOpen: (evidence: Evidence) => void;
   sourceFilesAvailable: boolean;
 }) {
+  const sourceId = useId();
   return <div className="chat-citation">
     <div className="chat-citation-head">
-      <strong>{citation.documentId === 'original' ? 'Original' : 'Revised'} · Page {citation.page}</strong>
-      <span>{citation.findingId} · {citation.method === 'ocr' ? 'OCR (review transcription)' : 'Extracted text'}</span>
+      <strong id={sourceId + "-page"}>{citation.documentId === 'original' ? 'Original' : 'Revised'} · Page {citation.page}</strong>
+      <span id={sourceId + "-finding"}>{citation.findingId} · {citation.method === 'ocr' ? 'OCR (review transcription)' : 'Extracted text'}</span>
     </div>
-    <p className="chat-source-file" title={citation.filename}>{citation.filename}</p>
+    <p id={sourceId + "-file"} className="chat-source-file" title={citation.filename}>{citation.filename}</p>
     <blockquote>{citation.text}</blockquote>
     <button type="button" className="source-button" disabled={!sourceFilesAvailable}
+      aria-describedby={sourceId + "-page " + sourceId + "-file " + sourceId + "-finding"}
       onClick={() => onOpen(citation.evidence)}>
       {sourceFilesAvailable ? 'Open cited PDF page' : 'PDF source not attached'}
     </button>
