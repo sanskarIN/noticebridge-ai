@@ -58,3 +58,14 @@
 .app-shell.showcase-shell .top-links a[aria-current="page"] { border-bottom-color: #24493b; }
 .app-shell.showcase-shell .top-links a:focus-visible { outline-color: #24493b; }
 .app-shell.showcase-intro-shell footer { color: #4c594f; border-color: #b9c0b6; }
+
+.showcase-route {
+  list-style: none; display: flex; flex-wrap: wrap; gap: .4rem 1rem;
+  padding: .75rem 0 0; margin: 1rem 0 0; border-top: 1px solid var(--line);
+  font-size: .78rem; line-height: 1.6; color: var(--muted);
+}
+.showcase-route strong {
+  color: var(--accent); font: 700 .75rem/1 ui-monospace, Consolas, monospace;
+  margin-inline-end: .2rem;
+}
+.paper-workspace .upload-footer .upload-readiness { color: var(--ink); font-weight: 650; margin-bottom: 0; }

@@ -133,6 +133,7 @@
 .chat-fulltext > button { margin: .7rem 0; }
 .chat-fulltext-quotes { list-style: none; padding: 0; margin: .8rem 0; display: grid; gap: .65rem; }
 .chat-fulltext-quotes li { border: 1px solid #b8c6d5; border-radius: .5rem; padding: .6rem .8rem; }
+.chat-deadline-context { margin: .8rem 0; }
 .chat-fulltext-quotes blockquote { margin: .6rem 0; padding-left: .8rem; border-left: 3px solid #9fb6d1; overflow-wrap: anywhere; }
 .chat-source-coverage { margin-top: .75rem; padding: .6rem .9rem; background: #f0f4f8; border-radius: .5rem; }
 .chat-source-coverage p { margin: .4rem 0; }

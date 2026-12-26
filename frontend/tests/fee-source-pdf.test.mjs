@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { fileURLToPath } from 'node:url';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { feeCases, feePdf } from '../e2e/fee-source-fixtures.mjs';
 import showcase from '../src/showcase/generated.ts';
@@ -9,7 +8,7 @@ import { buildBrowserSourceIndex } from '../src/chat/pdfText.ts';
 import { answerFromFullText, buildFullTextIndex } from '../src/chat/sourceAnswers.ts';
 
 const roles = ['original', 'revised'];
-const standardFontDataUrl = fileURLToPath(new URL('../node_modules/pdfjs-dist/standard_fonts/', import.meta.url));
+const standardFontDataUrl = decodeURIComponent(new URL('../node_modules/pdfjs-dist/standard_fonts/', import.meta.url).pathname).replace(/^\/(?=[A-Za-z]:)/u, '');
 async function openPdf(data) {
   const task = getDocument({ data, isEvalSupported: false, enableXfa: false, disableAutoFetch: true,
     disableStream: true, standardFontDataUrl });
