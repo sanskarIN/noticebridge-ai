@@ -520,6 +520,7 @@ export default function App() {
   const reviewableCount = report?.checklist.length ?? 0;
   const reviewedCount = report?.checklist.filter(item => checked.has(item.finding_id)).length ?? 0;
 
+  const preserveWorkspace = Boolean(original || revised || pending || report);
   const shellClass = `app-shell paper-workspace${SHOWCASE_ONLY ? ' showcase-shell' : ''}`;
   const theme = useWorkspaceTheme();
   return <div className={shellClass} style={theme.style}>
@@ -809,8 +810,14 @@ export default function App() {
     <footer className="workspace-footer" inert={Boolean(activePreview)}>
       <span>NoticeBridge AI · Open-source / Apache-2.0</span>
       <nav className="workspace-footer-links" aria-label="Site information">
-        <a href="./about.html">About</a>
-        <a href="./privacy.html">Privacy &amp; Data Handling</a>
+        <a href="./about.html" target={preserveWorkspace ? '_blank' : undefined}
+          rel={preserveWorkspace ? 'noopener' : undefined}>
+          About{preserveWorkspace && ' (opens in a new tab)'}
+        </a>
+        <a href="./privacy.html" target={preserveWorkspace ? '_blank' : undefined}
+          rel={preserveWorkspace ? 'noopener' : undefined}>
+          Privacy &amp; Data Handling{preserveWorkspace && ' (opens in a new tab)'}
+        </a>
       </nav>
       <span>Understand change. Verify evidence.</span>
     </footer>
