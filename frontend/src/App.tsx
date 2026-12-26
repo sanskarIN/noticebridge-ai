@@ -76,26 +76,72 @@ function readableFileSize(bytes: number): string {
 const PDF_MAGIC = [0x25, 0x50, 0x44, 0x46, 0x2d] as const;
 const PDF_PREFIX_SCAN_BYTES = 64;
 
-async function assertPdfSignature(file: File, label: string, signal: AbortSignal): Promise<void> {
-  const bytes = new Uint8Array(await file.slice(0, PDF_PREFIX_SCAN_BYTES).arrayBuffer());
+type SourceProblem = 'invalid_header' | 'unreadable';
+type SourceProblems = Record<DocumentRole, SourceProblem | null>;
+const NO_SOURCE_PROBLEMS: SourceProblems = { original: null, revised: null };
+
+function sourceProblemMessage(role: DocumentRole, reason: SourceProblem) {
+  const label = role === 'original' ? 'Original notice' : 'Updated notice';
+  return reason === 'invalid_header'
+    ? `${label} does not contain a valid PDF header. Choose a real PDF file.`
+    : `${label} could not be read in this browser. Select the PDF again or choose another copy.`;
+}
+
+class PdfPreflightFailure extends Error {
+  constructor(readonly problems: SourceProblems) {
+    super(sourceProblemMessage(
+      problems.original ? 'original' : 'revised',
+      problems.original ?? problems.revised ?? 'unreadable',
+    ));
+  }
+}
+
+class ComparisonServiceFailure extends Error {
+  constructor(message: string, readonly status: number | null) {
+    super(message);
+  }
+}
+
+function serviceRecovery(status: number | null): { next: string; retry: boolean } {
+  if (status === null) {
+    return { next: 'Check that the local comparison service is running, then retry with these PDFs.', retry: true };
+  }
+  if (status === 504) {
+    return { next: 'Try smaller PDFs or fewer selected OCR pages, then compare again.', retry: false };
+  }
+  if (status >= 500) {
+    return { next: 'Keep these PDFs selected and retry once the local service is ready.', retry: true };
+  }
+  return { next: 'Check the message, then replace a PDF or adjust your comparison settings before trying again.', retry: false };
+}
+
+async function checkPdfSignature(file: File, signal: AbortSignal): Promise<SourceProblem | null> {
+  let bytes: Uint8Array;
+  try {
+    bytes = new Uint8Array(await file.slice(0, PDF_PREFIX_SCAN_BYTES).arrayBuffer());
+  } catch {
+    signal.throwIfAborted();
+    return 'unreadable';
+  }
   signal.throwIfAborted();
   let offset = 0;
   while (offset < bytes.length && [0x09, 0x0a, 0x0c, 0x0d, 0x20].includes(bytes[offset])) {
     offset += 1;
   }
-  if (!PDF_MAGIC.every((value, index) => bytes[offset + index] === value)) {
-    throw new Error(`${label} does not contain a valid PDF header. Choose a real PDF file.`);
-  }
+  return PDF_MAGIC.every((value, index) => bytes[offset + index] === value) ? null : 'invalid_header';
 }
 
 async function requestComparison(
   original: File, revised: File, options: CompareOptions, signal: AbortSignal,
 ): Promise<Report> {
-  await Promise.all([
-    assertPdfSignature(original, 'Original notice', signal),
-    assertPdfSignature(revised, 'Updated notice', signal),
+  const [originalProblem, revisedProblem] = await Promise.all([
+    checkPdfSignature(original, signal),
+    checkPdfSignature(revised, signal),
   ]);
   signal.throwIfAborted();
+  if (originalProblem || revisedProblem) {
+    throw new PdfPreflightFailure({ original: originalProblem, revised: revisedProblem });
+  }
   const body = new FormData();
   body.append('original', original);
   body.append('revised', revised);
@@ -103,28 +149,40 @@ async function requestComparison(
   body.append('original_ocr_pages', options.ocrPages.original);
   body.append('revised_ocr_pages', options.ocrPages.revised);
   body.append('enable_semantic', String(options.enableSemantic));
-  const response = await fetch('/api/compare', {
-    method: 'POST',
-    body,
-    signal,
-    cache: 'no-store',
-    credentials: 'same-origin',
-    redirect: 'error',
-    referrerPolicy: 'no-referrer',
-  });
+  let response: Response;
+  try {
+    response = await fetch('/api/compare', {
+      method: 'POST',
+      body,
+      signal,
+      cache: 'no-store',
+      credentials: 'same-origin',
+      redirect: 'error',
+      referrerPolicy: 'no-referrer',
+    });
+  } catch {
+    signal.throwIfAborted();
+    throw new ComparisonServiceFailure('Could not reach the comparison service.', null);
+  }
   if (!response.ok) {
     const payload = await response.json().catch(() => null);
     const detail = typeof payload?.detail === 'string'
       ? payload.detail : `Request failed (${response.status})`;
     const retryAfter = response.headers.get('Retry-After');
     const retrySeconds = retryAfter && /^\d{1,4}$/u.test(retryAfter) ? Number(retryAfter) : null;
-    throw new Error(
+    throw new ComparisonServiceFailure(
       response.status === 503 && retrySeconds !== null
         ? `${detail} Retry after ${retrySeconds} second${retrySeconds === 1 ? '' : 's'}.`
         : detail,
+      response.status,
     );
   }
-  return await response.json() as Report;
+  try {
+    return await response.json() as Report;
+  } catch {
+    signal.throwIfAborted();
+    throw new ComparisonServiceFailure('The comparison service did not return a readable report.', 502);
+  }
 }
 
 export default function App() {
@@ -140,6 +198,8 @@ export default function App() {
   const [enableSemantic, setEnableSemantic] = useState(false);
   const [error, setError] = useState('');
   const [ocrRetryError, setOcrRetryError] = useState('');
+  const [serviceFailure, setServiceFailure] = useState<ComparisonServiceFailure | null>(null);
+  const [sourceProblems, setSourceProblems] = useState<SourceProblems>(NO_SOURCE_PROBLEMS);
   const [uploadErrors, setUploadErrors] = useState<Record<DocumentRole, string>>({
     original: '', revised: '',
   });
@@ -154,6 +214,7 @@ export default function App() {
   const previewReturnFocusRef = useRef<HTMLElement | null>(null);
   const resultsHeadingRef = useRef<HTMLHeadingElement>(null);
   const ocrRecoveryRef = useRef<HTMLDetailsElement>(null);
+  const compareButtonRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     return () => { activePreview?.forEach(item => URL.revokeObjectURL(item.url)); };
@@ -221,6 +282,7 @@ export default function App() {
     setPreview(null);
     setError('');
     setOcrRetryError('');
+    setServiceFailure(null);
   }
 
   function cancelComparison() {
@@ -248,6 +310,7 @@ export default function App() {
     // Rejecting a candidate leaves the comparison's actual inputs untouched.
     clearComparison();
     setUploadErrors(errors => ({ ...errors, [role]: '' }));
+    setSourceProblems(problems => ({ ...problems, [role]: null }));
     setOcrPages(pages => ({ ...pages, [role]: '' }));
     if (role === 'original') setOriginal(file); else setRevised(file);
   }
@@ -260,6 +323,7 @@ export default function App() {
     setOriginal(revised);
     setRevised(original);
     setUploadErrors({ original: '', revised: '' });
+    setSourceProblems(problems => ({ original: problems.revised, revised: problems.original }));
     // OCR page selections belong to the PDF, not the upload-card position.
     setOcrPages(pages => ({ original: pages.revised, revised: pages.original }));
   }
@@ -357,7 +421,20 @@ export default function App() {
     } catch (cause) {
       if (controllerRef.current === controller && !controller.signal.aborted) {
         const message = cause instanceof Error ? cause.message : 'Could not compare documents';
-        if (retry) setOcrRetryError(message); else setError(message);
+        if (retry) {
+          setOcrRetryError(message);
+        } else if (source === 'live_upload' && cause instanceof PdfPreflightFailure) {
+          const role = cause.problems.original ? 'original' : 'revised';
+          setSourceProblems(cause.problems);
+          // Keep the user's place if they moved to another control while reading.
+          if (document.activeElement === compareButtonRef.current) {
+            document.getElementById(role)?.focus();
+          }
+        } else if (source === 'live_upload' && cause instanceof ComparisonServiceFailure) {
+          setServiceFailure(cause);
+        } else {
+          setError(message);
+        }
       }
     } finally {
       if (controllerRef.current === controller) {
@@ -369,7 +446,7 @@ export default function App() {
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!original || !revised || controllerRef.current) return;
+    if (!original || !revised || sourceProblems.original || sourceProblems.revised || controllerRef.current) return;
     void runComparison('live_upload', signal => requestComparison(
       original, revised, { enableOcr, ocrPages, enableSemantic }, signal,
     ));
@@ -394,11 +471,24 @@ export default function App() {
       setOcrPages(DEFAULT_OPTIONS.ocrPages);
       setEnableSemantic(false);
       setUploadErrors({ original: '', revised: '' });
+      setSourceProblems(NO_SOURCE_PROBLEMS);
       return SHOWCASE_ONLY
         ? fixture.report
         : requestComparison(fixture.original, fixture.revised, DEFAULT_OPTIONS, signal);
     });
   }
+
+  const blockedBySource = Boolean(sourceProblems.original || sourceProblems.revised);
+  const recovery = serviceFailure && serviceRecovery(serviceFailure.status);
+  const readiness = sourceProblems.original && sourceProblems.revised
+    ? 'Replace both PDFs before comparing.'
+    : sourceProblems.original ? 'Replace the original PDF before comparing.'
+      : sourceProblems.revised ? 'Replace the updated PDF before comparing.'
+        : pending ? 'Checking the selected PDFs.'
+          : serviceFailure ? 'Both PDFs are still selected.'
+            : original && revised ? 'Both PDFs selected. Ready to compare.' : original
+              ? 'Next: select the updated notice.' : revised
+                ? 'Next: select the original notice.' : 'Select both PDFs to start.';
 
   const tableReviews = report ? revisionTableReviews(report) : [];
   const coverageKey = report?.documents.map(doc => doc.ocr_override_pages?.join(',') ?? '').join(':');
@@ -499,7 +589,12 @@ export default function App() {
                       file ? t.replaceFile : t.browseFile}
                   </span>
                   <input id={id} type="file" accept=".pdf,application/pdf"
-                    aria-describedby={id + '-upload-help' + (uploadErrors[id] ? ' ' + id + '-upload-error' : '')}
+                    aria-invalid={Boolean(sourceProblems[id]) || undefined}
+                    aria-describedby={[
+                      id + '-upload-help',
+                      uploadErrors[id] && id + '-upload-error',
+                      sourceProblems[id] && id + '-source-error',
+                    ].filter(Boolean).join(' ')}
                     onChange={event => {
                       const selected = event.currentTarget.files?.[0];
                       event.currentTarget.value = '';
@@ -509,10 +604,13 @@ export default function App() {
                 {uploadErrors[id] && <p id={id + '-upload-error'} role="alert" className="error-banner">
                   {uploadErrors[id]}
                 </p>}
+                {sourceProblems[id] && <p id={id + '-source-error'} role="alert" className="error-banner">
+                  {sourceProblemMessage(id, sourceProblems[id])}
+                </p>}
                 <div className="upload-file-toolbar" id={`${id}-upload-help`}>
                   {file ? <>
                     <span className="upload-file-ready" role="status">
-                      PDF selected · {readableFileSize(file.size)}
+                      {sourceProblems[id] ? 'Replacement needed' : `PDF selected · ${readableFileSize(file.size)}`}
                     </span>
                     <button type="button" className="upload-remove" onClick={event => {
                       const input = event.currentTarget.closest('.upload-slot')
@@ -551,13 +649,13 @@ export default function App() {
           <label className="ocr-option"><input type="checkbox" checked={enableSemantic} onChange={(e) => { clearComparison(); setEnableSemantic(e.target.checked); }} /><span><strong>{t.semantic}</strong><small>{t.semanticNote}</small></span></label>
           <div className="upload-footer">
             <div><p>{t.note}</p><p className="upload-readiness" role="status">
-              {original && revised ? 'Both PDFs selected. Ready to compare.' : original
-                ? 'Next: select the updated notice.' : revised
-                  ? 'Next: select the original notice.' : 'Select both PDFs to start.'}
+              {readiness}
             </p></div>
             <div className="upload-cta">
-              <button type="submit" disabled={!original || !revised || pending}
-                className="primary-button">{pending ? t.comparing : t.button}
+              <button type="submit" ref={compareButtonRef}
+                disabled={!original || !revised || blockedBySource}
+                aria-disabled={pending || undefined}
+                className="primary-button">{pending ? t.comparing : recovery?.retry ? 'Retry comparison' : t.button}
                 <span aria-hidden="true">→</span>
               </button>
               {pending && <button type="button" className="cancel-button"
@@ -568,6 +666,11 @@ export default function App() {
             Processing the selected documents. You can cancel without clearing the files.
           </p>}
           {error && <p role="alert" className="error-banner">{error}</p>}
+          {serviceFailure && recovery && <div role="alert" className="error-banner comparison-recovery">
+            <strong>No comparison report was generated</strong>
+            <p>{serviceFailure.message}</p>
+            <p>{recovery.next}</p>
+          </div>}
         </form>
       </section>}
       {report && <section className="results" aria-labelledby="results-heading">

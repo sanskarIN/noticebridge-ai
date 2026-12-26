@@ -196,3 +196,7 @@
 @media (max-width: 560px) {
   .workspace-theme-panel { position: static; width: 100%; }
 }
+
+.comparison-recovery { line-height: 1.55; }
+.comparison-recovery p { margin: .4rem 0 0; overflow-wrap: anywhere; }
+.upload-cta button[aria-disabled="true"] { cursor: wait; opacity: .65; }
