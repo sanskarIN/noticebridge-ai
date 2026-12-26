@@ -1,0 +1,82 @@
+# CI-only unsigned candidate. Never pushes, deploys, or creates releases.
+name: Qualify native offline showcase candidates
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'qualification/native-showcase-*'
+    paths:
+      - '.github/workflows/native-showcase-qualification.yml'
+      - 'tools/portable-showcase/**'
+      - 'frontend/**'
+
+permissions:
+  contents: read
+
+jobs:
+  native-package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-2022
+            arch: x64
+            target: windows-x64
+          - runner: ubuntu-22.04
+            arch: x64
+            target: linux-x64
+          - runner: macos-15
+            arch: arm64
+            target: macos-arm64
+          - runner: macos-15-intel
+            arch: x64
+            target: macos-x64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      PIP_DISABLE_PIP_VERSION_CHECK: '1'
+      PIP_NO_INPUT: '1'
+      NATIVE_TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14.11'
+          architecture: ${{ matrix.arch }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22.24.0'
+      - run: npm ci
+        working-directory: frontend
+      - run: npm run build:showcase
+        working-directory: frontend
+      - run: python -m pip --isolated install --require-hashes --only-binary=:all: -r tools/portable-showcase/requirements-native.txt
+      - run: python -m pip check
+      - run: python -B -m unittest discover -s tools/portable-showcase -p 'test_*.py'
+      - name: Build and exercise the native executable
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          if ((git rev-parse HEAD) -ne $env:GITHUB_SHA -or (git status --porcelain)) {
+            throw 'Run qualification only on the clean triggering source revision.'
+          }
+          $workspace = Join-Path $env:RUNNER_TEMP 'noticebridge-native'
+          $out = Join-Path $workspace 'verified'
+          New-Item -ItemType Directory -Path $out | Out-Null
+          $showcase = Join-Path $workspace 'showcase.zip'
+          $candidate = Join-Path $out "NoticeBridge-Showcase-$env:NATIVE_TARGET-unsigned.zip"
+          python -B tools/portable-showcase/make_bundle.py frontend/dist-showcase $showcase --source-revision $env:GITHUB_SHA
+          $digest = python -B tools/portable-showcase/build_native.py $showcase $candidate --target $env:NATIVE_TARGET --source-revision $env:GITHUB_SHA | Select-Object -Last 1
+          if ($digest -notmatch '^[0-9a-f]{64}  NoticeBridge-Showcase-') { throw 'Missing verified digest' }
+          Set-Content -LiteralPath (Join-Path $out 'SHA256SUMS') -Value $digest -Encoding ascii
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: NoticeBridge-Showcase-${{ matrix.target }}-ci-only-unsigned
+          path: ${{ runner.temp }}/noticebridge-native/verified/
+          if-no-files-found: error
+          retention-days: 7
