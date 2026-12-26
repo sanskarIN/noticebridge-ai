@@ -1,0 +1,367 @@
+diff --git a/frontend/e2e/chat.spec.ts b/frontend/e2e/chat.spec.ts
+index 93c0916..804ed4d 100644
+--- a/frontend/e2e/chat.spec.ts
++++ b/frontend/e2e/chat.spec.ts
+@@ -28,6 +28,39 @@ test.describe('Evidence-first document question answering', () => {
+     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
+   });
+ 
++
++  test('comparison navigation reaches the composer and keeps a keyboard conversation continuous', async ({ page }) => {
++    await page.setViewportSize({ width: 320, height: 720 });
++    const nav = page.getByRole('navigation', { name: 'Comparison sections' });
++    const shortcut = nav.getByRole('link', { name: 'Ask a question' });
++    await shortcut.focus();
++    await page.keyboard.press('Enter');
++
++    const chat = page.getByRole('region', { name: 'Ask about this comparison' });
++    await expect(chat.getByRole('heading', { name: 'Ask about this comparison' })).toBeFocused();
++    await expect(chat.getByRole('group', { name: 'Try a question' })).toBeVisible();
++
++    const input = chat.getByRole('textbox', { name: 'Your question', exact: true });
++    await input.fill('Which deadlines changed?');
++    await input.press('Enter');
++    const history = chat.getByRole('log', { name: 'Questions and evidence-grounded answers' });
++    await expect(history).toContainText('Referenced source passages');
++    await expect(input).toBeFocused();
++    const answerBox = await history.boundingBox();
++    const composerBox = await input.boundingBox();
++    expect(answerBox && composerBox && answerBox.y + answerBox.height <= composerBox.y).toBe(true);
++    const latest = chat.getByRole('button', { name: 'Go to latest comparison answer' });
++    await latest.focus();
++    await page.keyboard.press('Enter');
++    await expect(history.locator('.chat-exchange').last()).toBeFocused();
++
++    await input.fill('What is the intergalactic scholarship eligibility?');
++    await input.press('Enter');
++    await expect(history).toContainText('This comparison does not answer that');
++    await expect(history.locator('.chat-exchange').last().getByRole('button', { name: 'Open cited PDF page' })).toHaveCount(0);
++    await expect(input).toBeFocused();
++    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
++  });
+   test('report chat is available without opting into PDF text indexing', async ({ page }) => {
+     await expect(page.getByRole('region', { name: 'Ask about this comparison' })
+       .getByText('Runs on this device', { exact: true })).toBeVisible();
+diff --git a/frontend/src/App.tsx b/frontend/src/App.tsx
+index c0b5fff..1c512b0 100644
+--- a/frontend/src/App.tsx
++++ b/frontend/src/App.tsx
+@@ -6,6 +6,7 @@ import ReviewFindings from './ReviewFindings';
+ import ReviewRestore from './ReviewRestore';
+ import ShowcaseOpening from './ShowcaseOpening';
+ import './showcase/opening.css';
++import './conversationWorkspace.css';
+ import type { DocumentRole, Evidence, Report } from './comparison';
+ import { serializeReviewCsv } from './exportCsv';
+ import { carryReviewSelections } from './restoreReview';
+@@ -521,7 +522,7 @@ export default function App() {
+   const reviewedCount = report?.checklist.filter(item => checked.has(item.finding_id)).length ?? 0;
+ 
+   const preserveWorkspace = Boolean(original || revised || pending || report);
+-  const shellClass = `app-shell paper-workspace${SHOWCASE_ONLY ? ' showcase-shell' : ''}`;
++  const shellClass = `app-shell paper-workspace conversation-shell${SHOWCASE_ONLY ? ' showcase-shell' : ''}`;
+   const theme = useWorkspaceTheme();
+   return <div className={shellClass} style={theme.style}>
+     <a className="skip-link" href="#main-content">Skip to main content</a>
+@@ -710,6 +711,11 @@ export default function App() {
+             ? 'Saved comparison from the NoticeBridge engine · Fictional notices'
+             : 'Live comparison · Fictional notices'}
+         </p>}
++        <nav className="comparison-section-links" aria-label="Comparison sections">
++          <a href="#chat-heading">Ask a question</a>
++          {report.findings.length > 0 && <a href="#comparison-findings">Review changes</a>}
++          <a href="#review-source-coverage">Check source coverage</a>
++        </nav>
+         <ComparisonBrief report={report} source={comparisonSource} textSearchAvailable={Boolean(original && revised)} />
+         <dl className="metrics" aria-label="Comparison summary">
+           <div><dd>{report.findings.length}</dd><dt>{t.findings}</dt></div>
+@@ -754,10 +760,10 @@ export default function App() {
+             report.semantic_assistance === 'unavailable' ? t.semanticUnavailable :
+             t.semanticRejected}
+         </p>}
+-        {report.findings.length > 0 && <ReviewFindings
++        {report.findings.length > 0 && <div id="comparison-findings" tabIndex={-1}><ReviewFindings
+           report={report} checked={checked} onCheck={setReviewed} onOpen={openSource}
+           onCompareSources={openSource}
+-        />}
++        /></div>}
+         <div id="review-source-coverage" tabIndex={-1} className="review-source-coverage">
+           <CoverageReview key={`coverage-${coverageKey}`} report={report} busy={pending} error={ocrRetryError}
+             localAi={enableSemantic} onOpen={openSource} onSettings={openSelectedPageOcr}
+diff --git a/frontend/src/ChatWorkbench.tsx b/frontend/src/ChatWorkbench.tsx
+index 596448c..d6ef8c9 100644
+--- a/frontend/src/ChatWorkbench.tsx
++++ b/frontend/src/ChatWorkbench.tsx
+@@ -30,7 +30,7 @@ export default function ChatWorkbench({ report, checked, onOpen, sourceFilesAvai
+   const [history, setHistory] = useState<ChatExchange[]>([]);
+   const [notice, setNotice] = useState('');
+   const inputRef = useRef<HTMLTextAreaElement>(null);
+-  const answerRef = useRef<HTMLDivElement>(null);
++  const latestAnswerRef = useRef<HTMLDivElement>(null);
+   const fileInputRef = useRef<HTMLInputElement>(null);
+   const idRef = useRef(0);
+   const restoreVersionRef = useRef(0);
+@@ -130,12 +130,12 @@ export default function ChatWorkbench({ report, checked, onOpen, sourceFilesAvai
+     <div className="chat-header">
+       <div>
+         <h3 id="chat-heading" tabIndex={-1}>Ask about this comparison</h3>
+-        <p>Ask what changed or what a PDF is about.</p>
++        <p>See answers alongside the source passages they use.</p>
+       </div>
+       <span className="chat-local-label">Runs on this device</span>
+     </div>
+     <p className="chat-boundary" id="chat-scope">
+-      For changes, Ask uses the comparison. For a topic, it quotes the opening of the PDF you choose.
++      Ask what changed, or ask about one PDF to check its opening pages.
+       {sourceFilesAvailable && original && revised && <>
+         {' '}For other details, <a href="#fulltext-qa-heading">search the PDFs</a>.
+       </>}
+@@ -144,28 +144,18 @@ export default function ChatWorkbench({ report, checked, onOpen, sourceFilesAvai
+       This report exceeds the interactive search limit. {index.omittedFindings} later
+       finding(s) were not indexed; use the complete findings list for them.
+     </p>}
+-    <div className="chat-suggestions" aria-label="Suggested questions">
+-      {[OVERVIEW_QUESTION, ...suggestions].map(suggestion => <button type="button" className="chat-suggestion"
+-        key={suggestion} onClick={() => ask(suggestion)}>{suggestion}</button>)}
+-    </div>
+-    <form className="chat-input-form" onSubmit={onSubmit}>
+-      <label htmlFor="noticebridge-chat-question">Your question</label>
+-      <textarea id="noticebridge-chat-question" ref={inputRef} rows={2}
+-        placeholder="Example: Which registration deadlines changed?"
+-        value={question} maxLength={MAX_QUESTION_LENGTH} onChange={event => setQuestion(event.target.value)}
+-        onKeyDown={onQuestionKeyDown} aria-describedby="chat-scope chat-help chat-length" />
+-      <div className="chat-controls">
+-        <span id="chat-help">Enter to ask · Shift+Enter for a new line</span>
+-        <span id="chat-length" className="chat-length">{question.length}/{MAX_QUESTION_LENGTH}</span>
+-        <button type="submit" className="primary-button" disabled={!question.trim()}>Ask</button>
++    <div className="chat-prompt-tray">
++      <p id="chat-suggestions-heading">Try a question</p>
++      <div className="chat-suggestions" role="group" aria-labelledby="chat-suggestions-heading">
++        {[OVERVIEW_QUESTION, ...suggestions].map(suggestion => <button type="button" className="chat-suggestion"
++          key={suggestion} onClick={() => ask(suggestion)}>{suggestion}</button>)}
+       </div>
+-      {notice && <p role="alert" className="chat-warning">{notice}</p>}
+-    </form>
+-    {overview && <PdfOverviewCard key={overview.id} request={overview} report={report}
+-      original={original} revised={revised} onOpenPage={onOpenPage} />}
+-    {history.length > 0 && <div className="chat-history" ref={answerRef} role="log"
++    </div>
++    {history.length > 0 && <div className="chat-history" role="log"
+       aria-label="Questions and evidence-grounded answers" aria-live="polite" aria-relevant="additions">
+-      {history.map((exchange, index) => <div className="chat-exchange" key={exchange.id}>
++      {history.map((exchange, index) => <div className="chat-exchange" key={exchange.id}
++        ref={index === history.length - 1 ? latestAnswerRef : undefined}
++        tabIndex={index === history.length - 1 ? -1 : undefined}>
+         <p className="chat-user-question"><strong>Question:</strong> {exchange.question}</p>
+         <AnswerCard answer={exchange.answer} onOpen={onOpen}
+           sourceFilesAvailable={sourceFilesAvailable} />
+@@ -180,7 +170,25 @@ export default function ChatWorkbench({ report, checked, onOpen, sourceFilesAvai
+         )}
+       </div>)}
+     </div>}
++    {overview && <PdfOverviewCard key={overview.id} request={overview} report={report}
++      original={original} revised={revised} onOpenPage={onOpenPage} />}
++    <form className="chat-input-form" onSubmit={onSubmit}>
++      <label htmlFor="noticebridge-chat-question">Your question</label>
++      <textarea id="noticebridge-chat-question" ref={inputRef} rows={2}
++        placeholder="Example: Which registration deadlines changed?"
++        value={question} maxLength={MAX_QUESTION_LENGTH} onChange={event => setQuestion(event.target.value)}
++        onKeyDown={onQuestionKeyDown} aria-describedby="chat-scope chat-help chat-length" />
++      <div className="chat-controls">
++        <span id="chat-help">Enter to ask · Shift+Enter for a new line</span>
++        <span id="chat-length" className="chat-length">{question.length}/{MAX_QUESTION_LENGTH}</span>
++        <button type="submit" className="primary-button" disabled={!question.trim()}>Ask</button>
++      </div>
++      {notice && <p role="alert" className="chat-warning">{notice}</p>}
++    </form>
+     {history.length > 0 && <div className="chat-actions">
++      <button className="review-button" type="button" onClick={() => latestAnswerRef.current?.focus()}>
++        Go to latest comparison answer
++      </button>
+       <button className="review-button" type="button" onClick={saveHistory}>Export chat evidence (JSON)</button>
+       <button className="review-button" type="button" onClick={clearHistory}>Clear conversation</button>
+     </div>}
+diff --git a/frontend/src/conversationWorkspace.css b/frontend/src/conversationWorkspace.css
+new file mode 100644
+index 0000000..04be0bd
+--- /dev/null
++++ b/frontend/src/conversationWorkspace.css
+@@ -0,0 +1,178 @@
++/* The app takes its colors from the selected workspace theme. Trust routes are not scoped here. */
++.app-shell.conversation-shell {
++  --conversation-measure: 48rem;
++  --setup-measure: 64rem;
++  --conversation-radius: .875rem;
++  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
++}
++.app-shell.conversation-shell .topbar {
++  min-height: 4rem;
++  padding-block: .65rem;
++  background: var(--sheet);
++}
++.conversation-shell .topbar .brand-mark { border-radius: .55rem; }
++.conversation-shell .top-links { gap: .4rem 1rem; }
++.app-shell.conversation-shell :is(.hero, .workspace, .showcase-opening, .showcase-return) {
++  max-inline-size: min(100%, var(--setup-measure));
++  margin-inline: auto;
++}
++.app-shell.conversation-shell :is(.hero h1, .showcase-lead h1, .showcase-return h1,
++    .results-masthead h2, .chat-header h3) {
++  color: var(--ink);
++  font: 680 clamp(1.4rem, 3vw, 2.375rem)/1.16 system-ui, sans-serif;
++  letter-spacing: -.035em;
++  max-inline-size: 28ch;
++}
++.app-shell.conversation-shell .hero {
++  padding-block: clamp(1.2rem, 4vw, 2.75rem);
++}
++.app-shell.conversation-shell .hero-copy { max-inline-size: 58ch; }
++.app-shell.conversation-shell .showcase-opening {
++  margin-block: clamp(.8rem, 4vw, 3rem);
++  padding: clamp(1rem, 4vw, 2.5rem);
++  border: 1px solid var(--line);
++  border-radius: calc(var(--conversation-radius) + .25rem);
++  background: var(--sheet);
++  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
++  gap: clamp(1.1rem, 3vw, 2rem);
++}
++.conversation-shell .showcase-record {
++  background: var(--panel);
++  border-radius: var(--conversation-radius);
++}
++.conversation-shell .showcase-record h2 {
++  font: 650 1.1rem/1.25 system-ui, sans-serif;
++  color: var(--ink);
++}
++.conversation-shell .showcase-delta { color: var(--issue); }
++.conversation-shell :is(.showcase-open, .showcase-cancel) {
++  min-block-size: 2.75rem;
++  border-radius: .55rem;
++}
++.conversation-shell .showcase-open {
++  background: var(--accent);
++  color: var(--sheet);
++}
++.conversation-shell .showcase-open:hover:not(:disabled) { background: var(--accent-hover); }
++.conversation-shell .comparison-section-links {
++  display: flex;
++  flex-wrap: wrap;
++  gap: .25rem .85rem;
++  margin-block: .85rem 1.25rem;
++  padding-block-end: .65rem;
++  border-block-end: 1px solid var(--line);
++}
++.conversation-shell .comparison-section-links a {
++  display: inline-flex;
++  align-items: center;
++  min-block-size: 2.75rem;
++  color: var(--ink);
++  font-size: .875rem;
++  font-weight: 660;
++  text-underline-offset: .27em;
++}
++.conversation-shell :is(#comparison-findings, #chat-heading, #review-source-coverage) {
++  scroll-margin-block-start: 1rem;
++}
++.conversation-shell .chat-workbench {
++  inline-size: 100%;
++  max-inline-size: var(--conversation-measure);
++  margin-inline: auto;
++  box-sizing: border-box;
++  padding: clamp(.8rem, 3vw, 2rem);
++  border-radius: calc(var(--conversation-radius) + .25rem);
++}
++.app-shell.conversation-shell .chat-header h3 { font-size: clamp(1.25rem, 2.5vw, 1.65rem); }
++.conversation-shell .chat-header p {
++  color: var(--muted);
++  opacity: 1;
++  font-size: .95rem;
++}
++.app-shell.conversation-shell .chat-boundary {
++  background: transparent;
++  border: 0;
++  padding: 0;
++  margin-block: .75rem 1rem;
++  color: var(--muted);
++  font-size: .9rem;
++}
++.conversation-shell .chat-prompt-tray {
++  margin-block: 1rem 1.15rem;
++}
++.conversation-shell .chat-prompt-tray > p {
++  color: var(--muted);
++  font-size: .82rem;
++  font-weight: 650;
++  margin: 0 0 .45rem;
++}
++.conversation-shell .chat-suggestions { margin: 0; gap: .45rem; }
++.app-shell.conversation-shell .chat-suggestion {
++  min-block-size: 2.75rem;
++  color: var(--ink);
++  background: var(--sheet);
++  border: 1px solid var(--control-line);
++  border-radius: .6rem;
++}
++.app-shell.conversation-shell .chat-suggestion:hover { background: var(--panel); }
++.conversation-shell .chat-exchange {
++  border: 0;
++  border-block-end: 1px solid var(--line);
++  border-radius: 0;
++  padding-block-end: .7rem;
++  overflow: visible;
++  min-inline-size: 0;
++}
++.conversation-shell .chat-exchange:focus {
++  outline: 2px solid var(--accent);
++  outline-offset: .25rem;
++  scroll-margin-block-start: 1rem;
++}
++.conversation-shell .chat-user-question {
++  justify-self: end;
++  inline-size: fit-content;
++  max-inline-size: min(100%, 38rem);
++  box-sizing: border-box;
++  border: 1px solid var(--line);
++  border-radius: .85rem .85rem .2rem .85rem;
++  margin-inline-start: auto;
++  padding: .65rem .85rem;
++}
++.conversation-shell .chat-answer { padding-inline: 0; }
++.conversation-shell .chat-answer h4 { font-size: 1rem; }
++.conversation-shell .chat-sources { margin-block-start: .85rem; }
++.app-shell.conversation-shell .chat-citation {
++  border-color: var(--line);
++  border-radius: .65rem;
++}
++.conversation-shell .chat-citation :is(span, p, blockquote) {
++  overflow-wrap: anywhere;
++}
++.app-shell.conversation-shell .chat-input-form {
++  border: 1px solid var(--control-line);
++  background: var(--sheet);
++  padding: clamp(.65rem, 2vw, .95rem);
++  border-radius: var(--conversation-radius);
++  min-inline-size: 0;
++}
++.app-shell.conversation-shell .chat-input-form:focus-within { border-color: var(--accent); }
++.app-shell.conversation-shell .chat-input-form textarea {
++  background: var(--sheet);
++  min-block-size: 4rem;
++  border-color: transparent;
++}
++.conversation-shell .chat-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: .5rem; }
++.conversation-shell .chat-controls span { opacity: 1; color: var(--muted); }
++.conversation-shell .chat-controls button { min-block-size: 2.75rem; margin: 0; }
++.conversation-shell .chat-restore { margin-block-start: 1rem; }
++@media (max-width: 43rem) {
++  .app-shell.conversation-shell .showcase-opening { grid-template-columns: minmax(0, 1fr); }
++}
++@media (max-width: 26rem) {
++  .conversation-shell .chat-controls { grid-template-columns: minmax(0, 1fr) auto; }
++  .conversation-shell .chat-controls button { grid-column: 1 / -1; }
++  .conversation-shell .chat-suggestions { display: grid; grid-template-columns: minmax(0, 1fr); }
++  .app-shell.conversation-shell .chat-suggestion { overflow-wrap: anywhere; }
++}
++@media (forced-colors: active) {
++  .conversation-shell .chat-input-form textarea { border-color: ButtonText; }
++}
