@@ -35,7 +35,12 @@ export default function ShowcaseOpening({ pending, hasReport, error, onOpen, onC
         <a href="?view=batch">Inspect saved batch</a>
         {pending && <button type="button" className="showcase-cancel" onClick={onCancel}>Cancel example</button>}
       </div>
-      <p className="showcase-caption">Fictional notices only. No upload or sign-in required.</p>
+      <p className="showcase-caption">A saved comparison of two fictional notices. No uploads or sign-in.</p>
+      <ol className="showcase-route" aria-label="What you can do in the demo">
+        <li><strong>01</strong> Find what changed</li>
+        <li><strong>02</strong> Check both PDFs</li>
+        <li><strong>03</strong> Ask or export</li>
+      </ol>
       {pending && <p role="status">Loading the fictional notices and evidence…</p>}
       {error && <p role="alert" className="error-banner">{error}</p>}
     </div>

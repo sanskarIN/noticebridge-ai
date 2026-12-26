@@ -294,6 +294,61 @@ test('a comparison with only one document matching stays explicitly uncertain', 
   assert.ok(answer.status === 'not_found' || answer.sentences.some(s => s.includes('Do not assume')));
 });
 
+test('full-text comparison with matching text from only one source is incomplete', async () => {
+  const { index } = await indexed({
+    revised: [
+      [{ str: 'Mathematics workshop starts at noon', hasEOL: true }],
+      [{ str: 'Bring a blue notebook', hasEOL: true }],
+    ],
+  });
+  const answer = answerFromFullText(index, 'Compare registration application deadlines');
+  assert.deepEqual(answer.citations.map(citation => citation.role), ['original']);
+  assert.equal(answer.status, 'incomplete');
+  assert.match(answer.sentences.join(' '), /Do not assume/);
+});
+
+test('a two-citation comparison preserves both qualified roles despite unequal ranks', async () => {
+  const { source } = await indexed();
+  const original = source.passages.find(passage => passage.role === 'original');
+  const revised = source.passages.find(passage => passage.role === 'revised');
+  const passages = [
+    { ...original, text: 'Dental registration deadline is 10 June' },
+    { ...original, text: 'Dental registration deadline is 12 June' },
+    { ...original, text: 'Dental registration deadline is 14 June' },
+    { ...revised, text: 'Dental deadline is 20 June' },
+    ...source.passages.filter(passage => /Chemistry|Examination/.test(passage.text)),
+  ];
+  const answer = answerFromFullText(buildFullTextIndex({ ...source, passages }),
+    'Compare dental registration deadlines', 2);
+  assert.equal(answer.status, 'sources_found');
+  assert.deepEqual(answer.citations.map(citation => citation.role), ['original', 'revised']);
+  assert.match(answer.citations[1].text, /20 June/);
+});
+
+test('a one-citation comparison discloses its evidence is incomplete', async () => {
+  const { index } = await indexed();
+  const answer = answerFromFullText(index, 'Compare registration application deadlines', 1);
+  assert.equal(answer.citations.length, 1);
+  assert.equal(answer.status, 'incomplete');
+  assert.match(answer.sentences.join(' '), /shown from only one document/);
+});
+
+test('duplicates do not consume the citation limit for single-document questions', async () => {
+  const { source } = await indexed();
+  const original = source.passages.find(passage => passage.role === 'original');
+  const passages = [
+    { ...original, text: 'Examination fee is INR 400' },
+    { ...original, text: 'Examination fee is INR  400' },
+    { ...original, page: 2, text: 'Examination fee is INR 450' },
+    ...source.passages.filter(passage => !/Examination/.test(passage.text)),
+  ];
+  const answer = answerFromFullText(buildFullTextIndex({ ...source, passages }),
+    'What is the original examination fee?', 2);
+  assert.equal(answer.status, 'sources_found');
+  assert.deepEqual(answer.citations.map(citation => [citation.role, citation.page]),
+    [['original', 1], ['original', 2]]);
+});
+
 test('empty source text cannot be treated as negative evidence', async () => {
   const f = await fixtures({ original: [[], []], revised: [[], []] });
   const source = await buildBrowserSourceIndex(f.files, f.report, f.loader);
