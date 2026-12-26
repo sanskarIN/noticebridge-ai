@@ -586,11 +586,11 @@ test('pages and filters a real comparison while exporting all findings and revie
   const count = page.locator('.review-count');
   const cards = page.locator('.finding');
   await expect(cards).toHaveCount(20);
-  await expect(count).toHaveText('Showing 1ΓÇô20 of 23 matching findings (23 total)');
+  await expect(count).toHaveText('Showing 1–20 of 23 matching findings (23 total)');
   await page.getByRole('button', { name: 'Next findings' }).click();
   await expect(cards).toHaveCount(3);
   await expect(count).toBeFocused();
-  await expect(count).toHaveText('Showing 21ΓÇô23 of 23 matching findings (23 total)');
+  await expect(count).toHaveText('Showing 21–23 of 23 matching findings (23 total)');
 
   await page.getByLabel('Search source text').fill('  PAPER 1   FEE ');
   await page.getByLabel('Category').selectOption('fee');
@@ -623,11 +623,11 @@ test('opens an uncovered PDF page for manual review without a fabricated highlig
     [['Application deadline: 14 December 2026']],
   );
   const coverage = page.locator('.coverage-report');
-  await expect(coverage).toContainText('1/2 pages yielded text');
+  await expect(coverage).toContainText('1/2 pages with readable text');
   await coverage.getByText('Open pages with no extracted text (1)').click();
   const open = coverage.getByRole('button', { name: 'Page 2' });
   await open.click();
-  const dialog = page.getByRole('dialog', { name: 'original-review.pdf ┬╖ Page 2' });
+  const dialog = page.getByRole('dialog', { name: 'original-review.pdf · Page 2' });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByText('No text was extracted from this page. Inspect the page directly.')).toBeVisible();
   await expect(dialog.locator('canvas')).toBeVisible();
@@ -655,7 +655,7 @@ test('retries selected OCR pages explicitly and preserves the previous report af
   ]);
   const deadline = page.getByRole('checkbox', { name: /Verify the deadline/ });
   await deadline.check();
-  const coverage = page.getByRole('region', { name: 'Text extraction coverage' });
+  const coverage = page.getByRole('region', { name: 'Pages with readable text' });
   await expect(coverage).toHaveCount(1);
   for (const group of await coverage.getByText('Open pages with no extracted text (1)').all()) {
     await group.click();
@@ -676,7 +676,7 @@ test('retries selected OCR pages explicitly and preserves the previous report af
   await expect(page.getByLabel('Original notice OCR pages')).toHaveValue('');
 
   await rerun.click();
-  await expect(coverage.getByText('Selected for OCR ┬╖ 2', { exact: true })).toHaveCount(2);
+  await expect(coverage.getByText('Selected for OCR · 2', { exact: true })).toHaveCount(2);
   await expect(coverage).toHaveCount(1);
   await expect(coverage.getByRole('alert')).toHaveCount(0);
   await expect(deadline).toBeChecked();
@@ -697,9 +697,9 @@ test('counts previous OCR choices against the page limit and preserves them in t
     await page.locator(`#${role}`).setInputFiles({ name: `${role}.pdf`, mimeType: 'application/pdf', buffer });
   }
   await page.getByText('Recover text on selected pages with OCR', { exact: true }).click();
-  await page.getByLabel('Original notice OCR pages').fill('2ΓÇô12');
+  await page.getByLabel('Original notice OCR pages').fill('2-12');
   await page.getByRole('button', { name: /Compare documents/ }).click();
-  const coverage = page.getByRole('region', { name: 'Text extraction coverage' });
+  const coverage = page.getByRole('region', { name: 'Pages with readable text' });
   await expect(coverage.getByText('11/12 selected OCR pages for this PDF')).toBeVisible();
   await coverage.getByText(/Open pages with no extracted text/).click();
   const page13 = coverage.getByRole('checkbox', { name: 'Select original notice page 13 for OCR' });
@@ -735,11 +735,11 @@ test('a successful OCR retry clears review marks for changed evidence at the sam
     await route.fulfill({ response, json: report });
   }, { times: 1 });
 
-  const coverage = page.getByRole('region', { name: 'Text extraction coverage' });
+  const coverage = page.getByRole('region', { name: 'Pages with readable text' });
   await coverage.getByText(/Open pages with no extracted text/).click();
   await coverage.getByRole('checkbox', { name: 'Select original notice page 2 for OCR' }).check();
   await coverage.getByRole('button', { name: 'Compare again with OCR on 1 more page' }).click();
-  await expect(coverage.getByText('Selected for OCR ┬╖ 2', { exact: true })).toBeVisible();
+  await expect(coverage.getByText('Selected for OCR · 2', { exact: true })).toBeVisible();
   await expect(deadline).toBeChecked();
   await expect(fee).not.toBeChecked();
 });
@@ -751,7 +751,7 @@ test('discloses a fuzzy-search limit separately from page text coverage and expo
     ));
   }
   await compareReviewFixture(page, denseNotice('Alpha'), denseNotice('Bravo'));
-  await expect(page.getByText(/Every PDF page yielded some text/)).toBeVisible();
+  await expect(page.getByText(/We found readable text on every page/)).toBeVisible();
   await expect(page.getByText(/matching limit was reached/)).toBeVisible();
   const downloadReady = page.waitForEvent('download');
   await page.getByRole('button', { name: /Export review CSV/ }).click();
@@ -846,7 +846,7 @@ test('a saved checklist adds to current selections and stays bound to the active
     };
   });
   await input.setInputFiles({ name: 'delayed-review.json', mimeType: 'application/json', buffer });
-  await expect(page.getByRole('button', { name: 'Checking saved reportΓÇª' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Checking saved report…' })).toBeDisabled();
   await page.getByLabel(/Enable local OCR for scanned pages/).check();
   await expect(page.locator('.results')).toHaveCount(0);
   await page.getByRole('button', { name: /Compare documents/ }).click();
@@ -891,7 +891,7 @@ test('a rejected replacement import cancels an older pending checklist restore',
   await page.waitForFunction(() => typeof
     (window as typeof window & { releaseReviewRead?: () => Promise<void> })
       .releaseReviewRead === 'function');
-  await expect(page.getByRole('button', { name: 'Checking saved reportΓÇª' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Checking saved report…' })).toBeDisabled();
 
   // The direct-input selection models a replacement file event during the
   // pending read. It must cancel the previous import and unlock the UI.
@@ -926,8 +926,8 @@ test('page-specific OCR reports a coverage gap when a selected page exceeds the 
   await pages.fill('αÑº');
   await compare.click();
   const coverage = page.locator('.coverage-report');
-  await expect(coverage).toContainText('Selected for OCR ┬╖ 1');
-  await expect(coverage).toContainText('0/1 pages yielded text');
+  await expect(coverage).toContainText('Selected for OCR · 1');
+  await expect(coverage).toContainText('0/1 pages with readable text');
   await expect(page.getByText(/page would exceed OCR pixel limit/)).toBeVisible();
   await expect(page.locator('.finding')).toHaveCount(1);
   await expect(page.locator('.finding')).not.toContainText('Deadline: 13 December 2026');
@@ -950,7 +950,7 @@ test('runs the fictional demo through the live API and prioritizes the earlier d
   expect(response.ok()).toBe(true);
   const data = await response.json();
   expect(data.findings).toHaveLength(3);
-  await expect(page.getByText('Live comparison ┬╖ Fictional notices')).toBeVisible();
+  await expect(page.getByText('Live comparison · Fictional notices')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Findings', exact: true })).toBeFocused();
 
   const first = page.getByRole('region', { name: 'Review first' });
@@ -1025,7 +1025,7 @@ test('shows both cutoff values when the revision crosses midnight', async ({ pag
   );
   const first = page.getByRole('region', { name: 'Review first' });
   await expect(first.locator('strong')).toHaveText('Deadline date and time changed');
-  await expect(first).toContainText('13 December 2026 at 23:59 ΓåÆ 14 December 2026 at 00:01');
+  await expect(first).toContainText('13 December 2026 at 23:59 → 14 December 2026 at 00:01');
   await expect(page.locator('.finding mark')).toHaveText([
     '13 December 2026', '23:59', '14 December 2026', '00:01',
   ]);
@@ -1159,7 +1159,7 @@ test('reviews and exports a scheduled-time amendment without claiming verificati
     name: 'Inspect finding: Scheduled time amendment needs verification',
   });
   await expect(button).toBeVisible();
-  await expect(first).toContainText('17:00 ΓåÆ 18:30');
+  await expect(first).toContainText('17:00 → 18:30');
   await expect(first).toContainText('time zone and applicability');
   await button.click();
   const finding = page.locator('.finding');
@@ -1241,7 +1241,7 @@ test('revision table warnings surface review-only source-page actions', async ({
   await panel.getByRole('button', { name: /Open original notice page 1/ }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await expect(page.locator('.evidence-highlight')).toHaveCount(0);
-  await expect(page.getByRole('dialog').getByText('original.pdf ┬╖ Page 1')).toBeVisible();
+  await expect(page.getByRole('dialog').getByText('original.pdf · Page 1')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
