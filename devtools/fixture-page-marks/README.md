@@ -1,0 +1,4 @@
+# Fixture-only evidence presentation offsets
+Windows run: node --test mark_page.test.cjs
+
+This adapter takes current active fictional fixture metadata (document digest, generation and the explicitly chosen physical page with exact bytes) plus the earlier boundary's verified-literal result. It does not accept raw user PDFs, answer questions, perform entailment, resolve printed page numbers, or validate that caller-supplied metadata came from the upstream boundary. Do not pass fabricated or unverified results. Output projects exact UTF-8 ranges to half-open UTF-16 code unit offsets and three literal text segments; UI may render them with text nodes/mark, never innerHTML. No normalization, quote search or fallback page. Clear downstream highlight for any withheld result and on fixture switch. Return offsets are code units, not grapheme clusters or pixels. Existing browser demo and frozen parser unchanged. No actual browser or assistive technology tests.
