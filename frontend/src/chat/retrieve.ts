@@ -1,3 +1,4 @@
+import { closingClockEvidence } from './closingClock.ts';
 import { canonicalToken, containsTerm } from './language.ts';
 import type { ChatIndex, QueryIntent, ScoredFinding } from './types.ts';
 
@@ -25,13 +26,16 @@ function inverseDocumentFrequency(count: number, total: number): number {
 }
 
 export function rankFindings(index: ChatIndex, query: QueryIntent): ScoredFinding[] {
-  const requested = [...new Set(query.important.map(canonicalToken))];
+  const requested = [...new Set(query.important.map(canonicalToken))].filter(token =>
+    !query.closingClock || ![query.findingId, 'finding', 'case', 'item', 'hour'].includes(token));
   const specific = requested.filter(token => !BROAD_TOKENS.has(token));
   const result: ScoredFinding[] = [];
   const total = index.entries.length;
   for (const entry of index.entries) {
     const finding = entry.finding;
+    if (query.closingClock && query.findingId && finding.id.toLowerCase() !== query.findingId) continue;
     if (query.category && finding.category !== query.category) continue;
+    if (query.closingClock && !closingClockEvidence(finding, index.report, query, specific).length) continue;
     if (query.status && finding.status !== query.status) continue;
     const strictStructuredScope =
       query.valueRequested === 'percentage' || query.valueRequested === 'age' ||

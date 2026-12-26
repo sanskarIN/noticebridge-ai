@@ -51,6 +51,8 @@ export type QueryIntent = {
   /** Only stable report finding IDs from explicit ID questions are supported. */
   findingId: string | null;
   valueRequested: 'date' | 'amount' | 'time' | 'percentage' | 'age' | 'count' | 'qualification' | 'experience' | 'modality' | null;
+  /** Explicitly asks for a printed deadline clock, not the calendar date. */
+  closingClock: boolean;
   isSpecific: boolean;
   isFollowUp: boolean;
 };
