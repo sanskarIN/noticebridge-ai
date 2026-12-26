@@ -4,7 +4,7 @@ import { feePdf } from './fee-source-fixtures.mjs';
 async function openExample(page: Page) {
   await page.goto('/');
   await page.getByRole('button', { name: 'Try a fictional notice' }).click();
-  const action = page.getByRole('button', { name: 'Index both PDF text layers' });
+  const action = page.getByRole('button', { name: 'Prepare both PDFs for search' });
   await expect(action).toBeEnabled();
   return action;
 }
@@ -117,7 +117,7 @@ for (const hasText of [false, true]) {
 
       const entry = page.getByRole('region', { name: 'Search inside the PDFs' });
       const action = entry.locator('.local-search-entry button');
-      await expect(action).toHaveText('Index both PDF text layers');
+      await expect(action).toHaveText('Prepare both PDFs for search');
       await action.focus();
       await page.keyboard.press('Enter');
       const question = entry.getByRole('textbox', { name: 'Question about printed PDF text' });
@@ -132,7 +132,7 @@ for (const hasText of [false, true]) {
         await question.fill('What is the application deadline in the original notice?');
         await page.keyboard.press('Enter');
         await expect(entry.getByRole('log').locator('blockquote')).toHaveText('Applications close on March 18, 2027.');
-        await expect(entry.getByRole('log')).toContainText('Original ┬╖ Page 1');
+        await expect(entry.getByRole('log')).toContainText('Original \u00b7 Page 1');
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
     });

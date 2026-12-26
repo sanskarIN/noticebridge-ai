@@ -923,7 +923,7 @@ test('page-specific OCR reports a coverage gap when a selected page exceeds the 
   await compare.click();
   await expect(page.getByRole('alert')).toContainText('outside the original PDF');
 
-  await pages.fill('αÑº');
+  await pages.fill('\u0967'); // Devanagari digit one
   await compare.click();
   const coverage = page.locator('.coverage-report');
   await expect(coverage).toContainText('Selected for OCR · 1');

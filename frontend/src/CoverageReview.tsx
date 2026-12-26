@@ -4,6 +4,7 @@ import type { DocumentRole, Evidence, Report } from './comparison';
 export type CoveragePage = Pick<Evidence, 'document_id' | 'filename' | 'page'> & {
   uncheckedImage?: boolean;
   inspectionOnly?: boolean;
+  inspectionOnly?: boolean;
 };
 export type SelectedOcrPages = Record<DocumentRole, number[]>;
 
