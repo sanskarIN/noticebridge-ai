@@ -1,0 +1,11 @@
+// Separate artifact. This does not build or modify the existing Pages showcase.
+export default {
+  base: './',
+  build: {
+    outDir: 'dist-local-pdf-chat',
+    modulePreload: false,
+    rollupOptions: { input: 'local-pdf-chat.html' },
+  },
+  esbuild: { jsx: 'automatic' },
+  publicDir: false,
+};

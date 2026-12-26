@@ -1,0 +1,77 @@
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import assert from 'node:assert/strict';
+import { resolve, sep } from 'node:path';
+import { chromium } from '@playwright/test';
+import { feePdf } from '../e2e/fee-source-fixtures.mjs';
+
+const prefix = '/private-preview-subpath/';
+const dir = resolve('dist-local-pdf-chat');
+const requests = [];
+const server = createServer(async (req, res) => {
+  requests.push([req.method, req.url]);
+  const url = new URL(req.url, 'http://localhost');
+  const path = resolve(dir, '.' + url.pathname.slice(prefix.length - 1));
+  if (!url.pathname.startsWith(prefix) || !path.startsWith(dir + sep) || url.search ||
+      !['GET', 'HEAD'].includes(req.method)) {
+    res.writeHead(404).end(); return;
+  }
+  const type = { html: 'text/html', css: 'text/css', js: 'text/javascript',
+    mjs: 'text/javascript' }[path.split('.').at(-1)];
+  if (!type) { res.writeHead(404).end(); return; }
+  try {
+    const content = await readFile(path);
+    res.writeHead(200, { 'Content-Type': type }).end(content);
+  }
+  catch { res.writeHead(404).end(); }
+});
+await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+const origin = 'http://127.0.0.1:' + server.address().port;
+let browser;
+try {
+  browser = await chromium.launch({ executablePath: process.env.NB_TEST_CHROME });
+  const context = await browser.newContext({ serviceWorkers: 'block' });
+  const observed = [];
+  context.on('request', request => observed.push(request));
+  await context.route('**/*', route => {
+    const request = route.request();
+    if (!request.url().startsWith(origin + prefix) || request.postData()) return route.abort();
+    return route.continue();
+  });
+  const page = await context.newPage();
+  await page.goto(origin + prefix + 'local-pdf-chat.html');
+  assert.equal(await page.getByRole('button', { name: 'Ask', exact: true }).isDisabled(), true);
+  await page.getByLabel('Select a PDF from this device').setInputFiles({
+    name: 'fictional-alder-creek.pdf', mimeType: 'application/pdf',
+    buffer: feePdf({ title: 'Fictional Alder Creek Notice',
+      original: ['Application fee: Rs. 1930', 'Submit the declaration on paper.'],
+      revised: [] }, 'original'),
+  });
+  await page.getByText('Ready to search the PDF’s selectable text.').waitFor({timeout: 14_000});
+  await page.getByLabel('Question about the PDF').fill('What is the application fee?');
+  await page.getByRole('button', { name: 'Ask', exact: true }).click();
+  await page.getByText(/1930/).first().waitFor();
+  await page.getByText('PDF page 1', { exact: true }).first().waitFor();
+  assert.equal(await page.evaluate(() => ({
+    session: sessionStorage.length, local: localStorage.length,
+  })).then(x => x.session + x.local), 0);
+  const blocked = await page.evaluate(async () => {
+    try { await fetch('/private-preview-subpath/csp-no-connection-probe'); return false; }
+    catch { return true; }
+  });
+  assert.equal(blocked, true);
+  await page.getByRole('button', { name: 'Clear PDF and chat' }).click();
+  assert.equal(await page.getByRole('region', { name: 'Answer' }).count(), 0);
+  assert.equal(await page.getByRole('button', { name: 'Ask', exact: true }).isDisabled(), true);
+  assert.equal(await page.getByLabel('Question about the PDF').inputValue(), '');
+  assert.ok(requests.every(([method, path]) => method === 'GET' &&
+    !/(fictional-alder-creek|1930|application.fee|csp-no-connection-probe|\?)/iu.test(path)),
+  JSON.stringify(requests));
+  assert.ok(observed.every(request => request.url().startsWith(origin + prefix) &&
+    request.method() === 'GET' && !request.postData()), observed.map(request => request.url()));
+  assert.ok(requests.some(([, path]) => /pdf\.worker.*mjs$/.test(path)), JSON.stringify(requests));
+  console.log('PASS: subpath assets, PDF text and page citation, clear, no storage or document-bearing requests, CSP connection blocked');
+} finally {
+  await browser?.close();
+  server.close();
+}

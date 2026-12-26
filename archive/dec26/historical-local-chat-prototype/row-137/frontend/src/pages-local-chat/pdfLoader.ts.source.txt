@@ -1,0 +1,52 @@
+import { getDocument, PDFWorker } from 'pdfjs-dist';
+import workerAsset from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+import type { BrowserPdfLoader } from '../chat/pdfText.ts';
+
+export const previewPdfLoader: BrowserPdfLoader = async (data, signal) => {
+  signal?.throwIfAborted();
+  const asset = new URL(workerAsset, window.location.href);
+  if (asset.origin !== window.location.origin || asset.search || asset.hash) {
+    throw new Error('The local PDF worker is not packaged correctly.');
+  }
+  // A blob worker inherits the document CSP, including connect-src 'none'.
+  // The only import is the same-origin bundled worker, never a document URL.
+  const bootstrap = URL.createObjectURL(new Blob(
+    ['import ' + JSON.stringify(asset.href) + ';'], { type: 'text/javascript' },
+  ));
+  let port: Worker;
+  try { port = new Worker(bootstrap, { type: 'module' }); }
+  catch (reason) { URL.revokeObjectURL(bootstrap); throw reason; }
+
+  let worker: PDFWorker | undefined;
+  let task: ReturnType<typeof getDocument> | undefined;
+  let stopped = false;
+  function stop() {
+    if (stopped) return;
+    stopped = true;
+    signal?.removeEventListener('abort', stop);
+    void task?.destroy().catch(() => {});
+    try { worker?.destroy(); }
+    finally {
+      port.terminate();
+      URL.revokeObjectURL(bootstrap);
+    }
+  }
+  signal?.addEventListener('abort', stop, { once: true });
+  try {
+    signal?.throwIfAborted();
+    worker = PDFWorker.create({ port });
+    task = getDocument({
+      data, worker, isEvalSupported: false, enableXfa: false,
+      disableAutoFetch: true, disableStream: true, disableRange: true,
+      useWorkerFetch: false, useWasm: false, disableFontFace: true,
+      useSystemFonts: false,
+    });
+    const document = await task.promise;
+    signal?.throwIfAborted();
+    return { numPages: document.numPages, getPage: number => document.getPage(number),
+      destroy: async () => { stop(); } };
+  } catch (reason) {
+    stop();
+    throw reason;
+  }
+};

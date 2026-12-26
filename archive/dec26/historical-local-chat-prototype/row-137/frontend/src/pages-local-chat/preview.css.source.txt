@@ -1,0 +1,7 @@
+body { font: 1rem/1.6 system-ui, sans-serif; margin: 2rem; }
+main { max-width: 48rem; margin-inline: auto; }
+label, textarea { display: block; margin-block: .5rem; }
+textarea { width: 100%; min-height: 5rem; box-sizing: border-box; font: inherit; }
+button { margin: .5rem; }
+blockquote { border-inline-start: .25rem solid currentColor; padding-inline: 1rem; margin-inline: 0; }
+@media (max-width: 36rem) { body { margin: 1rem; } }

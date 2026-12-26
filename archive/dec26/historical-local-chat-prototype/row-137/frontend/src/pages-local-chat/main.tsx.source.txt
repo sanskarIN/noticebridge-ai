@@ -1,0 +1,114 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { createRoot } from 'react-dom/client';
+import { answerDocumentChat, describeDocumentChatReadFailure, loadDocumentChat, releaseDocumentChat,
+  type DocumentChatAnswer, type DocumentChatSource } from '../chat/documentChat.ts';
+import './preview.css';
+
+const FILE_LIMIT = 5 * 1024 * 1024;
+const READ_LIMIT_MS = 12_000;
+
+function Preview() {
+  const active = useRef<AbortController | null>(null);
+  const current = useRef<DocumentChatSource | null>(null);
+  const [source, setSource] = useState<DocumentChatSource | null>(null);
+  const [readStatus, setReadStatus] = useState('');
+  const [question, setQuestion] = useState('');
+  const [answer, setAnswer] = useState<DocumentChatAnswer | null>(null);
+
+  function release() {
+    active.current?.abort();
+    active.current = null;
+    releaseDocumentChat(current.current);
+    current.current = null;
+  }
+  useEffect(() => release, []);
+
+  function clear() {
+    release();
+    setSource(null);
+    setQuestion('');
+    setAnswer(null);
+    setReadStatus('Document, question and answer cleared from this page.');
+  }
+
+  async function select(file: File) {
+    if (!window.isSecureContext || navigator.serviceWorker?.controller) {
+      setReadStatus('This preview requires a secure page without a controlling service worker.');
+      return;
+    }
+    if (file.size < 1 || file.size > FILE_LIMIT || !/\.pdf$/iu.test(file.name)) {
+      setReadStatus('Select a nonempty PDF of up to 5 MiB. The current PDF was not changed.');
+      return;
+    }
+    clear();
+    const attempt = new AbortController();
+    active.current = attempt;
+    setReadStatus('Reading selectable text…');
+    const timeout = window.setTimeout(() => {
+      if (active.current !== attempt) return;
+      attempt.abort();
+      active.current = null;
+      setReadStatus('Reading took too long. Try a smaller PDF with selectable text.');
+    }, READ_LIMIT_MS);
+    try {
+      const { previewPdfLoader } = await import('./pdfLoader.ts');
+      const model = await loadDocumentChat(file, attempt.signal, previewPdfLoader);
+      if (active.current !== attempt || attempt.signal.aborted) return releaseDocumentChat(model);
+      current.current = model;
+      setSource(model);
+      setReadStatus(model.limited
+        ? 'Ready with partial text coverage. Some text could not be searched.'
+        : 'Ready to search the PDF’s selectable text.');
+    } catch (error) {
+      if (active.current === attempt && !attempt.signal.aborted) {
+        const { heading, nextStep } = describeDocumentChatReadFailure(error);
+        setReadStatus(heading + ' ' + nextStep);
+      }
+    } finally {
+      window.clearTimeout(timeout);
+      if (active.current === attempt) active.current = null;
+    }
+  }
+
+  function ask(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!source || source !== current.current) return;
+    const reply = answerDocumentChat(source, question);
+    setAnswer(reply.action === 'open_compare' ? {
+      ...reply, sentences: ['This preview reads one PDF. It does not upload documents or compare versions.'],
+    } : reply);
+  }
+
+  return <main>
+    <h1>Ask about one PDF</h1>
+    <p>This experimental preview searches selectable text on this page. It does not upload PDFs,
+      use a model, run OCR, or verify authenticity. Limit: 5 MiB and 80 pages.</p>
+    <p>Start with a fictional or non-sensitive PDF. Reloading or clearing the page removes the local session.</p>
+    <label htmlFor="local-file">Select a PDF from this device</label>
+    <input id="local-file" type="file" accept=".pdf,application/pdf" onChange={event => {
+      const file = event.currentTarget.files?.[0];
+      event.currentTarget.value = '';
+      if (file) void select(file);
+    }} />
+    <button type="button" onClick={clear}>Clear PDF and chat</button>
+    <p role="status">{readStatus}</p>
+    {source && <p>{source.pagesWithText} of {source.totalPages} pages yielded searchable text.</p>}
+    <form onSubmit={ask}>
+      <label htmlFor="local-question">Question about the PDF</label>
+      <textarea id="local-question" value={question} onChange={event => setQuestion(event.target.value)}
+        minLength={2} maxLength={500} disabled={!source} />
+      <button type="submit" disabled={!source || question.trim().length < 2}>Ask</button>
+    </form>
+    {answer && <section aria-label="Answer" aria-live="polite">
+      <h2>{answer.heading}</h2>
+      {answer.sentences.map((sentence, index) => <p key={index}>{sentence}</p>)}
+      {answer.citations.map((citation, index) => <blockquote key={index}>
+        <p>{citation.text}</p><cite>PDF page {citation.page}</cite>
+      </blockquote>)}
+      {answer.warning && <p>{answer.warning}</p>}
+    </section>}
+  </main>;
+}
+
+const root = document.getElementById('root');
+if (root) createRoot(root).render(<Preview />);
